@@ -1,0 +1,106 @@
+# DMA Portal — ASP.NET Core migration
+
+React + TypeScript frontend, ASP.NET Core 10 API, SQL Server reporting and portal settings.
+
+**This is a working staged migration, not a completed replacement of every Node route.** The ASP.NET Core API serves as the application entry point and implements authentication, user settings and the Orders query/export engine natively. The compatibility bridge preserves the existing Cards, thresholds, Rejections investigation links, reporting, tasks, account-code and administration behavior. Those routes still need the retained Node backend. No migration or deployment has been performed against company databases.
+
+## Run locally
+
+Prerequisites: .NET 10 SDK, Node 22, npm and Python 3 for HTTP tests.
+
+```bash
+npm ci --prefix client
+npm ci --prefix server
+npm run dev
+```
+
+Open http://localhost:5173. The launcher runs ASP.NET Core on port 4000, Node compatibility on 4001, and Vite on 5173. It generates one temporary shared signing key for the two APIs. Select a demo user. Legacy screens use synthetic/default data; operational runtime JSON and credentials were deliberately excluded from this repository. Configure an existing Windows reporting service to retain its operational state.
+
+The `.NET` development defaults allow isolated native Orders tests without Node. This isolated mode returns an explicit 503 on routes still awaiting migration. Use the launcher for the complete existing UI.
+
+## What is native and what remains bridged
+
+| Area | Implementation |
+|---|---|
+| API entry point, HTTP safeguards, cancellation, errors, health checks | ASP.NET Core |
+| Development sessions and company JWT validation | ASP.NET Core |
+| Company sign-in | React OpenID Connect authorization code + PKCE; runtime public configuration from ASP.NET Core |
+| Per-user preferences, auto-refresh schedules, saved views and investigation items | ASP.NET Core; SQL-backed preferences with serialized transactions and audit entries |
+| Orders grid and CSV | Native SQL implementation with allowlisted sort fields, server pagination, parameterized filters and existing Bloomberg mapping; opt-in during migration |
+| Orders scope, executions and client-list-scoped queries | Node compatibility |
+| Cards, thresholds, mute/Star rules, acknowledgements and scheduling | Node compatibility |
+| Analysis, performance, router, brokers, securities, account codes, tasks, role matrix and client-list groups | Node compatibility |
+| Container and OpenShift example | ASP.NET Core plus React container; remote compatibility backend required during transition |
+
+Native SQL Orders uses the existing `dma` schema and code type 10 for Bloomberg. DBA confirmation is required. Enable `Migration__NativeOrders=true` only after live SQL parity checks. In compatibility mode non-admin Orders and client-list filters retain the legacy implementation and its entitlement rules. Native administrator Orders checks the live compatibility role matrix before running. The SQL path conservatively excludes KSA for users without the Saudi desk, matching the existing Orders repository.
+
+## SQL Server configuration
+
+Apply `backend/DmaPortal.Api/Sql/PortalSchema.sql` to a **separate portal configuration database**, using a DBA deployment account. Application startup never creates or alters database schema.
+
+Supply connection strings through environment variables or OpenShift Secrets:
+
+- `ConnectionStrings__Reporting`: current trading database, read-only principal.
+- `ConnectionStrings__Archive`: archival trading database, read-only principal.
+- `ConnectionStrings__Portal`: portal configuration database, limited settings and audit permissions.
+- `Reporting__ReferenceDatabase`: existing live reference database name, default `DMA`.
+
+Microsoft.Data.SqlClient replaces the Windows-specific Node SQL driver on native routes. Configure encryption and certificate validation (`Encrypt=True;TrustServerCertificate=False`) and company-approved SQL authentication for Linux. Kerberos requires DevOps provisioning; it is not automatically configured by this project.
+
+Only user settings have been migrated to SQL storage so far. Cards, event history, tasks and permission configuration remain in the compatibility service's existing persistence. Do not scale or replace that service until its scheduler and shared persistence have been migrated. Development without a Portal connection uses volatile settings; production refuses to start without that connection.
+
+## Company authentication
+
+Development demo login is disabled outside `Development`. Production validates JWT issuer, signature, lifetime and audience through the configured company authority. Register a public SPA client, using authorization code + PKCE and the redirect URI `https://YOUR_PORTAL_HOST/auth/callback`. No browser client secret is used.
+
+Set:
+
+- `Authentication__Authority`: HTTPS issuer URL with discovery metadata.
+- `Authentication__Audience`: portal API audience.
+- `Authentication__ClientId`: SPA client ID.
+- `Authentication__Scopes`: `openid profile email` plus your API scope.
+- `AllowedHosts`: actual portal hostname(s).
+- `Cors__Origins__0`: actual frontend origin, if serving it separately.
+
+The API expects `sub`, `email`, `name`, a `role` claim (`admin`, `et_member`, `brokerage_support`), and individual `desk` claims (`egypt`, `saudi`, `gcc`). `canRevealNin=true` is optional. Your identity team must configure and verify these claims. No role is inferred from an email address.
+
+For bridged routes, additionally set:
+
+- `Legacy__Enabled=true`.
+- `Legacy__BaseUrl`: fixed internal HTTPS URL of the Windows compatibility backend.
+- `Authentication__DemoSecret`: at least 32 characters, shared with the compatibility server's `SESSION_SIGNING_SECRET`; keep it in a Secret.
+- `Legacy__IdentityMap__SUBJECT`: explicitly approved mapping from an IdP subject to the matching legacy profile. Unmapped users receive 403; no default privileged mapping exists.
+
+The current compatibility backend uses seeded legacy identities, so these mappings are transitional profiles, not a finished enterprise entitlement model. The bridge is not a substitute for migrating authorization. It preserves existing restrictions and must remain reachable only from the API on the trusted internal network. Do not expose Node dev-login externally. On its Windows host, the compatibility service needs its existing production demo guard and shared secret explicitly enabled; that exception is acceptable only behind the gateway under DevOps review.
+
+## OpenShift handover
+
+`Dockerfile` builds React and ASP.NET Core into one Linux image. `deploy/openshift.yaml` supplies a deployment, service and TLS route example with non-root execution, dropped capabilities and health probes. It contains placeholders and is not ready to apply unchanged.
+
+DevOps must replace the image, route, issuer and legacy endpoint placeholders; create `dma-portal-secrets` and `dma-portal-identity-map`; configure SQL connectivity, DNS, trusted certificates and internal egress; apply the portal schema; and verify company SSO. Keep the compatibility backend on its currently supported Windows host while it still uses Windows-integrated SQL. The Linux image does not contain Node or a Windows SQL driver.
+
+No OpenShift deployment has been made. Container startup and live IdP/SQL connectivity require environment validation. More than one API pod can share SQL-backed user settings, but the legacy scheduler remains single-owner during this phase.
+
+## Validation
+
+```bash
+npm run build
+npm run test:native
+python3 scripts/test-native-http.py
+npm run build --prefix server
+npm run test:legacy
+npm run lint
+```
+
+The native executable test harness checks signed-session tampering, secret separation, sort injection guards, date bounds, unsafe saved links and privilege-field rejection. HTTP tests verify auth, sorting across pages, Bloomberg fixture values, per-user settings isolation, rollback of invalid edits and screen permissions. SQL transactions and IdP need integration testing in your environment. Existing Node regression suites preserve the established threshold, filter and alert behavior.
+
+GitHub Actions builds both backends and the frontend, runs both test sets and builds the container. The workflow has not passed until GitHub reports success.
+
+## Remaining migration work
+
+1. Port Orders scope/execution endpoints, role matrix and client-list persistence with full entitlement parity.
+2. Port the monitoring worker, grouped Star/mute rules and per-user acknowledgements; move cards and events into SQL and add a distributed scheduler lease.
+3. Port remaining reports, account-code searches, task reminders and configuration. Implement enterprise user/desk grants, NIN audit events and integration tests.
+4. Replace compatibility identities with verified company authorization, then remove `LegacyBridge`, `server/` and all shared demo-signing configuration.
+
+Keep the original implementation until each native route has passed contract and live-data parity checks. See `MIGRATION_ROUTES.md` for the route inventory.
