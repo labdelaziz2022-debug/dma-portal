@@ -1,0 +1,33 @@
+import { useEffect, useState } from 'react';
+import { defaultCardColumns, emptyRejectionFilters, rejectionDimensions, type RejectionFilters } from '../lib/monitoringView';
+
+type ColumnSetting = { key: string; label: string; visible: boolean; width: number };
+export function useMonitoringColumns(columns: readonly string[], userId: string | number | undefined, cardId: string) {
+  const storageKey = `dma-monitor-columns:${userId ?? 'anonymous'}:${cardId}`;
+  const [saved, setSaved] = useState<Record<string, ColumnSetting[]>>({});
+  useEffect(() => {
+    try { const data: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+      if (Array.isArray(data)) setSaved(current => ({ ...current, [storageKey]: data.filter((item): item is ColumnSetting => item && typeof item.key === 'string' && typeof item.label === 'string' && typeof item.visible === 'boolean' && Number.isFinite(item.width)) }));
+    } catch { /* Use defaults when browser storage is unavailable. */ }
+  }, [storageKey]);
+  const defaults = (cardId === 'orders' ? [...columns] : defaultCardColumns(columns)).map(key => ({ key, label: key, visible: true, width: 180 }));
+  const settings = saved[storageKey] ? [...saved[storageKey].filter(item => columns.includes(item.key)), ...defaults.filter(item => !saved[storageKey].some(existing => existing.key === item.key))] : defaults;
+  const update = (next: ColumnSetting[]) => {
+    const retained = [...next, ...(saved[storageKey] ?? []).filter(item => !columns.includes(item.key))];
+    setSaved(current => ({ ...current, [storageKey]: retained }));
+    try { localStorage.setItem(storageKey, JSON.stringify(retained)); } catch { /* Keep changes for this session. */ }
+  };
+  return { settings, visible: settings.filter(item => item.visible), update, reset: () => update(defaults) };
+}
+export function MonitoringColumnEditor({ view }: { view: ReturnType<typeof useMonitoringColumns> }) {
+  return <details className="monitor-column-editor"><summary className="btn btn--secondary">Edit columns</summary><p>Choose columns, edit display names and widths, and move them into your preferred order. Settings are saved in this browser.</p>{view.settings.map((item, index) => <div className="monitor-column-editor__row" key={item.key}>
+    <label><input type="checkbox" checked={item.visible} disabled={item.visible && view.visible.length === 1} onChange={e => view.update(view.settings.map(col => col.key === item.key ? { ...col, visible: e.target.checked } : col))} />{item.key}</label>
+    <input aria-label={`Display name for ${item.key}`} value={item.label} onChange={e => view.update(view.settings.map(col => col.key === item.key ? { ...col, label: e.target.value } : col))} />
+    <input aria-label={`Width for ${item.key}`} type="number" min={100} max={800} value={item.width} onChange={e => view.update(view.settings.map(col => col.key === item.key ? { ...col, width: Math.max(100, Math.min(800, Number(e.target.value) || 180)) } : col))} />
+    {[-1, 1].map(direction => <button type="button" className="btn btn--ghost" key={direction} aria-label={`Move ${item.key} ${direction < 0 ? 'up' : 'down'}`} disabled={index + direction < 0 || index + direction >= view.settings.length} onClick={() => { const next = [...view.settings]; [next[index], next[index + direction]] = [next[index + direction], next[index]]; view.update(next); }}>{direction < 0 ? '↑' : '↓'}</button>)}
+  </div>)}<button type="button" className="btn btn--ghost" onClick={view.reset}>Reset columns</button></details>;
+}
+export function MonitoringRejectionFilters({ rows, filters, onChange }: { rows: readonly Record<string, unknown>[]; filters: RejectionFilters; onChange: (filters: RejectionFilters) => void }) {
+  const labels = { broker: 'B2B broker', market: 'Market', security: 'Security', side: 'Buy / Sell', reason: 'Rejection reason' };
+  return <section className="monitor-inbox-toolbar" aria-label="Rejection filters">{(Object.keys(rejectionDimensions) as (keyof typeof rejectionDimensions)[]).map(key => <label className="field" key={key}><span className="field__label">{labels[key]}</span><select value={filters[key]} onChange={e => onChange({ ...filters, [key]: e.target.value })}><option value="">All</option>{[...new Set([...rows.map(rejectionDimensions[key]), filters[key]].filter(Boolean))].sort().map(value => <option key={value} value={value}>{value}</option>)}</select></label>)}<label className="field"><span className="field__label">Search rejection values</span><input value={filters.search} onChange={e => onChange({ ...filters, search: e.target.value })} placeholder="Broker, reason, security…" /></label><button type="button" className="btn btn--ghost" onClick={() => onChange({ ...emptyRejectionFilters })}>Clear rejection filters</button><span>Newest first</span></section>;
+}

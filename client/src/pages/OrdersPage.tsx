@@ -1,0 +1,1262 @@
+import { MonitoringColumnEditor, useMonitoringColumns } from "../components/MonitoringViewControls";
+import { useAuth } from "../context/AuthContext";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import "./OrdersPage.filters.css";
+import { Link, useSearchParams } from "react-router-dom";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  exportOrdersCsv,
+  fetchOrderExecutions,
+  fetchOrders,
+  fetchOrdersScope,
+} from "../api/screens/orders";
+import { queryKeys } from "../api/queryKeys";
+import { STALE_TIME } from "../lib/useScreenQuery";
+import { ScreenHeader } from "../components/ScreenHeader";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { EmptyState } from "../components/EmptyState";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
+import { DataTable, type ColumnDef } from "../components/DataTable";
+import { Badge, toneForStatus } from "../components/Badge";
+import { formatDecimal, formatNumber, downloadCsv } from "../lib/format";
+import {
+  formatCairoDate,
+  formatCairoDateTime,
+  formatCairoTime,
+} from "../lib/time";
+import { ApiError } from "../api/client";
+import type {
+  OrderDateFilterMode,
+  OrderExecutionRow,
+  OrderNumberFilterMode,
+  OrderRow,
+  OrderSelectFilterMode,
+  OrdersQueryParams,
+  OrderTextFilterMode,
+} from "../api/types";
+import {
+  dueOneTimeTimes,
+  getScreenAutoRefreshConfig,
+  isWithinActiveWindow,
+  markOneTimeFired,
+} from "../lib/autoRefresh";
+import { useWorkspace } from "../context/WorkspaceContext";
+
+const ORDER_EXPORT_COLUMNS = [
+  "orderId",
+  "marketId",
+  "securityId",
+  "orderType",
+  "hubName",
+  "b2bBroker",
+  "localBrokerCode",
+  "account",
+  "market",
+  "stock",
+  "quantity",
+  "price",
+  "executedQuantity",
+  "executionCount",
+  "orderStatus",
+  "fixStatus",
+  "orderExpiryTerm",
+  "expiryDate",
+  "executionTerm",
+  "orderTime",
+  "bloombergCode",
+] as const satisfies readonly (keyof OrderRow)[];
+
+function csvCell(value: unknown): string {
+  const text = String(value ?? "");
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function ordersToCsv(rows: readonly OrderRow[]): string {
+  return [
+    ORDER_EXPORT_COLUMNS.join(","),
+    ...rows.map((row) => ORDER_EXPORT_COLUMNS.map((column) => csvCell(row[column])).join(",")),
+  ].join("\n");
+}
+
+interface OrdersFilters {
+  source: "today" | "historical";
+  search: string;
+  fromUtc: string;
+  toUtc: string;
+  hubId: string;
+  b2bBrokerId: string;
+  status: string;
+  statusMode: OrderSelectFilterMode;
+  marketId: string;
+  marketMode: OrderSelectFilterMode;
+  orderSideId: string;
+  orderSideMode: OrderSelectFilterMode;
+  account: string;
+  accountMode: OrderTextFilterMode;
+  securityId: string;
+  securitySearch: string;
+  securitySearchMode: OrderTextFilterMode;
+  orderId: string;
+  orderIdMode: OrderTextFilterMode;
+  orderDate: string;
+  orderDateMode: OrderDateFilterMode;
+  quantity: string;
+  quantityMode: OrderNumberFilterMode;
+  executedQuantity: string;
+  executedQuantityMode: OrderNumberFilterMode;
+  price: string;
+  priceMode: OrderNumberFilterMode;
+  b2bBrokerSearch: string;
+  b2bBrokerSearchMode: OrderTextFilterMode;
+  localBrokerSearch: string;
+  localBrokerSearchMode: OrderTextFilterMode;
+  fixStatusSearch: string;
+  fixStatusSearchMode: OrderTextFilterMode;
+  rejectionReasonSearch: string;
+  rejectionReasonSearchMode: OrderTextFilterMode;
+  executionState: "" | "unexecuted" | "partial" | "completed";
+}
+
+function recentUtcRange(): { fromUtc: string; toUtc: string } {
+  const now = new Date();
+  const toUtc = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
+  );
+  const fromUtc = new Date(toUtc.getTime() - 7 * 24 * 60 * 60 * 1000);
+  return { fromUtc: fromUtc.toISOString(), toUtc: toUtc.toISOString() };
+}
+
+function historicalUtcRange(): { fromUtc: string; toUtc: string } {
+  const now = new Date();
+  const toUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const fromUtc = new Date(toUtc.getTime() - 24 * 60 * 60 * 1000);
+  return { fromUtc: fromUtc.toISOString(), toUtc: toUtc.toISOString() };
+}
+
+function defaultFilters(): OrdersFilters {
+  const { fromUtc, toUtc } = recentUtcRange();
+  return {
+    source: "today",
+    search: "",
+    fromUtc,
+    toUtc,
+    hubId: "",
+    b2bBrokerId: "",
+    status: "",
+    statusMode: "in",
+    marketId: "",
+    marketMode: "in",
+    orderSideId: "",
+    orderSideMode: "in",
+    account: "",
+    accountMode: "contains",
+    securityId: "",
+    securitySearch: "",
+    securitySearchMode: "contains",
+    orderId: "",
+    orderIdMode: "contains",
+    orderDate: "",
+    orderDateMode: "on",
+    quantity: "",
+    quantityMode: "equals",
+    executedQuantity: "",
+    executedQuantityMode: "equals",
+    price: "",
+    priceMode: "equals",
+    b2bBrokerSearch: "",
+    b2bBrokerSearchMode: "contains",
+    localBrokerSearch: "",
+    localBrokerSearchMode: "contains",
+    fixStatusSearch: "",
+    fixStatusSearchMode: "contains",
+    rejectionReasonSearch: "",
+    rejectionReasonSearchMode: "contains",
+    executionState: "",
+  };
+}
+
+function filtersFromSearchParams(params: URLSearchParams): OrdersFilters {
+  const base = defaultFilters();
+  const keys = [
+    "search",
+    "hubId",
+    "b2bBrokerId",
+    "status",
+    "statusMode",
+    "marketId",
+    "marketMode",
+    "orderSideId",
+    "orderSideMode",
+    "account",
+    "accountMode",
+    "securityId",
+    "securitySearch",
+    "securitySearchMode",
+    "orderId",
+    "orderIdMode",
+    "orderDate",
+    "orderDateMode",
+    "quantity",
+    "quantityMode",
+    "executedQuantity",
+    "executedQuantityMode",
+    "price",
+    "priceMode",
+    "b2bBrokerSearch",
+    "b2bBrokerSearchMode",
+    "localBrokerSearch",
+    "localBrokerSearchMode",
+    "fixStatusSearch",
+    "fixStatusSearchMode",
+    "rejectionReasonSearch",
+    "rejectionReasonSearchMode",
+    "executionState",
+  ] as const satisfies readonly Exclude<keyof OrdersFilters, "source">[];
+  const next = { ...base };
+  next.source = params.get("source") === "historical" ? "historical" : "today";
+  const writable = next as unknown as Record<string, string>;
+  for (const key of keys) {
+    const value = params.get(key);
+    if (value !== null) writable[key] = value;
+  }
+  next.statusMode = next.statusMode === "exclude" ? "exclude" : "in";
+  next.marketMode = next.marketMode === "exclude" ? "exclude" : "in";
+  next.orderSideMode = next.orderSideMode === "exclude" ? "exclude" : "in";
+  for (const key of ["accountMode", "securitySearchMode", "orderIdMode", "b2bBrokerSearchMode", "localBrokerSearchMode", "fixStatusSearchMode", "rejectionReasonSearchMode"] as const) {
+    next[key] = next[key] === "in" || next[key] === "exclude" ? next[key] : "contains";
+  }
+  for (const key of ["quantityMode", "executedQuantityMode", "priceMode"] as const) {
+    next[key] = ["in", "exclude", "gte", "lte"].includes(next[key]) ? next[key] : "equals";
+  }
+  next.orderDateMode = next.orderDateMode === "before" || next.orderDateMode === "after" ? next.orderDateMode : "on";
+  next.executionState = ["unexecuted", "partial", "completed"].includes(next.executionState) ? next.executionState : "";
+  return next;
+}
+
+function toQueryParams(filters: OrdersFilters): OrdersQueryParams {
+  return {
+    source: filters.source,
+    search: filters.search || undefined,
+    fromUtc: filters.fromUtc || undefined,
+    toUtc: filters.toUtc || undefined,
+    hubId: filters.hubId || undefined,
+    b2bBrokerId: filters.b2bBrokerId || undefined,
+    status: filters.status || undefined,
+    statusMode: filters.statusMode,
+    marketId: filters.marketId || undefined,
+    marketMode: filters.marketMode,
+    orderSideId: filters.orderSideId || undefined,
+    orderSideMode: filters.orderSideMode,
+    account: filters.account || undefined,
+    accountMode: filters.accountMode,
+    securityId: filters.securityId || undefined,
+    securitySearch: filters.securitySearch || undefined,
+    securitySearchMode: filters.securitySearchMode,
+    orderId: filters.orderId || undefined,
+    orderIdMode: filters.orderIdMode,
+    orderDate: filters.orderDate || undefined,
+    orderDateMode: filters.orderDateMode,
+    quantity: filters.quantity || undefined,
+    quantityMode: filters.quantityMode,
+    executedQuantity: filters.executedQuantity || undefined,
+    executedQuantityMode: filters.executedQuantityMode,
+    price: filters.price || undefined,
+    priceMode: filters.priceMode,
+    b2bBrokerSearch: filters.b2bBrokerSearch || undefined,
+    b2bBrokerSearchMode: filters.b2bBrokerSearchMode,
+    localBrokerSearch: filters.localBrokerSearch || undefined,
+    localBrokerSearchMode: filters.localBrokerSearchMode,
+    fixStatusSearch: filters.fixStatusSearch || undefined,
+    fixStatusSearchMode: filters.fixStatusSearchMode,
+    rejectionReasonSearch: filters.rejectionReasonSearch || undefined,
+    rejectionReasonSearchMode: filters.rejectionReasonSearchMode,
+    executionState: filters.executionState || undefined,
+    pageSize: 100,
+  };
+}
+
+function paginationItems(current: number, total: number): (number | string)[] {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const visible = [...new Set([1, total, current - 1, current, current + 1])]
+    .filter((item) => item >= 1 && item <= total)
+    .sort((a, b) => a - b);
+  const items: (number | string)[] = [];
+  visible.forEach((item, index) => {
+    const previous = visible[index - 1];
+    if (previous && item - previous > 1) items.push(`ellipsis-${previous}`);
+    items.push(item);
+  });
+  return items;
+}
+
+function toUtcInputValue(iso: string): string {
+  return iso ? iso.slice(0, 16) : "";
+}
+
+function fromUtcInputValue(value: string): string {
+  return value ? new Date(`${value}:00.000Z`).toISOString() : "";
+}
+
+function percentage(part: number, whole: number): number {
+  if (whole <= 0) return 0;
+  return Math.min(100, Math.max(0, (part / whole) * 100));
+}
+
+const TEXT_FILTER_OPTIONS = [
+  { value: "contains", label: "Contains" },
+  { value: "in", label: "In list" },
+  { value: "exclude", label: "Exclude" },
+] as const;
+
+const NUMBER_FILTER_OPTIONS = [
+  { value: "equals", label: "Equals" },
+  { value: "in", label: "In list" },
+  { value: "exclude", label: "Exclude" },
+  { value: "gte", label: "At least" },
+  { value: "lte", label: "At most" },
+] as const;
+
+const SELECT_FILTER_OPTIONS = [
+  { value: "in", label: "Include" },
+  { value: "exclude", label: "Exclude" },
+] as const;
+
+const DATE_FILTER_OPTIONS = [
+  { value: "on", label: "On" },
+  { value: "before", label: "Before" },
+  { value: "after", label: "After" },
+] as const;
+
+function OrderColumnFilter({
+  label,
+  mode,
+  options,
+  onModeChange,
+  children,
+}: {
+  label: string;
+  mode: string;
+  options: readonly { value: string; label: string }[];
+  onModeChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return <div className="order-column-filter-group"><select className="order-column-filter-operator" aria-label={`${label} filter operator`} value={mode} onChange={(event) => onModeChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{children}</div>;
+}
+
+function OrderExecutionPanel({ order, source }: { order: OrderRow; source: OrdersFilters["source"] }) {
+  const orderId = String(order.orderId);
+  const { investigationItems, pinItem } = useWorkspace();
+  const pinned = investigationItems.some((item) => item.kind === "order" && item.path.includes(`/orders/${encodeURIComponent(orderId)}/journey`));
+  const executionsQuery = useQuery({
+    queryKey: queryKeys.orderExecutions(orderId, source),
+    queryFn: ({ signal }) => fetchOrderExecutions(orderId, source, signal),
+    staleTime: STALE_TIME.reporting,
+  });
+  const executions = executionsQuery.data?.data ?? [];
+  const executedQuantity = executions.reduce((sum, fill) => sum + fill.lastShares, 0);
+  const weightedAverage = executedQuantity
+    ? executions.reduce((sum, fill) => sum + fill.price * fill.lastShares, 0) /
+      executedQuantity
+    : null;
+  const remaining = Math.max(0, order.quantity - executedQuantity);
+  const fillProgress = percentage(executedQuantity, order.quantity);
+
+  return (
+    <section className="order-execution-panel" aria-label={`Executions for order ${orderId}`}>
+      <header className="order-execution-panel__header">
+        <div className="order-execution-panel__title">
+          <span>Execution detail</span>
+          <h3>
+            Order <span className="mono">#{orderId}</span>
+          </h3>
+          <p>
+            {order.bloombergCode ?? "Bloomberg unavailable"} · {order.market} · {order.orderType}
+          </p>
+        </div>
+        <div className="order-execution-panel__statuses">
+          <Badge tone={toneForStatus(order.orderStatus)}>{order.orderStatus}</Badge>
+          <span className="order-fix-status">FIX {order.fixStatus}</span>
+          <Link className="btn btn--secondary" to={`/orders/${encodeURIComponent(orderId)}/journey?source=${source}`}>Full journey ↗</Link>
+          <button type="button" className="btn btn--secondary" disabled={pinned} onClick={() => void pinItem({ kind: "order", title: `Order #${orderId}`, subtitle: `${order.bloombergCode ?? order.stock} · ${order.b2bBroker} · ${order.orderStatus}`, path: `/orders/${encodeURIComponent(orderId)}/journey?source=${source}`, metadata: { orderId, broker: order.b2bBroker, market: order.market } })}>
+            {pinned ? "✓ Pinned" : "+ Pin to case"}
+          </button>
+        </div>
+      </header>
+
+      <div className="order-execution-metrics">
+        <div>
+          <span>Ordered</span>
+          <strong>{formatNumber(order.quantity)}</strong>
+        </div>
+        <div className="order-execution-metrics__accent">
+          <span>Executed</span>
+          <strong>{formatNumber(executedQuantity)}</strong>
+        </div>
+        <div>
+          <span>Remaining</span>
+          <strong>{formatNumber(remaining)}</strong>
+        </div>
+        <div>
+          <span>Fill progress</span>
+          <strong>{fillProgress.toFixed(1)}%</strong>
+        </div>
+        <div>
+          <span>Avg. fill price</span>
+          <strong>{weightedAverage === null ? "—" : formatDecimal(weightedAverage)}</strong>
+        </div>
+      </div>
+
+      <div className="order-execution-panel__body">
+        <aside className="order-security-card">
+          <div className="order-security-card__heading">
+            <span>Order context</span>
+            <strong>{order.bloombergCode ?? "Bloomberg unavailable"}</strong>
+          </div>
+          <dl>
+            <div><dt>Security ID</dt><dd className="mono">{order.securityId}</dd></div>
+            <div><dt>Market ID</dt><dd className="mono">{order.marketId}</dd></div>
+            <div><dt>SEDOL</dt><dd className="mono">{order.sedol ?? "—"}</dd></div>
+            <div><dt>ISIN</dt><dd className="mono">{order.isin ?? "—"}</dd></div>
+            <div><dt>Exchange symbol</dt><dd className="mono">{order.exchangeSymbol ?? "—"}</dd></div>
+            <div><dt>Bloomberg</dt><dd className="mono">{order.bloombergCode ?? "—"}</dd></div>
+            <div><dt>Request account</dt><dd className="mono">{order.account}</dd></div>
+            <div><dt>B2B broker</dt><dd className="mono">{order.b2bBroker}</dd></div>
+            <div><dt>Local broker</dt><dd className="mono">{order.localBrokerCode ?? "—"}</dd></div>
+          </dl>
+          {order.rejectReason && (
+            <div className="order-security-card__reject">
+              <span>Reject reason</span>
+              <p>{order.rejectReason}</p>
+            </div>
+          )}
+        </aside>
+
+        <div className="order-executions">
+          <div className="order-executions__heading">
+            <div>
+              <span>Fill history</span>
+              <h4>Executions</h4>
+            </div>
+            <span className="order-executions__count">
+              {executions.length} {executions.length === 1 ? "fill" : "fills"}
+            </span>
+          </div>
+
+          {executionsQuery.isPending && <LoadingSkeleton rows={3} />}
+          {executionsQuery.isError && (
+            <ErrorBanner
+              message={
+                executionsQuery.error instanceof ApiError
+                  ? executionsQuery.error.message
+                  : "Failed to load executions."
+              }
+              onRetry={() => void executionsQuery.refetch()}
+            />
+          )}
+          {!executionsQuery.isPending && !executionsQuery.isError && executions.length === 0 && (
+            <div className="order-executions__empty">
+              <span>○</span>
+              <div>
+                <strong>No executions yet</strong>
+                <p>This order has no fill records in dma.Executions.</p>
+              </div>
+            </div>
+          )}
+          {executions.length > 0 && (
+            <div className="order-executions__table-wrap">
+              <table className="order-executions__table">
+                <thead>
+                  <tr>
+                    <th>Fill</th>
+                    <th>Operation no.</th>
+                    <th>Operation time</th>
+                    <th className="numeric">Last shares</th>
+                    <th className="numeric">Fill price</th>
+                    <th className="numeric">Cumulative</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {executions.map((fill: OrderExecutionRow) => (
+                    <tr key={fill.executionId}>
+                      <td><span className="order-fill-badge">{fill.fillNumber}</span></td>
+                      <td className="mono">{fill.operationNumber}</td>
+                      <td className="mono">{formatCairoDateTime(fill.operationTime)}</td>
+                      <td className="numeric mono">{formatNumber(fill.lastShares)}</td>
+                      <td className="numeric mono">{formatDecimal(fill.price)}</td>
+                      <td className="numeric mono">{formatNumber(fill.cumulativeQuantity)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function OrdersPage() {
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const initialFilters = useMemo(() => filtersFromSearchParams(searchParams), [searchParams]);
+  const [draft, setDraft] = useState<OrdersFilters>(initialFilters);
+  const [applied, setApplied] = useState<OrdersFilters>(initialFilters);
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    setDraft(initialFilters);
+    setApplied(initialFilters);
+    setPage(1);
+    setExpandedRowId(null);
+  }, [initialFilters]);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportWarnings, setExportWarnings] = useState<string[]>([]);
+  const [isExporting, setIsExporting] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+  const [refreshConfig, setRefreshConfig] = useState(() => getScreenAutoRefreshConfig("orders"));
+  const refreshInFlightRef = useRef(false);
+  const listFetchingRef = useRef(false);
+  const lastAutoRefreshAtRef = useRef(Date.now());
+
+  const scopeParams = useMemo(
+    () => ({ source: applied.source, fromUtc: applied.fromUtc, toUtc: applied.toUtc }),
+    [applied.source, applied.fromUtc, applied.toUtc],
+  );
+  const scopeQuery = useQuery({
+    queryKey: queryKeys.ordersScope(scopeParams),
+    queryFn: ({ signal }) => fetchOrdersScope(scopeParams, signal),
+    staleTime: STALE_TIME.reference,
+  });
+  const scope = scopeQuery.data?.data[0];
+  const brokerOptions = useMemo(
+    () =>
+      (scope?.hubs ?? [])
+        .filter((hub) => !draft.hubId || String(hub.hubId) === draft.hubId)
+        .flatMap((hub) =>
+          hub.b2bBrokers.map((broker) => ({
+            ...broker,
+            hubName: hub.hubName,
+          })),
+        ),
+    [scope, draft.hubId],
+  );
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setApplied((current) => ({
+        ...current,
+        orderId: draft.orderId,
+        orderIdMode: draft.orderIdMode,
+        orderDate: draft.orderDate,
+        orderDateMode: draft.orderDateMode,
+        securitySearch: draft.securitySearch,
+        securitySearchMode: draft.securitySearchMode,
+        marketId: draft.marketId,
+        marketMode: draft.marketMode,
+        orderSideId: draft.orderSideId,
+        orderSideMode: draft.orderSideMode,
+        quantity: draft.quantity,
+        quantityMode: draft.quantityMode,
+        executedQuantity: draft.executedQuantity,
+        executedQuantityMode: draft.executedQuantityMode,
+        price: draft.price,
+        priceMode: draft.priceMode,
+        account: draft.account,
+        accountMode: draft.accountMode,
+        b2bBrokerSearch: draft.b2bBrokerSearch,
+        b2bBrokerSearchMode: draft.b2bBrokerSearchMode,
+        localBrokerSearch: draft.localBrokerSearch,
+        localBrokerSearchMode: draft.localBrokerSearchMode,
+        status: draft.status,
+        statusMode: draft.statusMode,
+        fixStatusSearch: draft.fixStatusSearch,
+        fixStatusSearchMode: draft.fixStatusSearchMode,
+        rejectionReasonSearch: draft.rejectionReasonSearch,
+        rejectionReasonSearchMode: draft.rejectionReasonSearchMode,
+        executionState: draft.executionState,
+      }));
+      setPage(1);
+      setExpandedRowId(null);
+    }, 450);
+    return () => window.clearTimeout(timeout);
+  }, [
+    draft.orderId,
+    draft.orderIdMode,
+    draft.orderDate,
+    draft.orderDateMode,
+    draft.securitySearch,
+    draft.securitySearchMode,
+    draft.marketId,
+    draft.marketMode,
+    draft.orderSideId,
+    draft.orderSideMode,
+    draft.quantity,
+    draft.quantityMode,
+    draft.executedQuantity,
+    draft.executedQuantityMode,
+    draft.price,
+    draft.priceMode,
+    draft.account,
+    draft.accountMode,
+    draft.b2bBrokerSearch,
+    draft.b2bBrokerSearchMode,
+    draft.localBrokerSearch,
+    draft.localBrokerSearchMode,
+    draft.status,
+    draft.statusMode,
+    draft.fixStatusSearch,
+    draft.fixStatusSearchMode,
+    draft.rejectionReasonSearch,
+    draft.rejectionReasonSearchMode,
+    draft.executionState,
+  ]);
+
+  const [sorting, setSorting] = useState<{ key: string; direction: "asc" | "desc" }>({ key: "orderId", direction: "desc" });
+  const exportParams = useMemo(() => ({ ...toQueryParams(applied), sortKey: sorting.key, sortDirection: sorting.direction }), [applied, sorting]);
+  const appliedParams = useMemo(
+    () => ({ ...exportParams, page, pageSize: 100 }),
+    [exportParams, page],
+  );
+  const listQuery = useQuery({
+    queryKey: queryKeys.orders(appliedParams),
+    queryFn: ({ signal }) => fetchOrders(appliedParams, signal),
+    placeholderData: keepPreviousData,
+    staleTime: STALE_TIME.reporting,
+  });
+  listFetchingRef.current = listQuery.isFetching;
+
+  const refreshFromDatabase = useCallback(async () => {
+    if (refreshInFlightRef.current || listFetchingRef.current) return;
+    refreshInFlightRef.current = true;
+    setIsManualRefreshing(true);
+    setRefreshError(null);
+    try {
+      const refresh = Date.now();
+      const [ordersResponse, scopeResponse] = await Promise.all([
+        fetchOrders({ ...appliedParams, refresh }),
+        fetchOrdersScope({ ...scopeParams, refresh }),
+      ]);
+      queryClient.setQueryData(queryKeys.orders(appliedParams), ordersResponse);
+      queryClient.setQueryData(queryKeys.ordersScope(scopeParams), scopeResponse);
+      void queryClient.invalidateQueries({
+        queryKey: ["screen", "orders", "executions"],
+        refetchType: "active",
+      });
+    } catch (error) {
+      setRefreshError(
+        error instanceof ApiError
+          ? error.message
+          : "The latest Orders data could not be read from SQL Server.",
+      );
+    } finally {
+      refreshInFlightRef.current = false;
+      setIsManualRefreshing(false);
+    }
+  }, [appliedParams, queryClient, scopeParams]);
+
+  useEffect(() => {
+    const checkSchedule = () => {
+      const config = getScreenAutoRefreshConfig("orders");
+      setRefreshConfig((current) =>
+        JSON.stringify(current) === JSON.stringify(config) ? current : config,
+      );
+
+      const due = dueOneTimeTimes("orders", config);
+      let shouldRefresh = false;
+      if (due.length > 0) {
+        due.forEach((time) => markOneTimeFired("orders", time));
+        shouldRefresh = true;
+      }
+      if (config.enabled && isWithinActiveWindow(config)) {
+        const dueMs = Math.max(1, config.intervalMinutes) * 60_000;
+        if (Date.now() - lastAutoRefreshAtRef.current >= dueMs) {
+          lastAutoRefreshAtRef.current = Date.now();
+          shouldRefresh = true;
+        }
+      }
+      if (shouldRefresh) void refreshFromDatabase();
+    };
+
+    const interval = window.setInterval(checkSchedule, 30_000);
+    return () => window.clearInterval(interval);
+  }, [refreshFromDatabase]);
+
+  const rows = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
+  const lastPage = listQuery.data;
+  const totalCount = lastPage?.totalCount ?? rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / 100));
+  const firstVisible = totalCount === 0 ? 0 : (page - 1) * 100 + 1;
+  const lastVisible = Math.min(page * 100, totalCount);
+  const summary = lastPage?.summary ?? {
+    matchingOrders: rows.length,
+    orderedQuantity: rows.reduce((sum, row) => sum + row.quantity, 0),
+    executedQuantity: rows.reduce((sum, row) => sum + row.executedQuantity, 0),
+    executionCount: rows.reduce((sum, row) => sum + row.executionCount, 0),
+    completedOrders: rows.filter((row) => ["filled", "completed"].includes(row.orderStatus.toLowerCase())).length,
+  };
+  const filteredFillRate = percentage(summary.executedQuantity, summary.orderedQuantity);
+
+  const activeScope = useMemo(() => {
+    const labels: string[] = [];
+    if (applied.marketId) {
+      labels.push(scope?.markets.find((market) => String(market.marketId) === applied.marketId)?.code ?? `Market ${applied.marketId}`);
+    }
+    if (applied.status) labels.push(applied.status);
+    if (applied.hubId) {
+      labels.push(scope?.hubs.find((hub) => String(hub.hubId) === applied.hubId)?.hubName ?? `Hub ${applied.hubId}`);
+    }
+    if (applied.b2bBrokerId) {
+      const broker = (scope?.hubs ?? []).flatMap((hub) => hub.b2bBrokers).find((item) => String(item.b2bBrokerId) === applied.b2bBrokerId);
+      labels.push(broker?.code ?? `Broker ${applied.b2bBrokerId}`);
+    }
+    if (applied.orderSideId) {
+      labels.push(scope?.sides.find((side) => String(side.orderSideId) === applied.orderSideId)?.name ?? `Side ${applied.orderSideId}`);
+    }
+    if (applied.securityId) labels.push(`Security ID: ${applied.securityId}`);
+    if (applied.securitySearch) labels.push(`Security: ${applied.securitySearch}`);
+    if (applied.account) labels.push(`Account: ${applied.account}`);
+    if (applied.localBrokerSearch) labels.push(`Local broker: ${applied.localBrokerSearch}`);
+    if (applied.executionState) labels.push(`Execution: ${applied.executionState}`);
+    if (applied.fixStatusSearch) labels.push(`FIX status: ${applied.fixStatusSearch}`);
+    if (applied.rejectionReasonSearch) labels.push(`Reject reason: ${applied.rejectionReasonSearch}`);
+    return labels;
+  }, [applied, scope]);
+
+  const columns = useMemo<ColumnDef<OrderRow>[]>(
+    () => [
+      {
+        key: "orderId",
+        label: "Order",
+        filter: (
+          <OrderColumnFilter label="Order ID" mode={draft.orderIdMode} options={TEXT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, orderIdMode: mode as OrderTextFilterMode }))}><input
+            className="order-column-filter"
+            aria-label="Filter by order ID"
+            value={draft.orderId}
+            onChange={(event) => setDraft((current) => ({ ...current, orderId: event.target.value }))}
+            placeholder={draft.orderIdMode === "in" ? "IDs: 1, 2, 3" : draft.orderIdMode === "exclude" ? "Exclude ID" : "Contains ID"}
+          /></OrderColumnFilter>
+        ),
+        render: (row) => (
+          <div className="order-cell">
+            <span className={`order-cell__chevron${expandedRowId === String(row.orderId) ? " is-open" : ""}`} aria-hidden="true">›</span>
+            <div>
+              <strong className="mono">#{row.orderId}</strong>
+              <span>{row.executionCount} {row.executionCount === 1 ? "fill" : "fills"}</span>
+            </div>
+          </div>
+        ),
+        sortAccessor: (row) => Number(row.orderId),
+      },
+      {
+        key: "orderTime",
+        label: "Order time",
+        filter: (
+          <OrderColumnFilter label="Order date" mode={draft.orderDateMode} options={DATE_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, orderDateMode: mode as OrderDateFilterMode }))}><input
+            className="order-column-filter"
+            aria-label="Filter by order date"
+            type="date"
+            value={draft.orderDate}
+            onChange={(event) => setDraft((current) => ({ ...current, orderDate: event.target.value }))}
+          /></OrderColumnFilter>
+        ),
+        render: (row) => (
+          <div className="order-time-cell">
+            <strong>{formatCairoTime(row.orderTime)}</strong>
+            <span>{formatCairoDate(row.orderTime)}</span>
+          </div>
+        ),
+        sortAccessor: (row) => row.orderTime,
+      },
+      {
+        key: "security",
+        label: "Bloomberg",
+        filter: (
+          <OrderColumnFilter label="Bloomberg" mode={draft.securitySearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, securitySearchMode: mode as OrderTextFilterMode }))}><input
+            className="order-column-filter"
+            aria-label="Filter by Bloomberg code"
+            value={draft.securitySearch}
+            onChange={(event) => setDraft((current) => ({ ...current, securityId: "", securitySearch: event.target.value }))}
+            placeholder={draft.securitySearchMode === "in" ? "Codes: A, B" : "Bloomberg code"}
+          /></OrderColumnFilter>
+        ),
+        render: (row) => (
+          <div className="order-security-cell">
+            <strong>{row.bloombergCode ?? "—"}</strong>
+            <span className="mono">SEC {row.securityId}</span>
+          </div>
+        ),
+        sortAccessor: (row) => row.bloombergCode ?? "",
+      },
+      {
+        key: "market",
+        label: "Market",
+        filter: (
+          <OrderColumnFilter label="Market" mode={draft.marketMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, marketMode: mode as OrderSelectFilterMode }))}><select
+            className="order-column-filter"
+            aria-label="Filter by market"
+            value={draft.marketId}
+            onChange={(event) => setDraft((current) => ({ ...current, marketId: event.target.value }))}
+          >
+            <option value="">All</option>
+            {scope?.markets.map((market) => <option key={market.marketId} value={market.marketId}>{market.code}</option>)}
+          </select></OrderColumnFilter>
+        ),
+        render: (row) => <span className="order-market-chip">{row.market}</span>,
+        sortAccessor: (row) => row.market,
+      },
+      {
+        key: "side",
+        label: "Side",
+        filter: (
+          <OrderColumnFilter label="Order side" mode={draft.orderSideMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, orderSideMode: mode as OrderSelectFilterMode }))}><select
+            className="order-column-filter"
+            aria-label="Filter by order side"
+            value={draft.orderSideId}
+            onChange={(event) => setDraft((current) => ({ ...current, orderSideId: event.target.value }))}
+          >
+            <option value="">All</option>
+            {scope?.sides.map((side) => <option key={side.orderSideId} value={side.orderSideId}>{side.name}</option>)}
+          </select></OrderColumnFilter>
+        ),
+        render: (row) => <span className={`order-side order-side--${row.orderType.toLowerCase()}`}>{row.orderType}</span>,
+        sortAccessor: (row) => row.orderType,
+      },
+      {
+        key: "quantity",
+        label: "Ordered",
+        filter: (
+          <OrderColumnFilter label="Ordered quantity" mode={draft.quantityMode} options={NUMBER_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, quantityMode: mode as OrderNumberFilterMode }))}><input
+            className="order-column-filter order-column-filter--numeric"
+            aria-label="Filter by ordered quantity"
+            value={draft.quantity}
+            onChange={(event) => setDraft((current) => ({ ...current, quantity: event.target.value }))}
+            placeholder={draft.quantityMode === "in" || draft.quantityMode === "exclude" ? "10, 20" : "Value"}
+            inputMode="decimal"
+          /></OrderColumnFilter>
+        ),
+        align: "right",
+        monospace: true,
+        render: (row) => formatNumber(row.quantity),
+        sortAccessor: (row) => row.quantity,
+      },
+      {
+        key: "executedQuantity",
+        label: "Executed",
+        filter: (
+          <OrderColumnFilter label="Executed quantity" mode={draft.executedQuantityMode} options={NUMBER_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, executedQuantityMode: mode as OrderNumberFilterMode }))}><input
+            className="order-column-filter order-column-filter--numeric"
+            aria-label="Filter by executed quantity"
+            value={draft.executedQuantity}
+            onChange={(event) => setDraft((current) => ({ ...current, executedQuantity: event.target.value }))}
+            placeholder={draft.executedQuantityMode === "in" || draft.executedQuantityMode === "exclude" ? "0, 100" : "Value"}
+            inputMode="decimal"
+          /></OrderColumnFilter>
+        ),
+        align: "right",
+        render: (row) => {
+          const progress = percentage(row.executedQuantity, row.quantity);
+          return (
+            <div className="order-fill-cell">
+              <div><strong className="mono">{formatNumber(row.executedQuantity)}</strong><span>{progress.toFixed(0)}%</span></div>
+              <span className="order-fill-cell__track"><i style={{ width: `${progress}%` }} /></span>
+            </div>
+          );
+        },
+        sortAccessor: (row) => row.executedQuantity,
+      },
+      {
+        key: "price",
+        label: "Price",
+        filter: (
+          <OrderColumnFilter label="Price" mode={draft.priceMode} options={NUMBER_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, priceMode: mode as OrderNumberFilterMode }))}><input
+            className="order-column-filter order-column-filter--numeric"
+            aria-label="Filter by price"
+            value={draft.price}
+            onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))}
+            placeholder={draft.priceMode === "in" || draft.priceMode === "exclude" ? "10.5, 11" : "Value"}
+            inputMode="decimal"
+          /></OrderColumnFilter>
+        ),
+        align: "right",
+        monospace: true,
+        render: (row) => formatDecimal(row.price),
+        sortAccessor: (row) => row.price,
+      },
+      {
+        key: "account",
+        label: "Request account",
+        filter: (
+          <OrderColumnFilter label="Request account" mode={draft.accountMode} options={TEXT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, accountMode: mode as OrderTextFilterMode }))}><input
+            className="order-column-filter"
+            aria-label="Filter by request account"
+            value={draft.account}
+            onChange={(event) => setDraft((current) => ({ ...current, account: event.target.value }))}
+            placeholder={draft.accountMode === "in" ? "Accounts: A, B" : "Account"}
+          /></OrderColumnFilter>
+        ),
+        monospace: true,
+        render: (row) => row.account,
+        sortAccessor: (row) => row.account,
+      },
+      {
+        key: "broker",
+        label: "B2B broker",
+        filter: (
+          <OrderColumnFilter label="B2B broker" mode={draft.b2bBrokerSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, b2bBrokerSearchMode: mode as OrderTextFilterMode }))}><input
+            className="order-column-filter"
+            aria-label="Filter by B2B broker"
+            value={draft.b2bBrokerSearch}
+            onChange={(event) => setDraft((current) => ({ ...current, b2bBrokerSearch: event.target.value }))}
+            placeholder={draft.b2bBrokerSearchMode === "in" ? "Brokers: A, B" : "Broker"}
+          /></OrderColumnFilter>
+        ),
+        monospace: true,
+        render: (row) => row.b2bBroker,
+        sortAccessor: (row) => row.b2bBroker,
+      },
+      {
+        key: "localBroker",
+        label: "Local broker",
+        filter: (
+          <OrderColumnFilter label="Local broker" mode={draft.localBrokerSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, localBrokerSearchMode: mode as OrderTextFilterMode }))}><input
+            className="order-column-filter"
+            aria-label="Filter by local broker"
+            value={draft.localBrokerSearch}
+            onChange={(event) => setDraft((current) => ({ ...current, localBrokerSearch: event.target.value }))}
+            placeholder={draft.localBrokerSearchMode === "in" ? "Codes: A, B" : "Local broker"}
+          /></OrderColumnFilter>
+        ),
+        monospace: true,
+        render: (row) => row.localBrokerCode ?? "—",
+        sortAccessor: (row) => row.localBrokerCode ?? "",
+      },
+      {
+        key: "status",
+        label: "Status",
+        filter: (
+          <OrderColumnFilter label="Order status" mode={draft.statusMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, statusMode: mode as OrderSelectFilterMode }))}><select
+            className="order-column-filter"
+            aria-label="Filter by order status"
+            value={draft.status}
+            onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value }))}
+          >
+            <option value="">All</option>
+            {scope?.statuses.map((status) => <option key={status.orderStatusId} value={status.name}>{status.name}</option>)}
+          </select></OrderColumnFilter>
+        ),
+        render: (row) => (
+          <div className="order-status-cell">
+            <Badge tone={toneForStatus(row.orderStatus)}>{row.orderStatus}</Badge>
+            <span>{row.fixStatus}</span>
+          </div>
+        ),
+        sortAccessor: (row) => row.orderStatus,
+      },
+    ],
+    [draft, expandedRowId, scope],
+  );
+
+  const { user: columnUser } = useAuth();
+  const orderColumnView = useMonitoringColumns(columns.map(column => column.key), columnUser?.id, 'orders');
+  const arrangedColumns = orderColumnView.visible.flatMap(setting => {
+    const column = columns.find(item => item.key === setting.key);
+    return column ? [{ ...column, label: setting.label === setting.key ? column.label : setting.label }] : [];
+  });
+
+  function applyFilters() {
+    setApplied(draft);
+    setPage(1);
+    setExpandedRowId(null);
+  }
+
+  function resetFilters() {
+    const next = defaultFilters();
+    setDraft(next);
+    setApplied(next);
+    setPage(1);
+    setExpandedRowId(null);
+  }
+
+  function changeSource(source: OrdersFilters["source"]) {
+    const range = source === "historical" ? historicalUtcRange() : recentUtcRange();
+    const next = { ...draft, source, ...range, orderDate: "" };
+    setDraft(next);
+    setApplied(next);
+    setPage(1);
+    setExpandedRowId(null);
+  }
+
+  function handleExportRows() {
+    setExportError(null);
+    setExportWarnings([]);
+    downloadCsv(`dma-orders-page-${page}-${Date.now()}.csv`, ordersToCsv(rows));
+  }
+
+  async function handleExportAll() {
+    setExportError(null);
+    setExportWarnings([]);
+    setIsExporting(true);
+    try {
+      const { csv, warnings } = await exportOrdersCsv(exportParams);
+      downloadCsv(`dma-orders-${Date.now()}.csv`, csv);
+      setExportWarnings(warnings);
+    } catch (error) {
+      setExportError(error instanceof ApiError ? error.message : "Export failed. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
+  return (
+    <div className="orders-page">
+      <ScreenHeader
+        title="DMA Orders"
+        lastUpdatedUtc={lastPage?.lastUpdatedUtc}
+        isRefreshing={listQuery.isFetching || isManualRefreshing}
+        onRefresh={() => void refreshFromDatabase()}
+      />
+
+      <form
+        className="orders-filter-panel"
+        onSubmit={(event) => {
+          event.preventDefault();
+          applyFilters();
+        }}
+      >
+        <div className="orders-filter-panel__heading">
+          <div>
+            <span>{draft.source === "historical" ? "Archive order search" : "Live order discovery"}</span>
+            <h2>{draft.source === "historical" ? "Search historical orders" : "Find the exact flow"}</h2>
+          </div>
+          <div className="orders-source-switch" role="tablist" aria-label="Order data source">
+            <button type="button" role="tab" aria-selected={draft.source === "today"} className={draft.source === "today" ? "is-active" : ""} onClick={() => changeSource("today")}><strong>Live</strong><span>DMA · up to 7 days</span></button>
+            <button type="button" role="tab" aria-selected={draft.source === "historical"} className={draft.source === "historical" ? "is-active" : ""} onClick={() => changeSource("historical")}><strong>Historical</strong><span>Arch_dma · up to 31 days</span></button>
+          </div>
+          <div className="orders-filter-panel__heading-actions">
+            <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
+            <button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={rows.length === 0} title="Export the rows visible on this page">
+              Export rows
+            </button>
+            <button type="button" className="btn btn--ghost" onClick={() => void handleExportAll()} disabled={isExporting} title="Export all orders matching the applied filters">
+              {isExporting ? "Exporting…" : "Export all"}
+            </button>
+          </div>
+        </div>
+
+        <div className="orders-filter-panel__main">
+          <label className="orders-filter-search">
+            <span className="sr-only">Global order search</span>
+            <i aria-hidden="true">⌕</i>
+            <input
+              value={draft.search}
+              onChange={(event) => setDraft({ ...draft, search: event.target.value })}
+              placeholder="Search order ID, broker, account, security…"
+            />
+          </label>
+          <label className="orders-filter-field">
+            <span>From · UTC</span>
+            <input type="datetime-local" value={toUtcInputValue(draft.fromUtc)} onChange={(event) => setDraft({ ...draft, fromUtc: fromUtcInputValue(event.target.value) })} />
+          </label>
+          <label className="orders-filter-field">
+            <span>To · UTC</span>
+            <input type="datetime-local" value={toUtcInputValue(draft.toUtc)} onChange={(event) => setDraft({ ...draft, toUtc: fromUtcInputValue(event.target.value) })} />
+          </label>
+          <label className="orders-filter-field">
+            <span>Market</span>
+            <select value={draft.marketId} onChange={(event) => setDraft({ ...draft, marketId: event.target.value })}>
+              <option value="">All markets</option>
+              {scope?.markets.map((market) => <option key={market.marketId} value={market.marketId}>{market.code} · {market.name}</option>)}
+            </select>
+          </label>
+          <label className="orders-filter-field">
+            <span>Status</span>
+            <select value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
+              <option value="">All statuses</option>
+              {scope?.statuses.map((status) => <option key={status.orderStatusId} value={status.name}>{status.name}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="btn btn--primary orders-filter-panel__apply">Apply</button>
+          <button
+            type="button"
+            className={`orders-filter-panel__toggle${advancedOpen ? " is-open" : ""}`}
+            onClick={() => setAdvancedOpen((open) => !open)}
+            aria-expanded={advancedOpen}
+          >
+            <span>More filters{activeScope.length ? ` · ${activeScope.length}` : ""}</span>
+            <i aria-hidden="true">⌄</i>
+          </button>
+        </div>
+
+        {advancedOpen && (
+          <div className="orders-filter-panel__advanced">
+            <label className="orders-filter-field">
+              <span>Hub</span>
+              <select value={draft.hubId} onChange={(event) => setDraft({ ...draft, hubId: event.target.value, b2bBrokerId: "" })}>
+                <option value="">All hubs</option>
+                {scope?.hubs.map((hub) => <option key={hub.hubId} value={hub.hubId}>{hub.hubName}</option>)}
+              </select>
+            </label>
+            <label className="orders-filter-field">
+              <span>B2B broker</span>
+              <select value={draft.b2bBrokerId} onChange={(event) => setDraft({ ...draft, b2bBrokerId: event.target.value })}>
+                <option value="">All brokers</option>
+                {brokerOptions.map((broker) => <option key={broker.b2bBrokerId} value={broker.b2bBrokerId}>{broker.code} · {broker.hubName}</option>)}
+              </select>
+            </label>
+            <label className="orders-filter-field">
+              <span>Order side</span>
+              <select value={draft.orderSideId} onChange={(event) => setDraft({ ...draft, orderSideId: event.target.value })}>
+                <option value="">Buy & sell</option>
+                {scope?.sides.map((side) => <option key={side.orderSideId} value={side.orderSideId}>{side.name}</option>)}
+              </select>
+            </label>
+            <label className="orders-filter-field">
+              <span>Bloomberg security</span>
+              <input value={draft.securitySearch} onChange={(event) => setDraft({ ...draft, securitySearch: event.target.value })} placeholder="Bloomberg code" />
+            </label>
+            <label className="orders-filter-field">
+              <span>Request account</span>
+              <input value={draft.account} onChange={(event) => setDraft({ ...draft, account: event.target.value })} placeholder="Account code" />
+            </label>
+            <label className="orders-filter-field">
+              <span>Local broker</span>
+              <input value={draft.localBrokerSearch} onChange={(event) => setDraft({ ...draft, localBrokerSearch: event.target.value })} placeholder="Local broker code" />
+            </label>
+            <label className="orders-filter-field">
+              <span>Execution state</span>
+              <select value={draft.executionState} onChange={(event) => setDraft({ ...draft, executionState: event.target.value as OrdersFilters["executionState"] })}><option value="">Any execution state</option><option value="unexecuted">Unexecuted · 0 shares</option><option value="partial">Partially executed</option><option value="completed">Fully executed</option></select>
+            </label>
+            <label className="orders-filter-field">
+              <span>FIX status contains</span>
+              <input value={draft.fixStatusSearch} onChange={(event) => setDraft({ ...draft, fixStatusSearch: event.target.value })} placeholder="e.g. Sent" />
+            </label>
+            <label className="orders-filter-field">
+              <span>Rejection reason contains</span>
+              <input value={draft.rejectionReasonSearch} onChange={(event) => setDraft({ ...draft, rejectionReasonSearch: event.target.value })} placeholder="Keyword or error code" />
+            </label>
+          </div>
+        )}
+      </form>
+
+      {scopeQuery.isError && <ErrorBanner message="Filter options could not be loaded." onRetry={() => void scopeQuery.refetch()} />}
+      {refreshError && <ErrorBanner message={refreshError} onRetry={() => void refreshFromDatabase()} />}
+      {exportError && <ErrorBanner message={exportError} />}
+      {[...exportWarnings, ...(lastPage?.warnings ?? [])].map((warning) => <p className="warnings-note" key={warning}>{warning}</p>)}
+
+      <div className="orders-active-scope">
+        <span className="orders-active-scope__label">Active view</span>
+        {lastPage?.appliedScope.dataSource === "sqlserver" && (
+          <span className="orders-active-scope__live">
+            <i />{applied.source === "historical" ? "Archive · Arch_dma" : "Live · DMA"} · {refreshConfig.enabled ? `${refreshConfig.intervalMinutes}m auto` : "manual"}
+          </span>
+        )}
+        <span>{formatCairoDate(applied.fromUtc)} – {formatCairoDate(new Date(new Date(applied.toUtc).getTime() - 1).toISOString())}</span>
+        {applied.search && <span>Search: {applied.search}</span>}
+        {activeScope.map((label) => <span key={label}>{label}</span>)}
+        {!applied.search && activeScope.length === 0 && <span>All entitled order flow</span>}
+      </div>
+
+      <section className="orders-summary" aria-label="All filtered orders summary">
+        <article className="orders-summary__card orders-summary__card--primary">
+          <span className="orders-summary__icon">↗</span>
+          <div><p>Matching orders</p><strong>{formatNumber(summary.matchingOrders)}</strong><span>All filtered orders · {rows.length} on page {page}</span></div>
+        </article>
+        <article className="orders-summary__card">
+          <span className="orders-summary__icon">□</span>
+          <div><p>Ordered quantity</p><strong>{formatNumber(summary.orderedQuantity)}</strong><span>Across all filtered orders</span></div>
+        </article>
+        <article className="orders-summary__card">
+          <span className="orders-summary__icon">✓</span>
+          <div><p>Executed quantity</p><strong>{formatNumber(summary.executedQuantity)}</strong><span>{formatNumber(summary.executionCount)} fills · all filtered orders</span></div>
+        </article>
+        <article className="orders-summary__card orders-summary__card--progress">
+          <span className="orders-summary__icon">◔</span>
+          <div><p>Filtered fill rate</p><strong>{filteredFillRate.toFixed(1)}%</strong><span>{formatNumber(summary.completedOrders)} completed orders</span><span className="orders-summary__track"><i style={{ width: `${filteredFillRate}%` }} /></span></div>
+        </article>
+      </section>
+
+      <div className="orders-table-heading">
+        <div>
+          <span>Order ledger</span>
+          <h2>Orders</h2>
+          <p>One order per row. Select any order to inspect its executions.</p>
+        </div>
+        <span className="orders-table-heading__count">
+          {firstVisible}–{lastVisible} of {formatNumber(totalCount)}
+        </span>
+      </div>
+
+      {listQuery.isError && (
+        <ErrorBanner
+          message={listQuery.error instanceof ApiError ? listQuery.error.message : "Failed to load orders."}
+          onRetry={() => void listQuery.refetch()}
+        />
+      )}
+      {listQuery.isPending && <LoadingSkeleton rows={10} />}
+      {!listQuery.isPending && !listQuery.isError && rows.length === 0 && <EmptyState message="No orders match the current filters." />}
+
+      {(
+        <>
+          <MonitoringColumnEditor view={orderColumnView} />
+          <DataTable
+            sorting={sorting}
+            onSortChange={(key, direction) => { setSorting({ key, direction }); setPage(1); setExpandedRowId(null); }}
+            columns={arrangedColumns}
+            rows={rows}
+            getRowId={(row) => String(row.orderId)}
+            onRowClick={(row) => {
+              const rowId = String(row.orderId);
+              setExpandedRowId((current) => current === rowId ? null : rowId);
+            }}
+            expandedRowId={expandedRowId}
+            caption="DMA orders"
+            renderExpandedRow={(row) => <OrderExecutionPanel order={row} source={applied.source} />}
+          />
+          <nav className="orders-pagination" aria-label="Orders pages">
+            <div className="orders-pagination__meta">
+              <strong>Page {page} of {totalPages}</strong>
+              <span>100 orders per page</span>
+            </div>
+            <div className="orders-pagination__controls">
+              <button
+                type="button"
+                className="orders-pagination__arrow"
+                disabled={page === 1 || listQuery.isFetching}
+                onClick={() => { setPage((current) => Math.max(1, current - 1)); setExpandedRowId(null); }}
+              >
+                ‹ <span>Previous</span>
+              </button>
+              {paginationItems(page, totalPages).map((item) =>
+                typeof item === "number" ? (
+                  <button
+                    type="button"
+                    key={item}
+                    className={`orders-pagination__page${item === page ? " is-active" : ""}`}
+                    aria-current={item === page ? "page" : undefined}
+                    disabled={listQuery.isFetching}
+                    onClick={() => { setPage(item); setExpandedRowId(null); }}
+                  >
+                    {item}
+                  </button>
+                ) : (
+                  <span className="orders-pagination__ellipsis" key={item}>…</span>
+                ),
+              )}
+              <button
+                type="button"
+                className="orders-pagination__arrow"
+                disabled={page >= totalPages || listQuery.isFetching}
+                onClick={() => { setPage((current) => Math.min(totalPages, current + 1)); setExpandedRowId(null); }}
+              >
+                <span>Next</span> ›
+              </button>
+            </div>
+          </nav>
+        </>
+      )}
+    </div>
+  );
+}

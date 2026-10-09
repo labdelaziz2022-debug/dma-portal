@@ -1,0 +1,52 @@
+"""Real HTTP checks against the compiled ASP.NET Core API; no live SQL required."""
+import json, os, pathlib, subprocess, time, urllib.request, urllib.error
+root=pathlib.Path(__file__).resolve().parents[1]
+command=[os.environ.get('DOTNET_COMMAND','dotnet'),str(root/'backend/DmaPortal.Api/bin/Release/net10.0/DmaPortal.Api.dll')]
+env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http://127.0.0.1:4400',Authentication__DemoSecret='http-test-secret-abcdefghijklmnopqrstuvwxyz',Legacy__Enabled='false',Reporting__DataSource='Demo')
+process=subprocess.Popen(command,cwd=root/"backend/DmaPortal.Api",env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+base='http://127.0.0.1:4400'
+def request(path,method='GET',body=None,token=None):
+ headers={'Content-Type':'application/json'}
+ if token: headers['Authorization']='Bearer '+token
+ req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),method=method,headers=headers)
+ try:
+  with urllib.request.urlopen(req,timeout=10) as response: return response.status,json.loads(response.read())
+ except urllib.error.HTTPError as error:
+  raw=error.read()
+  try: parsed=json.loads(raw) if raw else {}
+  except ValueError: raise RuntimeError(raw.decode(errors="replace"))
+  return error.code,parsed
+try:
+ for _ in range(150):
+  if process.poll() is not None: raise RuntimeError('API startup failed')
+  try:
+   if request('/api/health')[0]==200: break
+  except OSError: pass
+  time.sleep(.2)
+ else: raise RuntimeError('API startup timeout')
+ assert request('/api/screens/orders')[0]==401
+ status,login=request('/api/auth/dev-login','POST',{'email':'admin@dma.local'})
+ assert status==200; token=login['token']
+ assert request('/api/auth/me',token=token)[1]['user']['id']=='u-admin'
+ rows=[]
+ for page in [1,2,3]:
+  status,response=request(f'/api/screens/orders?page={page}&pageSize=5&sortKey=quantity&sortDirection=asc',token=token)
+  assert status==200; assert response['totalCount']==240; rows+=response['data']
+ assert len(rows)==15 and [r['quantity'] for r in rows]==sorted(r['quantity'] for r in rows)
+ assert all(r['bloombergCode']=='DEMO EY Equity' for r in rows)
+ assert request('/api/screens/orders?fromUtc=2026-10-01&toUtc=2026-10-09',token=token)[0]==400
+ assert request('/api/screens/orders',token=token+'x')[0]==401
+ status,settings=request('/api/screens/user-settings','PUT',{'savedViews':[{'id':'test','path':'/orders'}]},token)
+ assert status==200 and settings['data'][0]['savedViews'][0]['path']=='/orders'
+ assert request('/api/screens/user-settings','PUT',{'savedViews':[{'path':'//evil.test'}]},token)[0]==400
+ assert request('/api/screens/user-settings',token=token)[1]['data'][0]['savedViews'][0]['path']=='/orders'
+ _,member=request('/api/auth/dev-login','POST',{'email':'brokerage.support@dma.local'})
+ assert request('/api/screens/orders',token=member['token'])[0]==403
+ assert request('/api/screens/user-settings',token=member['token'])[1]['data'][0]['savedViews']==[]
+ assert request('/api/screens/monitoring/cards',token=token)[0]==503
+ assert request('/api/not-a-route',token=token)[0]==404
+ print('Passed: native HTTP auth, cross-page sorting, Bloomberg display, range guard, per-user settings isolation, invalid-write rollback, permissions, and explicit unmigrated endpoint response.')
+finally:
+ process.terminate()
+ try: process.wait(timeout=10)
+ except subprocess.TimeoutExpired: process.kill(); process.wait()

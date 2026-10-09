@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
+const file=path.resolve('server/dist/db/accountCodesRepository.js'),moduleObject={exports:{}},realRequire=createRequire(file);let queryText='';
+const sql={MAX:-1,VarChar:()=>0,NVarChar:()=>0,Int:0};
+const request={input(){return this;},async query(text){queryText=text;return{recordsets:[[],[{}],[],[{}],[{}]],recordset:[{}]};}};
+new Function('require','module','exports',fs.readFileSync(file,'utf8'))(name=>name==='mssql/msnodesqlv8'?sql:name==='./sqlServer'?{getSqlPool:async()=>({request:()=>request}),ordersDatabase:()=> 'DMA'}:realRequire(name),moduleObject,moduleObject.exports);
+(async()=>{
+ const repo=moduleObject.exports;
+ const filters={searchKind:'client',clientQuery:'123',codes:[],matchMode:'exact',status:'all',market:'all',clientState:'all',resultSearch:'',page:1,pageSize:100};
+ await repo.searchAccountCodes(filters);
+ assert.ok(queryText.includes('FROM dma.AccountCodes code'));
+ assert.ok(queryText.includes('CONVERT(nvarchar(30), code.AccountID) = @ClientQuery'));
+ assert.equal(/NameE|\[BS\]|\.Clients|ClientState|ClientCategory|clientName|clientSuspended|clientActivated/i.test(queryText),false);
+ await repo.loadAccountCodeReference();assert.equal(/Category|NameE|\.Clients/i.test(queryText),false);
+ await repo.loadAccountCodeCoverage({issue:'duplicate',clientSearch:'123',page:1,pageSize:100});
+ assert.ok(queryText.includes("IN ('marketcode', 'cpa')"));
+ assert.ok(queryText.includes("= 'marketcode' THEN '' ELSE code.Value END"));
+ assert.equal(/Templates|Category|NameE|\.Clients/i.test(queryText),false);
+ await repo.loadAccountCodeDuplicateAlert();assert.ok(queryText.includes("= 'marketcode' THEN '' ELSE code.Value END"));
+ console.log('Passed: DMA-only account queries; Client ID reverse lookup; reference independence; MarketCode uniqueness / different CPA grouping policy. Live SQL execution remains environment-dependent.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

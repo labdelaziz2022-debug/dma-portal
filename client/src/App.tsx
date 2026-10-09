@@ -1,0 +1,162 @@
+import { lazy } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { AppShell } from "./components/AppShell";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+const CommandCenterPage = lazy(() => import("./pages/CommandCenterPage").then(module => ({ default: module.CommandCenterPage })));
+const OrdersPage = lazy(() => import("./pages/OrdersPage").then(module => ({ default: module.OrdersPage })));
+const AnalysisPage = lazy(() => import("./pages/AnalysisPage").then(module => ({ default: module.AnalysisPage })));
+const PerformancePage = lazy(() => import("./pages/PerformancePage").then(module => ({ default: module.PerformancePage })));
+const MonitoringPage = lazy(() => import("./pages/MonitoringPage").then(module => ({ default: module.MonitoringPage })));
+const MonitoringCardDetailPage = lazy(() => import("./pages/MonitoringCardDetailPage").then(module => ({ default: module.MonitoringCardDetailPage })));
+const FixParserPage = lazy(() => import("./pages/FixParserPage").then(module => ({ default: module.FixParserPage })));
+const RouterPage = lazy(() => import("./pages/RouterPage").then(module => ({ default: module.RouterPage })));
+const B2BrokerPage = lazy(() => import("./pages/B2BrokerPage").then(module => ({ default: module.B2BrokerPage })));
+const SecuritiesPage = lazy(() => import("./pages/SecuritiesPage").then(module => ({ default: module.SecuritiesPage })));
+const AccessControlPage = lazy(() => import("./pages/AccessControlPage").then(module => ({ default: module.AccessControlPage })));
+const LocalBrokersPage = lazy(() => import("./pages/LocalBrokersPage").then(module => ({ default: module.LocalBrokersPage })));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage").then(module => ({ default: module.NotFoundPage })));
+const OrderJourneyPage = lazy(() => import("./pages/OrderJourneyPage").then(module => ({ default: module.OrderJourneyPage })));
+const InvestigationPage = lazy(() => import("./pages/InvestigationPage").then(module => ({ default: module.InvestigationPage })));
+const TasksPage = lazy(() => import("./pages/TasksPage").then(module => ({ default: module.TasksPage })));
+const AccountCodesPage = lazy(() => import("./pages/AccountCodesPage").then(module => ({ default: module.AccountCodesPage })));
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route path="/clients" element={<ProtectedRoute screen="codes"><AccountCodesPage /></ProtectedRoute>} />
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute screen="overview">
+              <CommandCenterPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute screen="orders">
+              <OrdersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders/:orderId/journey"
+          element={
+            <ProtectedRoute screen="orders">
+              <OrderJourneyPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/tasks"
+          element={
+            <ProtectedRoute screen="tasks">
+              <TasksPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/intelligence" element={<Navigate to="/tasks" replace />} />
+        <Route
+          path="/investigation"
+          element={
+            <ProtectedRoute screen="investigation">
+              <InvestigationPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/codes"
+          element={
+            <ProtectedRoute screen="codes">
+              <AccountCodesPage key="codes" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/analysis"
+          element={
+            <ProtectedRoute screen="analysis">
+              <AnalysisPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/performance"
+          element={
+            <ProtectedRoute screen="performance">
+              <PerformancePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/monitoring"
+          element={
+            <ProtectedRoute screen="monitoring">
+              <MonitoringPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/monitoring/:cardId"
+          element={
+            <ProtectedRoute screen="monitoring">
+              <MonitoringCardDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/fix-parser"
+          element={
+            <ProtectedRoute screen="fix-parser">
+              <FixParserPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/router"
+          element={
+            <ProtectedRoute screen="router">
+              <RouterPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/b2broker"
+          element={
+            <ProtectedRoute screen="b2broker">
+              <B2BrokerPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/local-brokers"
+          element={
+            <ProtectedRoute screen="local-brokers">
+              <LocalBrokersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/securities"
+          element={
+            <ProtectedRoute screen="securities">
+              <SecuritiesPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/access-control"
+          element={
+            <ProtectedRoute screen="access-control">
+              <AccessControlPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}

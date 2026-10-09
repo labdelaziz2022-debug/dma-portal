@@ -1,0 +1,66 @@
+const CAIRO_TZ = "Africa/Cairo";
+
+const lastUpdatedFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: CAIRO_TZ,
+  year: "numeric",
+  month: "short",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
+const timeOnlyFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: CAIRO_TZ,
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
+/** Formats an ISO UTC timestamp as "last updated" text in Africa/Cairo time. */
+export function formatLastUpdated(isoUtc: string | null | undefined): string {
+  if (!isoUtc) return "—";
+  const date = new Date(isoUtc);
+  if (Number.isNaN(date.getTime())) return "—";
+  return `${lastUpdatedFormatter.format(date)} EET/EEST`;
+}
+
+/** Formats an ISO UTC timestamp as a time-of-day string in Africa/Cairo time. */
+export function formatCairoTime(isoUtc: string | null | undefined): string {
+  if (!isoUtc) return "—";
+  const date = new Date(isoUtc);
+  if (Number.isNaN(date.getTime())) return "—";
+  return timeOnlyFormatter.format(date);
+}
+
+const dateOnlyFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: CAIRO_TZ,
+  year: "numeric",
+  month: "short",
+  day: "2-digit",
+});
+
+export function formatCairoDate(isoUtc: string | null | undefined): string {
+  if (!isoUtc) return "—";
+  const date = new Date(isoUtc);
+  if (Number.isNaN(date.getTime())) return "—";
+  return dateOnlyFormatter.format(date);
+}
+
+export function formatCairoDateTime(isoUtc: string | null | undefined): string {
+  if (!isoUtc) return "—";
+  const date = new Date(isoUtc);
+  if (Number.isNaN(date.getTime())) return "—";
+  return lastUpdatedFormatter.format(date);
+}
+
+/** Today's date bounds in UTC as an ISO half-open [start, end) range, for
+ * default order-screen filters. */
+export function todayUtcRange(): { fromUtc: string; toUtc: string } {
+  const now = new Date();
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { fromUtc: start.toISOString(), toUtc: end.toISOString() };
+}

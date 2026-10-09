@@ -1,0 +1,32 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useWorkspace } from "../context/WorkspaceContext";
+import { formatCairoDateTime } from "../lib/time";
+import "./OperationsSuite.css";
+
+export function InvestigationPage() {
+  const { investigationItems, removeItem, clearInvestigation, isLoading } = useWorkspace();
+  const [filter, setFilter] = useState("all");
+  const [notes, setNotes] = useState("");
+  const visible = useMemo(() => filter === "all" ? investigationItems : investigationItems.filter((item) => item.kind === filter), [filter, investigationItems]);
+  const kinds = [...new Set(investigationItems.map((item) => item.kind))];
+
+  function copyBrief() {
+    const evidence = visible.map((item, index) => `${index + 1}. ${item.title}\n   ${item.subtitle}\n   ${window.location.origin}${item.path}`).join("\n");
+    const brief = `DMA investigation brief\nGenerated: ${new Date().toISOString()}\n\n${notes.trim() ? `Operator notes:\n${notes.trim()}\n\n` : ""}Evidence (${visible.length}):\n${evidence || "No evidence pinned."}`;
+    void navigator.clipboard.writeText(brief);
+  }
+
+  return <div className="ops-page investigation-page">
+    <section className="ops-hero"><div><span className="ops-eyebrow"><i /> Investigation workspace</span><h1>Build the case, not a pile of tabs</h1><p>Pin orders, alerts, brokers, and securities from anywhere in the portal. The workspace persists with your user settings.</p></div><div className="ops-hero__actions"><button type="button" className="btn btn--secondary" onClick={copyBrief} disabled={!visible.length}>Copy client-ready brief</button><button type="button" className="btn btn--secondary" onClick={() => void clearInvestigation()} disabled={!investigationItems.length}>Clear case</button></div></section>
+    <section className="investigation-toolbar"><div><strong>{investigationItems.length}</strong><span>Pinned evidence items</span></div><label>Evidence type<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">All evidence</option>{kinds.map((kind) => <option value={kind} key={kind}>{kind}</option>)}</select></label></section>
+    <div className="investigation-layout">
+      <section className="ops-panel investigation-board"><header><div><span>Case evidence</span><h2>Items to investigate</h2></div><small>{visible.length} visible</small></header>
+        <div className="investigation-list">{visible.map((item) => <article key={item.id}><div className={`investigation-kind is-${item.kind}`}>{item.kind}</div><div><Link to={item.path}>{item.title}</Link><p>{item.subtitle}</p><time>Pinned {formatCairoDateTime(item.createdAtUtc)}</time></div><Link className="investigation-open" to={item.path}>Open ↗</Link><button type="button" className="investigation-remove" onClick={() => void removeItem(item.id)} aria-label={`Remove ${item.title}`}>×</button></article>)}
+          {!visible.length && <div className="ops-empty ops-empty--embedded"><span>＋</span><h2>No evidence pinned</h2><p>Use the + button in global search, an order journey, or the command-center alert actions to add evidence.</p><Link className="btn btn--primary" to="/orders">Start with orders</Link></div>}
+        </div>
+      </section>
+      <aside className="ops-panel investigation-notes"><header><div><span>Handoff</span><h2>Operator notes</h2></div></header><textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Add the impact, checks completed, owner, and next action…" /><div className="investigation-checklist"><strong>Suggested brief</strong><label><input type="checkbox" /> Client code and rejection reason verified</label><label><input type="checkbox" /> Order journey reviewed</label><label><input type="checkbox" /> Broker and security configuration checked</label><label><input type="checkbox" /> Client-ready details copied</label></div><button type="button" className="btn btn--primary" onClick={copyBrief} disabled={!visible.length}>Copy investigation brief</button>{isLoading && <small>Loading your saved workspace…</small>}</aside>
+    </div>
+  </div>;
+}

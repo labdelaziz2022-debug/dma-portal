@@ -1,0 +1,50 @@
+.access-page {display:grid;gap:20px;min-width:0;}
+.access-intro {margin:0;color:#50665c;font-size:15px;}
+.access-sections {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+.access-sections button {display:grid;gap:5px;min-width:0;padding:18px;text-align:left;border:1px solid #d3e2da;border-radius:12px;background:#fff;color:#204735;cursor:pointer;}
+.access-sections button strong {font-size:15px;font-weight:600;}
+.access-sections button span {font-size:13px;color:#5c7166;}
+.access-sections button.is-active {border-color:#147954;background:#eaf6ef;box-shadow:inset 0 3px #147954;}
+.access-panel {min-width:0;padding:24px;border:1px solid #dce7e0;border-radius:16px;background:white;box-shadow:0 4px 18px #143e2310;}
+.access-panel h2 {font-size:21px;margin:0 0 8px;color:#173d2c;}
+.access-panel-heading {display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:22px;}
+.access-panel-heading p {margin:0;color:#546b5e;}
+.access-panel-heading .field {min-width:min(260px,100%);}
+.access-panel .data-table-scroll {max-width:100%;border:1px solid #e0e9e3;border-radius:10px;}
+.access-permission-cell {text-align:center;}
+.access-permission-cell input {width:20px;height:20px;cursor:pointer;accent-color:#147954;}
+.access-page .data-table th:not(:first-child) {text-align:center;}
+.access-save-row {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding:14px 0;}
+.access-success {color:#146139;background:#e8f6ed;padding:10px 14px;border-radius:9px;}
+.access-help {margin:0;color:#556c60;font-size:13px;}
+.access-page .refresh-schedules-grid {grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px;}
+.access-page .refresh-schedules-grid__item {padding:18px;border:1px solid #dce7e0;border-radius:12px;}
+.access-page .monitor-admin__heading {align-items:flex-start;flex-wrap:wrap;}
+.access-page .monitor-admin-card {box-shadow:none;border-radius:12px;}
+.monitor-admin-search {margin-bottom:18px;max-width:500px;}
+.monitor-card-settings summary {padding:16px 20px;cursor:pointer;background:#f4f8f5;color:#204b36;font-weight:600;display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+.monitor-card-settings summary::before {content:'+';font-size:22px;}
+.monitor-card-settings[open] summary::before {content:'−';}
+.monitor-card-settings summary span {font-size:13px;font-weight:400;color:#5a7163;margin-left:auto;}
+.access-page .monitor-admin-card__grid {grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));padding:20px;gap:20px;}
+.access-page .monitor-admin-card__actions {flex-wrap:wrap;gap:10px;padding:16px 20px;}
+.access-page .monitor-toggle strong {font-size:14px;}
+.access-page .monitor-toggle small,.access-page .field small {font-size:13px;color:#566d60;line-height:1.5;}
+.access-page .monitor-importer {border-radius:12px;}
+@media(max-width:1000px){.access-sections{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:600px){.access-panel{padding:16px;}.access-sections{grid-template-columns:1fr 1fr;gap:8px;}.access-sections button{padding:13px;}.access-panel-heading{align-items:stretch;}.access-panel-heading .field{width:100%;}.monitor-card-settings summary span{margin-left:0;}.access-page .monitor-admin-card__grid{padding:15px;}}
+
+.access-page .monitor-admin-card>header .badge {font-family:var(--font-body);letter-spacing:0;}
+.access-page .monitor-admin-card>header .badge--good {color:#146139;}
+.access-page .monitor-admin-card>header .badge--bad {color:#9f2027;}
+@media(max-width:600px){
+.access-page .data-table:has(.access-permission-cell) {min-width:0;width:100%;}
+.access-page .data-table:has(.access-permission-cell) thead {display:none;}
+.access-page .data-table:has(.access-permission-cell) tbody,.access-page .data-table:has(.access-permission-cell) tr {display:block;}
+.access-page .data-table:has(.access-permission-cell) tr {padding:12px 0;border-bottom:1px solid #dce7e0;}
+.access-page .data-table:has(.access-permission-cell) td {display:block;border:0;}
+.access-page .data-table:has(.access-permission-cell) td:first-child {font-weight:600;background:#f2f7f4;}
+.access-page .data-table .access-permission-cell {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 14px;}
+.access-permission-cell::before {content:attr(data-role-label);font-size:14px;color:#496153;}
+}
+@media(max-width:600px){.access-page .data-table:has(.access-permission-cell) .access-permission-cell {display:flex;justify-content:space-between;align-items:center;}}

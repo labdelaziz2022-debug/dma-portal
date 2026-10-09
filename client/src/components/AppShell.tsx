@@ -1,0 +1,120 @@
+import { useEffect, useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import { Sidebar } from "./Sidebar";
+import { RoleSwitcher } from "./RoleSwitcher";
+import { AlertBell, AlertEdgeFlash } from "./AlertBell";
+import { useWorkspace } from "../context/WorkspaceContext";
+import { ErrorBanner } from "./ErrorBanner";
+import { ROUTE_DEFS } from "../routeConfig";
+import { GlobalSearch, InvestigationShortcut, SavedViewsMenu } from "./WorkspaceTools";
+
+const SIDEBAR_COLLAPSED_KEY = "dma-portal.ui.sidebarCollapsed";
+
+function loadSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function AppShell() {
+  const { saveError } = useWorkspace();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const location = useLocation();
+  // Desktop-width "hide the main nav" toggle — separate from the mobile drawer above, which is
+  // its own open/closed overlay. Persisted so the choice survives a reload.
+  const [collapsed, setCollapsed] = useState(() => loadSidebarCollapsed());
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
+    } catch {
+      // localStorage unavailable — the choice just won't persist across reloads.
+    }
+  }, [collapsed]);
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((value) => !value);
+      }
+      if (event.key === "Escape") setSearchOpen(false);
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  const currentRoute = ROUTE_DEFS.find((route) =>
+    location.pathname === route.path || (route.path !== "/" && location.pathname.startsWith(route.path)),
+  );
+
+  return (
+    <div className={`app-shell${collapsed ? " app-shell--sidebar-collapsed" : ""}`}>
+      <AlertEdgeFlash />
+      <Sidebar isOpen={drawerOpen} onNavigate={() => setDrawerOpen(false)} collapsed={collapsed} />
+      {drawerOpen && (
+        <button
+          className="app-shell__scrim"
+          aria-label="Close navigation"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+      <div className="app-shell__main">
+        <div className="app-shell__topbar">
+          <button
+            type="button"
+            className="app-shell__menu-btn"
+            aria-label="Toggle navigation"
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen((v) => !v)}
+          >
+            <span className="topbar-icon topbar-icon--menu" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="app-shell__collapse-btn"
+            aria-label={collapsed ? "Show main navigation" : "Hide main navigation"}
+            aria-pressed={collapsed}
+            onClick={() => setCollapsed((v) => !v)}
+            title={collapsed ? "Show main navigation" : "Hide main navigation"}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="M9 4v16" />
+              <path d={collapsed ? "m13 9 3 3-3 3" : "m16 9-3 3 3 3"} />
+            </svg>
+          </button>
+          <div className="app-shell__context">
+            <span className="app-shell__context-eyebrow">DMA workspace</span>
+            <span className="app-shell__context-page">{currentRoute?.label ?? "Control center"}</span>
+          </div>
+          <div className="app-shell__topbar-spacer" />
+          <div className="app-shell__market-state">
+            <span aria-hidden="true" />
+            Live workspace
+          </div>
+          <button type="button" className="quick-search__trigger" onClick={() => setSearchOpen(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m16 16 4 4" />
+            </svg>
+            <span>Search portal</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <SavedViewsMenu />
+          <InvestigationShortcut />
+          <AlertBell />
+          <RoleSwitcher />
+        </div>
+        <main className="app-shell__content" id="main-content">
+          {saveError && <ErrorBanner message={saveError} />}
+          <Outlet />
+        </main>
+      </div>
+      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+    </div>
+  );
+}

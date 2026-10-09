@@ -1,0 +1,153 @@
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router-dom";
+import { exportAccountCodes, fetchAccountCodeCoverage, fetchAccountCodesReference, searchAccountCodes } from "../api/screens/accountCodes";
+import { queryKeys } from "../api/queryKeys";
+import type { AccountCodeMatchMode, AccountCodeResultRow, AccountCodeCoverageIssueRow, AccountCodesSearchRequest, AccountCodeResultStatus } from "../api/types";
+import { Badge } from "../components/Badge";
+import { DataTable, type ColumnDef } from "../components/DataTable";
+import { EmptyState } from "../components/EmptyState";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
+import { ScreenHeader } from "../components/ScreenHeader";
+import { downloadEnrichedAccountCodeWorkbook, loadAccountCodeFile, selectUploadedCodes, type UploadedCodeTable } from "../lib/accountCodeWorkbook";
+import { downloadCsv } from "../lib/format";
+import "./OperationsSuite.css";
+import "./AccountCodesPage.css";
+const PAGE_SIZE = 100;
+export function AccountCodesPage() {
+ const [params, setParams] = useSearchParams();
+ const [tab, setTab] = useState(params.get('tab') === 'coverage' ? 'coverage' : 'reconcile');
+ const [searchKind, setSearchKind] = useState<'codes' | 'client'>(params.has('clientId') || params.get('searchKind') === 'client' ? 'client' : 'codes');
+ const [bulkText, setBulkText] = useState('');
+ const [clientQuery, setClientQuery] = useState(params.get('clientId') ?? params.get('clientQuery') ?? '');
+ const [matchMode, setMatchMode] = useState<AccountCodeMatchMode>('exact');
+ const [status, setStatus] = useState<AccountCodeResultStatus>('all');
+ const [market, setMarket] = useState('all');
+ const [accountCodeTypeId, setAccountCodeTypeId] = useState('');
+ const [resultSearch, setResultSearch] = useState('');
+ const [page, setPage] = useState(1);
+ const [uploaded, setUploaded] = useState<UploadedCodeTable | null>(null);
+ const [uploadCodeColumn, setUploadCodeColumn] = useState(0);
+ const [isReadingFile, setIsReadingFile] = useState(false);
+ const [isEnriching, setIsEnriching] = useState(false);
+ const [isExporting, setIsExporting] = useState(false);
+ const [actionError, setActionError] = useState<string | null>(null);
+ const [exportWarnings, setExportWarnings] = useState<string[]>([]);
+ const fileInputRef = useRef<HTMLInputElement>(null);
+ const parsedCodes = useMemo(() => uploaded ? selectUploadedCodes(uploaded, uploadCodeColumn).codes : bulkText.split(/[\r\n,;\t]+/).map(value => value.trim()).filter(Boolean).slice(0, 2000), [uploaded, uploadCodeColumn, bulkText]);
+ const [submitted, setSubmitted] = useState<AccountCodesSearchRequest | null>(() => clientQuery ? { searchKind: 'client', clientQuery, codes: [], matchMode: 'exact', status: 'all', market: 'all', clientState: 'all', resultSearch: '', page: 1, pageSize: PAGE_SIZE } : null);
+ const linkedClientId = params.get('clientId');
+ const submittedClientId = useRef<string|null>(clientQuery||null);
+ useEffect(() => {
+  if (!linkedClientId || linkedClientId===submittedClientId.current) return;
+  submittedClientId.current=linkedClientId;
+  setMatchMode('exact');setStatus('all');setMarket('all');setAccountCodeTypeId('');setResultSearch('');
+  setTab('reconcile');setClientQuery(linkedClientId);setSearchKind('client');setPage(1);setSubmitted({searchKind:'client',clientQuery:linkedClientId,codes:[],matchMode:'exact',status:'all',market:'all',clientState:'all',resultSearch:'',page:1,pageSize:PAGE_SIZE});
+ }, [linkedClientId]);
+ const referenceQuery = useQuery({ queryKey: queryKeys.accountCodesReference(), queryFn: ({signal}) => fetchAccountCodesReference(signal) });
+ const reference = referenceQuery.data?.data[0];
+ const request = submitted ? { ...submitted, page } : null;
+ const resultQuery = useQuery({ queryKey: queryKeys.accountCodes(request ?? {}), queryFn: ({signal}) => searchAccountCodes(request!, signal), enabled: !!request, placeholderData: keepPreviousData });
+ const rows = resultQuery.data?.data ?? [];
+ const totalPages = Math.max(1, Math.ceil((resultQuery.data?.totalCount ?? 0) / PAGE_SIZE));
+ const [coverageClient, setCoverageClient] = useState('');
+ const [coverageMarket, setCoverageMarket] = useState('');
+ const [coveragePage, setCoveragePage] = useState(1);
+ const [coverageFilters, setCoverageFilters] = useState({clientSearch:'',marketId:undefined as number | undefined});
+ const coverageRequest = { ...coverageFilters, issue: 'duplicate' as const, page: coveragePage, pageSize: PAGE_SIZE };
+ const coverageQuery = useQuery({ queryKey: queryKeys.accountCodeCoverage(coverageRequest), queryFn: ({signal}) => fetchAccountCodeCoverage(coverageRequest, signal), enabled: tab === 'coverage' });
+ const clientLink = (id: string | null) => id ? <Link to={`/codes?clientId=${encodeURIComponent(id)}`} onClick={()=>{submittedClientId.current=id;setTab('reconcile');setSearchKind('client');setClientQuery(id);setMatchMode('exact');setStatus('all');setMarket('all');setAccountCodeTypeId('');setResultSearch('');setPage(1);setSubmitted({searchKind:'client',clientQuery:id,codes:[],matchMode:'exact',status:'all',market:'all',clientState:'all',resultSearch:'',page:1,pageSize:PAGE_SIZE});}}>Client {id}</Link> : '—';
+ const columns: ColumnDef<AccountCodeResultRow>[] = [
+  { key:'input', label:'Requested value', render: row => row.requestedValue },
+  { key:'status', label:'Match', render: row => <Badge tone={row.matchStatus === 'Missing' ? 'bad' : row.matchStatus === 'Duplicate slot' ? 'warn' : 'good'}>{row.matchStatus}</Badge> },
+  { key:'code', label:'Account code', render:row=>row.accountCodeValue??'—', sortAccessor:row=>row.accountCodeValue??'' },
+  { key:'client', label:'Client ID', render:row=>clientLink(row.clientId), sortAccessor:row=>row.clientId??'' },
+  { key:'type', label:'Code type', render:row=>row.accountCodeType??'—' },
+  { key:'market', label:'Market', render:row=>row.market },
+ ];
+ const coverageColumns: ColumnDef<AccountCodeCoverageIssueRow>[] = [
+  { key:'client', label:'Client ID', render:row=>clientLink(row.clientId) },
+  { key:'market', label:'Market', render:row=>row.market },
+  { key:'type', label:'Code type', render:row=>row.accountCodeType },
+  { key:'count', label:'Rows', render:row=>row.duplicateCount },
+  { key:'values', label:'Different values', render:row=>row.distinctValueCount },
+  { key:'example', label:'Example value', render:row=>row.sampleValue??'—' },
+ ];
+ function buildRequest(): AccountCodesSearchRequest | null {
+  if (searchKind === 'codes' && !parsedCodes.length) { setActionError('Paste codes or upload a file.'); return null; }
+  if (searchKind === 'client' && !clientQuery.trim()) { setActionError('Enter a Client ID.'); return null; }
+  return { searchKind, codes:searchKind === 'codes' ? parsedCodes : [], clientQuery:clientQuery.trim(), matchMode, status, market, accountCodeTypeId:accountCodeTypeId||undefined, resultSearch, clientState:'all', page:1,pageSize:PAGE_SIZE };
+ }
+ function submitSearch(event: FormEvent) { event.preventDefault(); setActionError(null); const next=buildRequest(); if (!next) return; setPage(1); setSubmitted(next); submittedClientId.current=searchKind==='client'?clientQuery.trim():null; setParams(searchKind==='client'?{clientId:clientQuery.trim()}:{searchKind:'codes'}); }
+ async function readUpload(event: ChangeEvent<HTMLInputElement>) {
+  const file=event.target.files?.[0]; event.target.value=''; if (!file) return;
+  setIsReadingFile(true);setActionError(null);
+  try { const table=await loadAccountCodeFile(file);setUploaded(table);setUploadCodeColumn(table.defaultCodeColumnIndex);setSearchKind('codes');setSubmitted(null); }
+  catch(error) { setActionError(error instanceof Error ? error.message : 'Could not read this file.'); }
+  finally {setIsReadingFile(false);}
+ }
+  async function runExport(missingOnly = false) {
+    const next = buildRequest(); if (!next) return;
+    setIsExporting(true); setActionError(null);
+    try {
+      const response = await exportAccountCodes(missingOnly ? { ...next, status: "missing", accountCodeTypeId: undefined, market: "all", clientState: "all", resultSearch: "" } : next);
+      downloadCsv(missingOnly ? "missing-account-codes.csv" : "account-codes-results.csv", response.csv); setExportWarnings(response.warnings);
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Export failed."); }
+    finally { setIsExporting(false); }
+  }
+
+  async function runEnrichedExport() {
+    if (!uploaded) return;
+    const next = buildRequest(); if (!next) return;
+    setIsEnriching(true); setActionError(null);
+    try {
+      const response = await exportAccountCodes({ ...next, status: "all", accountCodeTypeId: undefined, market: "all", clientState: "all", resultSearch: "" });
+      await downloadEnrichedAccountCodeWorkbook(uploaded, uploadCodeColumn, response.rows, response.summary);
+      setExportWarnings(response.warnings.length ? response.warnings : ["Enriched Excel file created with every uploaded column plus DMA match details."]);
+    } catch (error) { setActionError(error instanceof Error ? error.message : "The enriched workbook could not be created."); }
+    finally { setIsEnriching(false); }
+  }
+
+  async function copyMissing() {
+    const next = buildRequest(); if (!next) return;
+    try {
+      const response = await exportAccountCodes({ ...next, status: "missing", accountCodeTypeId: undefined, market: "all", clientState: "all", resultSearch: "" });
+      await navigator.clipboard.writeText(response.missingCodes.join("\r\n")); setExportWarnings([`${response.missingCodes.length} missing code${response.missingCodes.length === 1 ? "" : "s"} copied.`]);
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Could not copy missing codes."); }
+  }
+
+
+ return <div className="codes-page">
+  <ScreenHeader title="Clients & Account Codes" lastUpdatedUtc={resultQuery.data?.lastUpdatedUtc} isRefreshing={resultQuery.isFetching} onRefresh={()=>void resultQuery.refetch()} />
+  <p className="codes-page-intro">Find a client from an account code, explore a client's codes, or review duplicate coverage — all in one place.</p>
+  <div className="codes-workspace-tabs" aria-label="Account workspace views"><button type="button" aria-pressed={tab==='reconcile'&&searchKind==='codes'} className={tab==='reconcile'&&searchKind==='codes'?'is-active':''} onClick={()=>{setTab('reconcile');setSearchKind('codes');}}>Code search<small>Codes → Client IDs</small></button><button type="button" aria-pressed={tab==='reconcile'&&searchKind==='client'} className={tab==='reconcile'&&searchKind==='client'?'is-active':''} onClick={()=>{setTab('reconcile');setSearchKind('client');}}>Client search<small>Client ID → All codes</small></button><button type="button" aria-pressed={tab==='coverage'} className={tab==='coverage'?'is-active':''} onClick={()=>setTab('coverage')}>Coverage<small>Review duplicate code slots</small></button></div>
+  {actionError && <ErrorBanner message={actionError} />}
+  {exportWarnings.map((warning,index)=><p key={index}>{warning}</p>)}
+  {tab==='reconcile' && <>
+   <form className="codes-search-panel" onSubmit={submitSearch}>
+    <div className="codes-search-heading"><h2>{searchKind==='codes'?'Find clients by code':'Find codes by Client ID'}</h2><p>{searchKind==='codes'?'Paste a list or upload a spreadsheet. Use the filters to narrow your search.':'Enter a Client ID to see its DMA account codes across markets.'}</p></div>
+    <div className="codes-query-grid">
+     {searchKind==='codes' ? <label className="field"><span className="field__label">Account codes</span>{uploaded ? <div><strong>{uploaded.fileName}</strong><select value={uploadCodeColumn} onChange={e=>setUploadCodeColumn(Number(e.target.value))}>{uploaded.headers.map((value,index)=><option value={index} key={index}>{value}</option>)}</select><button type="button" className="btn btn--ghost" onClick={()=>setUploaded(null)}>Remove file</button></div> : <textarea value={bulkText} onChange={e=>setBulkText(e.target.value)} placeholder="One code per line, or paste from Excel" />}<small>{parsedCodes.length} codes</small></label> : <label className="field"><span className="field__label">Client ID</span><input value={clientQuery} onChange={e=>setClientQuery(e.target.value)} placeholder="Enter Client ID" /><small>Returns all codes associated with this Client ID.</small></label>}
+     <label className="field"><span className="field__label">Matching</span><select value={matchMode} onChange={e=>setMatchMode(e.target.value as AccountCodeMatchMode)}><option value="exact">Exact</option><option value="contains">Contains</option><option value="starts-with">Starts with</option><option value="ends-with">Ends with</option></select></label>
+     <label className="field"><span className="field__label">Market</span><select value={market} onChange={e=>setMarket(e.target.value)}><option value="all">All markets</option><option value="unscoped">Unscoped</option>{reference?.markets.map(item=><option key={item.id} value={item.id}>{item.code}</option>)}</select></label>
+     <label className="field"><span className="field__label">Code type</span><select value={accountCodeTypeId} onChange={e=>setAccountCodeTypeId(e.target.value)}><option value="">All types</option>{reference?.accountCodeTypes.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+     <label className="field"><span className="field__label">Match status</span><select value={status} onChange={e=>setStatus(e.target.value as AccountCodeResultStatus)}><option value="all">All</option><option value="found">Found</option><option value="missing">Missing</option><option value="multiple">Duplicate slot</option></select></label>
+     <label className="field"><span className="field__label">Result contains</span><input value={resultSearch} onChange={e=>setResultSearch(e.target.value)} /></label>
+    </div>
+    <div className="portal-action-row"><button type="submit" className="btn btn--primary" disabled={resultQuery.isFetching}>Search</button>{searchKind==='codes' && <><input type="file" hidden ref={fileInputRef} accept=".csv,.xlsx" onChange={e=>void readUpload(e)} /><button type="button" className="btn btn--secondary" disabled={isReadingFile} onClick={()=>fileInputRef.current?.click()}>Upload CSV / Excel</button></>}</div>
+   </form>
+   {!submitted && <EmptyState message={searchKind==='codes'?'Enter account codes above, then select Search.':'Enter a Client ID above, then select Search.'} />}
+   {resultQuery.isError && <ErrorBanner message={resultQuery.error.message} />}
+   {resultQuery.isFetching && <LoadingSkeleton rows={4} />}
+   {submitted && !resultQuery.isFetching && !rows.length && <EmptyState message="No codes matched this search." />}
+   {!!rows.length && <><div className="portal-action-row"><span>{resultQuery.data?.totalCount} result rows</span><button type="button" className="btn btn--secondary" disabled={isExporting} onClick={()=>void runExport()}>Export results</button><button type="button" className="btn btn--ghost" onClick={()=>void runExport(true)}>Export missing</button><button type="button" className="btn btn--ghost" onClick={()=>void copyMissing()}>Copy missing</button>{uploaded && <button type="button" className="btn btn--secondary" disabled={isEnriching} onClick={()=>void runEnrichedExport()}>Enriched Excel</button>}</div><DataTable columns={columns} rows={rows} getRowId={row=>row.rowId} caption="Account codes" /><nav className="codes-pagination"><button type="button" disabled={page<=1||resultQuery.isFetching} onClick={()=>setPage(page-1)}>Previous</button><span>Page {page} of {totalPages}</span><button type="button" disabled={page>=totalPages||resultQuery.isFetching} onClick={()=>setPage(page+1)}>Next</button></nav></>}
+  </>}
+  {tab==='coverage' && <>
+   <section className="coverage-intro"><div><h2>Client code coverage</h2><p>One MarketCode per client and market. Multiple different CPA values are allowed; repeated identical CPA rows are flagged.</p></div></section>
+   <form className="portal-action-row" onSubmit={e=>{e.preventDefault();setCoveragePage(1);setCoverageFilters({clientSearch:coverageClient,marketId:Number(coverageMarket)||undefined});}}><label className="field"><span className="field__label">Client ID contains</span><input value={coverageClient} onChange={e=>setCoverageClient(e.target.value)} /></label><label className="field"><span className="field__label">Market</span><select value={coverageMarket} onChange={e=>setCoverageMarket(e.target.value)}><option value="">All</option>{reference?.markets.map(item=><option key={item.id} value={item.id}>{item.code}</option>)}</select></label><button className="btn btn--primary" type="submit">Filter</button></form>
+   {coverageQuery.isError && <ErrorBanner message={coverageQuery.error.message} />}{coverageQuery.isFetching && <LoadingSkeleton rows={4} />}
+   {coverageQuery.data && <><p>{coverageQuery.data.summary.duplicateGroups} duplicate groups · {coverageQuery.data.summary.duplicateExtraRows} extra rows</p><DataTable columns={coverageColumns} rows={coverageQuery.data.data} getRowId={row=>row.rowId} />{!coverageQuery.data.data.length && <EmptyState message="No duplicate MarketCode or identical CPA rows found." />}<nav className="codes-pagination"><button type="button" disabled={coveragePage<=1} onClick={()=>setCoveragePage(coveragePage-1)}>Previous</button><span>Page {coveragePage}</span><button type="button" disabled={coveragePage*PAGE_SIZE>=(coverageQuery.data.totalCount??0)} onClick={()=>setCoveragePage(coveragePage+1)}>Next</button></nav></>}
+  </>}
+ </div>;
+}

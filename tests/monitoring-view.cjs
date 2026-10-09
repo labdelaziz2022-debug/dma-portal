@@ -1,0 +1,30 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('../client/node_modules/typescript');
+function load(file) {
+  const module = { exports: {} };
+  const output = ts.transpileModule(fs.readFileSync(`client/src/lib/${file}.ts`, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  new Function('require', 'module', 'exports', output)(name => load(name.replace('./', '')), module, module.exports);
+  return module.exports;
+}
+const view = load('monitoringView');
+const orders = load('rejectionOrders');
+const rows = [
+  { B2Broker: 'ABC', Security: 'FAB', Side: 'Buy', Market: 'ADX', RejectReason: 'Unknown security', Timestamp: '2026-10-02T09:00:00Z' },
+  { B2Broker: 'ABC', Security: 'FAB', Side: 'Sell', Market: 'ADX', RejectReason: 'Unknown security', Timestamp: '2026-10-02T10:00:00Z' },
+  { B2Broker: 'DEF', Security: 'FAB', Side: 'Buy', Market: 'ADX', RejectReason: 'Unknown security', Timestamp: null },
+];
+assert.deepEqual(view.newestRows(rows), [rows[1], rows[0], rows[2]]);
+assert.equal(view.matchesRejection(rows[0], { ...view.emptyRejectionFilters, broker: 'ABC', side: 'Buy', security: 'FAB', market: 'ADX', reason: 'Unknown security', search: 'ABC FAB unknown' }), true);
+assert.equal(view.matchesRejection(rows[1], { ...view.emptyRejectionFilters, broker: 'ABC', side: 'Buy' }), false);
+assert.equal(view.rowTime({ SendingTime: '20261002-10:02:03.123' }), Date.parse('2026-10-02T10:02:03.123Z'));
+assert.deepEqual(view.newestRows([{ Time: '09:00' }, { Time: '11:00' }]), [{ Time: '11:00' }, { Time: '09:00' }]);
+const path = orders.rejectionOrdersPath(rows[0], [{ orderSideId: 1, name: 'Buy' }, { orderSideId: 2, name: 'Sell' }]);
+const params = new URL(path, 'http://localhost').searchParams;
+assert.equal(params.get('b2bBrokerSearch'), 'ABC');
+assert.equal(params.get('securitySearch'), 'FAB');
+assert.equal(params.get('orderSideId'), '1');
+assert.equal(params.get('b2bBrokerSearchMode'), 'in');
+assert.equal(params.has('rejectionReasonSearch'), false);
+assert.equal(orders.rejectionOrdersPath({ B2Broker: 'ABC', Side: 'Buy' }, [{ orderSideId: 1, name: 'Buy' }]), null);
+console.log('Monitoring filter, timestamp, ordering and matching-order regression checks passed.');

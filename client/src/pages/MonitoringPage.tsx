@@ -1,0 +1,212 @@
+import { MonitoringCardTable } from "../components/MonitoringCardTable";
+import { emptyRejectionFilters, matchesRejection, newestRows, rowTime } from "../lib/monitoringView";
+import { MonitoringColumnEditor, MonitoringRejectionFilters, useMonitoringColumns } from "../components/MonitoringViewControls";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { refreshAllMonitoringCards } from "../api/screens/monitoring";
+import { fetchUserSettings, updateUserSettings } from "../api/screens/userSettings";
+import { queryKeys } from "../api/queryKeys";
+import type { MonitoringAlertEvent, MonitoringCardSnapshot, MonitoringSeverity } from "../api/types";
+import { Badge, type BadgeTone } from "../components/Badge";
+import { EmptyState } from "../components/EmptyState";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
+import { ScreenHeader } from "../components/ScreenHeader";
+import { useAuth } from "../context/AuthContext";
+import { useMonitoringAlerts } from "../context/MonitoringAlertsContext";
+
+type CardStateFilter = "all" | "alerting" | "healthy" | "muted" | "error";
+
+function severityTone(severity: MonitoringSeverity): BadgeTone {
+  if (severity === "critical") return "bad";
+  if (severity === "warning") return "warn";
+  return "info";
+}
+
+function relativeTime(value: string | null): string {
+  if (!value) return "Waiting for first run";
+  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(value)) / 1000));
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  return new Date(value).toLocaleString();
+}
+
+function newestEvent(events: readonly MonitoringAlertEvent[]): MonitoringAlertEvent | undefined {
+  return [...events].sort((left, right) => right.createdAtUtc.localeCompare(left.createdAtUtc))[0];
+}
+
+export function MonitoringPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { cards, events, pendingEvents, isLoading, desktopPermission, requestDesktopPermission, acknowledge, mute } = useMonitoringAlerts();
+  const [rejectionFilters, setRejectionFilters] = useState({ ...emptyRejectionFilters });
+  const allRows = cards.flatMap(card => card.rows);
+  const allColumns = [...new Set(cards.flatMap(card => card.columns))];
+  const columnView = useMonitoringColumns(allColumns, user?.id, 'all');
+  const [search, setSearch] = useState("");
+  const [severity, setSeverity] = useState<MonitoringSeverity | "all">("all");
+  const [stateFilter, setStateFilter] = useState<CardStateFilter>("all");
+  const settingsReadyRef = useRef(false);
+  const savedResultFiltersRef = useRef<Awaited<ReturnType<typeof fetchUserSettings>>["data"][number]["monitoringView"]["resultFilters"]>([]);
+  const isAdmin = user?.role === "admin";
+
+  const settingsQuery = useQuery({
+    queryKey: queryKeys.userSettings(user?.id),
+    queryFn: ({ signal }) => fetchUserSettings(signal),
+    enabled: Boolean(user),
+    staleTime: 5_000,
+  });
+  const settingsMutation = useMutation({ mutationFn: updateUserSettings });
+  const saveUserSettings = settingsMutation.mutate;
+
+  useEffect(() => {
+    const saved = settingsQuery.data?.data[0]?.monitoringView;
+    if (!saved) return;
+    setSearch(saved.search);
+    setSeverity(saved.severity);
+    setStateFilter(saved.state);
+    savedResultFiltersRef.current = saved.resultFilters;
+    settingsReadyRef.current = true;
+  }, [settingsQuery.data]);
+
+  useEffect(() => {
+    if (!settingsReadyRef.current) return;
+    const timeout = window.setTimeout(() => {
+      saveUserSettings({
+        monitoringView: { search, severity, state: stateFilter, resultFilters: savedResultFiltersRef.current },
+      });
+    }, 450);
+    return () => window.clearTimeout(timeout);
+  }, [saveUserSettings, search, severity, stateFilter]);
+
+  const invalidate = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.monitoringCards() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.monitoringEvents() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.monitoringAdminCards() }),
+    ]);
+  };
+  const refreshMutation = useMutation({ mutationFn: refreshAllMonitoringCards, onSuccess: invalidate });
+
+  const eventsByCard = useMemo(() => {
+    const grouped = new Map<string, MonitoringAlertEvent[]>();
+    for (const event of pendingEvents) grouped.set(event.cardId, [...(grouped.get(event.cardId) ?? []), event]);
+    return grouped;
+  }, [pendingEvents]);
+
+  const filteredCards = useMemo(() => {
+    const normalized = search.trim().toLocaleLowerCase();
+    return cards
+      .filter((card) => {
+        const muted = Boolean(card.muteNext || (card.mutedUntilUtc && Date.parse(card.mutedUntilUtc) > Date.now()));
+        const matchesState = stateFilter === "all"
+          || (stateFilter === "alerting" && card.effectiveRowCount > 0 && !card.error)
+          || (stateFilter === "healthy" && card.effectiveRowCount === 0 && !card.error && !muted)
+          || (stateFilter === "muted" && muted)
+          || (stateFilter === "error" && Boolean(card.error));
+        return (!normalized || card.title.toLocaleLowerCase().includes(normalized) || card.id.includes(normalized))
+          && (severity === "all" || card.severity === severity)
+          && matchesState
+          && (!Object.values(rejectionFilters).some(Boolean) || card.rows.some(row => matchesRejection(row, rejectionFilters)));
+      })
+      .sort((left, right) => {
+        const latest = (card: MonitoringCardSnapshot) => Math.max(
+          ...events.filter(event => event.cardId === card.id).map(event => Date.parse(event.createdAtUtc)),
+          ...card.rows.map(row => rowTime(row) ?? -Infinity),
+          Date.parse(card.importedAtUtc) || 0,
+        );
+        return latest(right) - latest(left) || Number(right.pendingAlertCount > 0) - Number(left.pendingAlertCount > 0) || left.title.localeCompare(right.title);
+      });
+  }, [cards, events, search, severity, stateFilter, rejectionFilters]);
+
+  const latestUpdate = cards.map((card) => card.updatedAtUtc).filter((value): value is string => Boolean(value)).sort().at(-1);
+  const detailPath = (cardId: string, eventId?: string) => {
+    const params = new URLSearchParams();
+    if (eventId) params.set('event', eventId);
+    for (const [key, value] of Object.entries(rejectionFilters)) if (value) params.set(`filter_${key}`, value);
+    return `/monitoring/${encodeURIComponent(cardId)}${params.size ? `?${params}` : ''}`;
+  };
+  const alertingCards = cards.filter((card) => card.effectiveRowCount > 0 && !card.error).length;
+  const criticalCards = cards.filter((card) => card.severity === "critical" && card.effectiveRowCount > 0 && !card.error).length;
+
+  return (
+    <div className={pendingEvents.length > 0 ? "monitor-page monitor-page--alerting" : "monitor-page"}>
+      <ScreenHeader title="Alert Inbox" lastUpdatedUtc={latestUpdate} isRefreshing={refreshMutation.isPending} onRefresh={() => refreshMutation.mutate()}>
+        <div className="monitor-header-actions">
+          <Badge tone={pendingEvents.length > 0 ? "bad" : "good"}>{pendingEvents.length > 0 ? `${pendingEvents.length} alerts need action` : "No new alerts"}</Badge>
+          <button type="button" className="btn btn--ghost" onClick={() => void requestDesktopPermission()}>
+            {desktopPermission === "granted" ? "Windows notifications on" : "Enable Windows notifications"}
+          </button>
+        </div>
+      </ScreenHeader>
+
+      <section className="monitor-inbox-summary" aria-label="Alert summary">
+        <div><strong>{pendingEvents.length}</strong><span>New alerts</span></div>
+        <div><strong>{alertingCards}</strong><span>Cards with results</span></div>
+        <div><strong>{criticalCards}</strong><span>Critical cards</span></div>
+        <div><strong>{cards.length}</strong><span>Cards watched</span></div>
+      </section>
+
+      <section className="monitor-inbox-toolbar" aria-label="Alert filters">
+        <div className="monitor-inbox-toolbar__title"><span>Cards</span><strong>{filteredCards.length} shown</strong></div>
+        <label className="field monitor-inbox-toolbar__search"><span className="field__label">Find card</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title or card ID" /></label>
+        <label className="field"><span className="field__label">Priority</span><select value={severity} onChange={(event) => setSeverity(event.target.value as MonitoringSeverity | "all")}><option value="all">All priorities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option></select></label>
+        <label className="field"><span className="field__label">Show</span><select value={stateFilter} onChange={(event) => setStateFilter(event.target.value as CardStateFilter)}><option value="all">All cards</option><option value="alerting">Alerts only</option><option value="healthy">Clear only</option><option value="muted">Muted</option><option value="error">Query errors</option></select></label>
+
+        {isAdmin && <button type="button" className="btn btn--secondary" onClick={() => navigate("/access-control?section=monitoring")}>Manage notification rules</button>}
+      </section>
+
+      <MonitoringRejectionFilters rows={allRows} filters={rejectionFilters} onChange={setRejectionFilters} />
+      <MonitoringColumnEditor view={columnView} />
+      {(refreshMutation.isError || settingsQuery.isError || settingsMutation.isError) && <ErrorBanner message="The alert inbox could not be fully synchronized. The latest loaded alerts are still shown." />}
+      {isLoading && cards.length === 0 && <LoadingSkeleton rows={4} />}
+      {!isLoading && cards.length === 0 && <EmptyState message="No monitoring cards are visible. An administrator can import cards from Access Control." />}
+      {cards.length > 0 && filteredCards.length === 0 && <EmptyState message="No cards match these alert filters." />}
+
+      <section className="monitor-alert-grid" aria-label="Monitoring cards">
+        {filteredCards.map((card) => {
+          const cardEvents = eventsByCard.get(card.id) ?? [];
+          const event = newestEvent(cardEvents);
+          const hasNewAlert = cardEvents.length > 0;
+          const starred = cardEvents.some(event => event.priority === 'star');
+          const active = card.effectiveRowCount > 0 && !card.error;
+          const thresholdReached = active && card.effectiveRowCount >= card.threshold;
+          const columns = columnView.visible.filter(column => card.columns.includes(column.key));
+          const previewRows = newestRows(card.rows).filter(row => matchesRejection(row, rejectionFilters));
+          const mutedToday = Boolean(card.mutedUntilUtc && Date.parse(card.mutedUntilUtc) > Date.now());
+          return (
+            <article key={card.id} className={`monitor-alert-card monitor-alert-card--${card.severity}${hasNewAlert ? " monitor-alert-card--active monitor-alert-card--new" : " monitor-alert-card--acknowledged"}${starred ? " monitor-alert-card--star" : ""}`}>
+              <div
+                className="monitor-alert-card__open"
+                role="link"
+                tabIndex={0}
+                aria-label={`Open ${card.title} details`}
+                onClick={() => navigate(detailPath(card.id, event?.id))}
+                onKeyDown={(keyEvent) => { if (keyEvent.target === keyEvent.currentTarget && (keyEvent.key === "Enter" || keyEvent.key === " ")) { keyEvent.preventDefault(); navigate(detailPath(card.id, event?.id)); } }}
+              >
+                <span className="monitor-alert-card__stripe" />
+                <span className="monitor-alert-card__top"><small>CARD {card.id}</small><Badge tone={starred ? "bad" : severityTone(card.severity)}>{starred ? "★ Star order" : card.severity}</Badge></span>
+                <strong className="monitor-alert-card__title">{card.title}</strong>
+                <span className={`monitor-alert-card__state${hasNewAlert || card.error ? " monitor-alert-card__state--alert" : ""}`}>
+                  <b className="monitor-alert-card__count">{card.error ? "!" : card.effectiveRowCount.toLocaleString()}</b>
+                  <span><strong>{card.error ? "Query error" : hasNewAlert ? "New values — acknowledge" : active ? thresholdReached ? "Acknowledged / baseline" : "Below threshold" : "Clear"}</strong><small>{hasNewAlert ? `${cardEvents.length} new alert${cardEvents.length === 1 ? "" : "s"}` : `threshold ${card.threshold}`}</small></span>
+                </span>
+                {card.error ? <p>{card.error}</p> : previewRows.length === 0 ? <p>No rows returned.</p> : <MonitoringCardTable card={card} rows={previewRows} columns={columns} />}
+                <span className="monitor-alert-card__meta"><span>{card.rowCount.toLocaleString()} rows</span><span>{mutedToday ? "Muted today" : relativeTime(card.updatedAtUtc)}</span><b>Open details →</b></span>
+              </div>
+              {hasNewAlert && (
+                <footer className="monitor-alert-card__actions">
+                  <button type="button" className="btn btn--primary" onClick={() => void acknowledge(card.id)}>Acknowledge</button>
+                  <button type="button" className="btn btn--ghost" onClick={() => void mute(card.id, "once")}>Mute once</button>
+                  <button type="button" className="btn btn--ghost" onClick={() => void mute(card.id, mutedToday ? "unmute" : "today")}>{mutedToday ? "Unmute" : "Mute today"}</button>
+                </footer>
+              )}
+            </article>
+          );
+        })}
+      </section>
+    </div>
+  );
+}

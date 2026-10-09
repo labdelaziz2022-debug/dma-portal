@@ -1,0 +1,44 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter } from "react-router-dom";
+import "./index.css";
+import App from "./App";
+import { ApiError } from "./api/client";
+import { AuthProvider } from "./context/AuthContext";
+import { AlertsProvider } from "./context/AlertsContext";
+import { MonitoringAlertsProvider } from "./context/MonitoringAlertsContext";
+import { WorkspaceProvider } from "./context/WorkspaceContext";
+import { AccountCodeAlertsProvider } from "./context/AccountCodeAlertsContext";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500 && ![408,429].includes(error.status)) && count < 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+const rootEl = document.getElementById("root");
+if (!rootEl) throw new Error("Root element not found");
+
+createRoot(rootEl).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthProvider>
+          <AlertsProvider>
+            <WorkspaceProvider>
+              <MonitoringAlertsProvider>
+                <AccountCodeAlertsProvider>
+                  <App />
+                </AccountCodeAlertsProvider>
+              </MonitoringAlertsProvider>
+            </WorkspaceProvider>
+          </AlertsProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </QueryClientProvider>
+  </StrictMode>,
+);

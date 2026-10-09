@@ -1,0 +1,59 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { useAlertsStore } from '../context/AlertsContext';
+import { useMonitoringAlerts } from '../context/MonitoringAlertsContext';
+import { useAccountCodeAlerts } from '../context/AccountCodeAlertsContext';
+import { useAuth } from '../context/AuthContext';
+import { canAccessScreen } from '../lib/permissions';
+import { monitoringRejectionLabel } from '../lib/monitoringEvent';
+import { playAlertBeep } from '../lib/alerts';
+import { fetchTaskReminders, acknowledgeTaskReminder } from '../api/screens/tasks';
+
+export function AlertBell() {
+ const navigate=useNavigate(); const client=useQueryClient();const {user}=useAuth();
+ const { evaluated, notifyPrefs, setNotifyPrefs }=useAlertsStore();
+ const {pendingEvents,acknowledge,mute,desktopPermission,requestDesktopPermission}=useMonitoringAlerts();
+ const {pending:codePending,acknowledge:acknowledgeCodes,alert:codeAlert}=useAccountCodeAlerts();
+ const [open,setOpen]=useState(false);const wrapper=useRef<HTMLDivElement>(null);
+ const reminderQuery=useQuery({queryKey:['task-reminders',user?.id],queryFn:({signal})=>fetchTaskReminders(signal),enabled:!!user&&canAccessScreen(user.role,'tasks'),refetchInterval:10000,refetchIntervalInBackground:true});
+ const reminders=useMemo(()=>reminderQuery.data?.data??[],[reminderQuery.data]);
+ const reminderAck=useMutation({mutationFn:acknowledgeTaskReminder,onSuccess:()=>client.invalidateQueries({queryKey:['task-reminders']})});
+ const seen=useRef(new Set<string>());
+ useEffect(()=>{
+  if(desktopPermission!=='granted')return;
+  for(const reminder of reminders) {
+   const key=`${user?.id}:${reminder.id}`;if(seen.current.has(key))continue;
+   const notification=new Notification('Task follow-up',{body:reminder.title,tag:reminder.id});
+   notification.onclick=()=>{window.focus();window.location.assign(`/tasks?taskId=${encodeURIComponent(reminder.taskId)}`);notification.close();};
+   seen.current.add(key);playAlertBeep();
+  }
+ },[reminders,desktopPermission,user?.id]);
+ useEffect(()=>{const onClick=(event:MouseEvent)=>{if(wrapper.current&&!wrapper.current.contains(event.target as Node))setOpen(false);};if(open)document.addEventListener('mousedown',onClick);return()=>document.removeEventListener('mousedown',onClick);},[open]);
+ const breaches=evaluated.filter(item=>item.alert.enabled&&item.breached);
+ const count=pendingEvents.length+reminders.length+breaches.length+(codePending?1:0);
+ const go=(path:string)=>{setOpen(false);navigate(path);};
+ return <div className="alert-bell" ref={wrapper}>
+  <button type="button" className={`alert-bell__btn${count?' alert-bell__btn--flashing':''}`} aria-label={`${count} notifications`} aria-expanded={open} onClick={()=>setOpen(!open)}><span aria-hidden="true">🔔</span>{count>0&&<span className="alert-bell__badge">{count}</span>}</button>
+  {open&&<div className="alert-bell__dropdown">
+   <header className="notification-inbox-header"><strong>Notifications</strong>{user?.role==='admin'&&<button type="button" className="portal-text-link" onClick={()=>go('/access-control?section=monitoring')}>Edit</button>}</header>
+   {reminderQuery.isError&&<p role="alert">Task follow-ups could not be loaded.</p>}
+   {!count&&<p className="empty-state__message">No notifications need attention.</p>}
+   {!!reminders.length&&<><h3>Task follow-ups</h3>{reminders.map(item=><article key={item.id} className="notification-inbox-item"><button type="button" className="alert-bell__monitor-link" onClick={()=>go(`/tasks?taskId=${encodeURIComponent(item.taskId)}`)}><strong>{item.title}</strong><small>{new Date(item.createdAtUtc).toLocaleString()} · {item.audience==='team'?'Team follow-up':'Your follow-up'}</small></button><button type="button" className="btn btn--secondary" disabled={reminderAck.isPending} onClick={()=>reminderAck.mutate(item.id)}>Acknowledge</button></article>)}</>}
+   {!!pendingEvents.length&&<><h3>Monitoring</h3>{pendingEvents.map(event=><article key={event.id} className={`notification-inbox-item${event.priority==='star'?' notification-inbox-item--star':''}`}><button type="button" className="alert-bell__monitor-link" onClick={()=>go(`/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`)}><strong>{event.priority==='star'?'★ ':''}{event.cardTitle}</strong><span>{monitoringRejectionLabel(event)}</span><small>{event.newRowCount} new rows{event.muted?' · Sound / desktop muted; acknowledgement required':''}</small></button><div className="portal-action-row"><button type="button" className="btn btn--primary" onClick={()=>void acknowledge(event.cardId,event.id)}>Acknowledge</button><button type="button" className="btn btn--ghost" onClick={()=>void mute(event.cardId,'today')}>Mute sound today</button>{user?.role==='admin'&&<button type="button" className="portal-text-link" onClick={()=>go(`/access-control?monitorCardId=${encodeURIComponent(event.cardId)}`)}>Edit</button>}</div></article>)}</>}
+   {codePending&&codeAlert&&<article className="notification-inbox-item"><button type="button" className="alert-bell__monitor-link" onClick={()=>go('/codes?tab=coverage')}><strong>Client code coverage</strong><span>{codeAlert.duplicateGroups} duplicate groups</span></button><button type="button" className="btn btn--secondary" onClick={acknowledgeCodes}>Acknowledge</button></article>}
+   {!!breaches.length&&<><h3>Performance alerts</h3>{breaches.map(item=><article key={item.alert.id} className="notification-inbox-item"><strong>{item.alert.label}</strong><span>{item.currentValue?.toLocaleString()??'—'}</span></article>)}</>}
+   <details><summary>Notification preferences</summary><div className="alert-bell__notify-prefs">{(['bellFlash','edgeFlash','sound'] as const).map(key=><label key={key}><input type="checkbox" checked={notifyPrefs[key]} onChange={e=>setNotifyPrefs({...notifyPrefs,[key]:e.target.checked})} />{key==='bellFlash'?'Flashing bell':key==='edgeFlash'?'Screen edges':'Sound'}</label>)}</div><button type="button" className="btn btn--ghost" onClick={()=>void requestDesktopPermission()}>{desktopPermission==='granted'?'Desktop notifications enabled':'Enable desktop notifications'}</button></details>
+  </div>}
+ </div>;
+}
+
+export function AlertEdgeFlash() {
+  const { notifyPrefs, evaluated } = useAlertsStore();
+  const { pendingEvents } = useMonitoringAlerts();
+  const breachedCount = evaluated.filter((e) => e.alert.enabled && e.breached).length;
+  const monitoringScreenFlash = pendingEvents.length > 0;
+  if (!(monitoringScreenFlash || (breachedCount > 0 && notifyPrefs.edgeFlash))) return null;
+  const critical = pendingEvents.some((event) => event.severity === "critical");
+  return <div className={`alert-edge-flash${critical ? " alert-edge-flash--critical" : ""}`} aria-hidden="true" />;
+}

@@ -1,0 +1,72 @@
+# Replace image and configuration placeholders before applying.
+# Provision dma-portal-secrets independently; do not commit credential values.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dma-portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: dma-portal }
+  template:
+    metadata:
+      labels: { app: dma-portal }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: portal
+          image: image-registry.example/dma-portal:REPLACE_WITH_COMMIT
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: ASPNETCORE_ENVIRONMENT, value: Production }
+            - { name: AllowedHosts, value: dma-portal.apps.example.internal }
+            - { name: Authentication__DemoEnabled, value: "false" }
+            - { name: Authentication__Authority, value: "https://identity.example.internal/REPLACE" }
+            - { name: Authentication__Audience, value: "dma-portal-api" }
+            - { name: Authentication__ClientId, value: "dma-portal-web" }
+            - { name: Authentication__Scopes, value: "openid profile email dma-portal-api" }
+            - { name: Reporting__DataSource, value: SqlServer }
+            - { name: Migration__NativeOrders, value: "false" }
+            - { name: Legacy__Enabled, value: "true" }
+            - { name: Legacy__BaseUrl, value: "https://legacy-dma.example.internal" }
+          envFrom:
+            - secretRef: { name: dma-portal-secrets }
+            - configMapRef: { name: dma-portal-identity-map }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 768Mi }
+          readinessProbe:
+            httpGet: { path: /health/ready, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 40
+          livenessProbe:
+            httpGet: { path: /health/live, port: 8080 }
+            initialDelaySeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: dma-portal }
+spec:
+  selector: { app: dma-portal }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata: { name: dma-portal }
+spec:
+  host: dma-portal.apps.example.internal
+  to: { kind: Service, name: dma-portal }
+  port: { targetPort: 8080 }
+  tls: { termination: edge, insecureEdgeTerminationPolicy: Redirect }
