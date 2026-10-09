@@ -1,3 +1,4 @@
+import { MarketSchedulePanel } from "./MarketSchedulePanel";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
@@ -33,8 +34,8 @@ export function MarketReadinessPanel() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save readiness."); }
     finally { setSaving(false); }
   }
-  return <section className="ops-panel market-readiness">
-    <header><div><span>Market readiness · operator confirmed</span><h2>Market phases</h2></div><button className="btn btn--ghost" onClick={() => void query.refetch()}>Refresh phases</button></header>
+  return <><MarketSchedulePanel/><section className="ops-panel market-readiness">
+    <header><div><span>Market readiness · operator confirmed</span><h2>Operator observations & readiness</h2></div><button className="btn btn--ghost" onClick={() => void query.refetch()}>Refresh observations</button></header>
     <p className="ops-muted">Manual observations, not a live exchange feed. Reconfirm each phase when it changes. Observations older than 30 minutes are stale.</p>
     {query.isError && <p role="alert">{query.error.message} Check the Portal database/readiness schema.</p>}
     <div className="market-phase-grid">{MARKETS.map(market => {
@@ -57,5 +58,5 @@ export function MarketReadinessPanel() {
       {error && <p role="alert">{error}</p>}
       <button className="btn btn--primary" disabled={saving}>{saving ? "Saving…" : "Confirm phase & checks"}</button><button type="button" className="btn btn--ghost" disabled={saving} onClick={() => setEditing(null)}>Cancel</button>
     </form>}
-  </section>;
+  </section></>;
 }

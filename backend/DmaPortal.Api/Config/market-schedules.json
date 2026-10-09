@@ -1,0 +1,451 @@
+[
+  {
+    "marketId": 1,
+    "name": "EGX",
+    "timeZone": "Africa/Cairo",
+    "tradingDays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "phases": [
+      {
+        "phase": "pre-open",
+        "start": "09:30:00",
+        "end": "09:50:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "opening-auction",
+        "start": "09:50:00",
+        "end": "10:00:00",
+        "note": "Published random opening close window; actual transition requires exchange status.",
+        "uncertain": true
+      },
+      {
+        "phase": "open",
+        "start": "10:00:00",
+        "end": "14:15:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "14:15:00",
+        "end": "14:25:00",
+        "note": "Includes closing adjustment; random uncross may occur before the boundary.",
+        "uncertain": true
+      },
+      {
+        "phase": "tal",
+        "start": "14:25:00",
+        "end": "14:30:00",
+        "note": "EGX calls this Trade-at-Close.",
+        "uncertain": false
+      }
+    ],
+    "exceptions": [],
+    "calendarReviewedThrough": "",
+    "sourceUrl": "https://www.egx.com.eg/en/Trading_Hours.aspx",
+    "sourceCheckedOn": "2026-10-09",
+    "notes": "Regular cash-equity order-book schedule. Other boards/instruments may differ. Holidays and extraordinary halts require date exceptions; operator observations are shown separately.",
+    "updatedAtUtc": null,
+    "updatedBy": null,
+    "revision": "0"
+  },
+  {
+    "marketId": 3,
+    "name": "ADX",
+    "timeZone": "Asia/Dubai",
+    "tradingDays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "phases": [
+      {
+        "phase": "pre-open",
+        "start": "09:30:00",
+        "end": "10:00:00",
+        "note": "Opening price formation / auction.",
+        "uncertain": false
+      },
+      {
+        "phase": "open",
+        "start": "10:00:00",
+        "end": "14:45:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "14:45:00",
+        "end": "14:55:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "tal",
+        "start": "14:55:00",
+        "end": "15:00:00",
+        "note": "",
+        "uncertain": false
+      }
+    ],
+    "exceptions": [],
+    "calendarReviewedThrough": "",
+    "sourceUrl": "https://www.adx.ae/-/media/adx/related-documents/adx-electronic-trading-system-guideline---eng_202501.pdf",
+    "sourceCheckedOn": "2026-10-09",
+    "notes": "Regular cash-equity order-book schedule. Other boards/instruments may differ. Holidays and extraordinary halts require date exceptions; operator observations are shown separately.",
+    "updatedAtUtc": null,
+    "updatedBy": null,
+    "revision": "0"
+  },
+  {
+    "marketId": 4,
+    "name": "DFM",
+    "timeZone": "Asia/Dubai",
+    "tradingDays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "phases": [
+      {
+        "phase": "pre-open",
+        "start": "09:30:00",
+        "end": "10:00:00",
+        "note": "Opening price formation / auction.",
+        "uncertain": false
+      },
+      {
+        "phase": "open",
+        "start": "10:00:00",
+        "end": "14:45:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "14:45:00",
+        "end": "14:55:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "tal",
+        "start": "14:55:00",
+        "end": "15:00:00",
+        "note": "",
+        "uncertain": false
+      }
+    ],
+    "exceptions": [],
+    "calendarReviewedThrough": "",
+    "sourceUrl": "https://www.dfm.ae/investing/services/how-to-trade",
+    "sourceCheckedOn": "2026-10-09",
+    "notes": "Regular cash-equity order-book schedule. Other boards/instruments may differ. Holidays and extraordinary halts require date exceptions; operator observations are shown separately.",
+    "updatedAtUtc": null,
+    "updatedBy": null,
+    "revision": "0"
+  },
+  {
+    "marketId": 9,
+    "name": "Nasdaq Dubai",
+    "timeZone": "Asia/Dubai",
+    "tradingDays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "phases": [
+      {
+        "phase": "pre-open",
+        "start": "09:30:00",
+        "end": "10:00:00",
+        "note": "Opening price formation / auction.",
+        "uncertain": false
+      },
+      {
+        "phase": "open",
+        "start": "10:00:00",
+        "end": "14:45:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "14:45:00",
+        "end": "14:55:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "tal",
+        "start": "14:55:00",
+        "end": "15:00:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing",
+        "start": "15:00:00",
+        "end": "15:00:20",
+        "note": "Published TAL ends at 15:00; market close is 15:00:20.",
+        "uncertain": true
+      }
+    ],
+    "exceptions": [],
+    "calendarReviewedThrough": "",
+    "sourceUrl": "https://www.nasdaqdubai.com/trading/how-to-trade",
+    "sourceCheckedOn": "2026-10-09",
+    "notes": "Regular cash-equity order-book schedule. Other boards/instruments may differ. Holidays and extraordinary halts require date exceptions; operator observations are shown separately.",
+    "updatedAtUtc": null,
+    "updatedBy": null,
+    "revision": "0"
+  },
+  {
+    "marketId": 14,
+    "name": "Saudi",
+    "timeZone": "Asia/Riyadh",
+    "tradingDays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "phases": [
+      {
+        "phase": "opening-auction",
+        "start": "09:30:00",
+        "end": "10:00:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "opening-auction",
+        "start": "10:00:00",
+        "end": "10:00:30",
+        "note": "Random opening uncross window.",
+        "uncertain": true
+      },
+      {
+        "phase": "open",
+        "start": "10:00:30",
+        "end": "15:00:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "15:00:00",
+        "end": "15:10:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "15:10:00",
+        "end": "15:10:30",
+        "note": "Random closing uncross window.",
+        "uncertain": true
+      },
+      {
+        "phase": "tal",
+        "start": "15:10:30",
+        "end": "15:20:00",
+        "note": "",
+        "uncertain": false
+      }
+    ],
+    "exceptions": [],
+    "calendarReviewedThrough": "",
+    "sourceUrl": "https://www.saudiexchange.sa/wps/portal/saudiexchange/rules-guidance/capital-market-overview/trading-cycle-and-times",
+    "sourceCheckedOn": "2026-10-09",
+    "notes": "Regular cash-equity order-book schedule. Other boards/instruments may differ. Holidays and extraordinary halts require date exceptions; operator observations are shown separately.",
+    "updatedAtUtc": null,
+    "updatedBy": null,
+    "revision": "0"
+  },
+  {
+    "marketId": 7,
+    "name": "KSE / Kuwait",
+    "timeZone": "Asia/Kuwait",
+    "tradingDays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "phases": [
+      {
+        "phase": "opening-auction",
+        "start": "08:50:00",
+        "end": "09:00:00",
+        "note": "Order acceptance 08:50–08:59, pre-open 08:59–09:00.",
+        "uncertain": false
+      },
+      {
+        "phase": "open",
+        "start": "09:00:00",
+        "end": "13:00:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "13:00:00",
+        "end": "13:09:30",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "13:09:30",
+        "end": "13:10:00",
+        "note": "Random closing uncross window.",
+        "uncertain": true
+      },
+      {
+        "phase": "tal",
+        "start": "13:10:00",
+        "end": "13:15:00",
+        "note": "",
+        "uncertain": false
+      }
+    ],
+    "exceptions": [],
+    "calendarReviewedThrough": "",
+    "sourceUrl": "https://www.boursakuwait.com.kw/en/securities/trading/trading-information/",
+    "sourceCheckedOn": "2026-10-09",
+    "notes": "Regular cash-equity order-book schedule. Other boards/instruments may differ. Holidays and extraordinary halts require date exceptions; operator observations are shown separately. Uses ordinary trading table and the October 2025 extension, not the separate later table on the page.",
+    "updatedAtUtc": null,
+    "updatedBy": null,
+    "revision": "0"
+  },
+  {
+    "marketId": 11,
+    "name": "Qatar",
+    "timeZone": "Asia/Qatar",
+    "tradingDays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "phases": [
+      {
+        "phase": "pre-open",
+        "start": "09:00:00",
+        "end": "09:29:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "opening-auction",
+        "start": "09:29:00",
+        "end": "09:30:00",
+        "note": "Random opening uncross window.",
+        "uncertain": true
+      },
+      {
+        "phase": "open",
+        "start": "09:30:00",
+        "end": "13:00:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "pre-close",
+        "start": "13:00:00",
+        "end": "13:09:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "13:09:00",
+        "end": "13:10:00",
+        "note": "Random closing uncross window.",
+        "uncertain": true
+      },
+      {
+        "phase": "tal",
+        "start": "13:10:00",
+        "end": "13:15:00",
+        "note": "",
+        "uncertain": false
+      }
+    ],
+    "exceptions": [],
+    "calendarReviewedThrough": "",
+    "sourceUrl": "https://www.qe.com.qa/general-overview",
+    "sourceCheckedOn": "2026-10-09",
+    "notes": "Regular cash-equity order-book schedule. Other boards/instruments may differ. Holidays and extraordinary halts require date exceptions; operator observations are shown separately.",
+    "updatedAtUtc": null,
+    "updatedBy": null,
+    "revision": "0"
+  },
+  {
+    "marketId": 10,
+    "name": "Oman",
+    "timeZone": "Asia/Muscat",
+    "tradingDays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "phases": [
+      {
+        "phase": "pre-open",
+        "start": "09:30:00",
+        "end": "10:00:00",
+        "note": "Opening price formation / auction.",
+        "uncertain": false
+      },
+      {
+        "phase": "open",
+        "start": "10:00:00",
+        "end": "14:45:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "closing-auction",
+        "start": "14:45:00",
+        "end": "14:55:00",
+        "note": "",
+        "uncertain": false
+      },
+      {
+        "phase": "tal",
+        "start": "14:55:00",
+        "end": "15:00:00",
+        "note": "",
+        "uncertain": false
+      }
+    ],
+    "exceptions": [],
+    "calendarReviewedThrough": "",
+    "sourceUrl": "https://www.linkedin.com/posts/muscat-stock-exchange-msx_msx-exchangeofopportunities-muscatstockexchange-activity-7439225927626240001-S-k3",
+    "sourceCheckedOn": "2026-10-09",
+    "notes": "Regular cash-equity order-book schedule. Other boards/instruments may differ. Holidays and extraordinary halts require date exceptions; operator observations are shown separately. Extended MSX schedule effective 1 June 2026.",
+    "updatedAtUtc": null,
+    "updatedBy": null,
+    "revision": "0"
+  }
+]

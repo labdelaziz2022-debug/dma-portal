@@ -73,3 +73,5 @@ Additional native routes: `/api/auth/config`, `/health/live`, `/health/ready`.
 |---|---|---|
 | GET | `/api/screens/market-readiness` | Native: shared manual phase/checklist |
 | PUT | `/api/screens/market-readiness/:marketId` | Native: Admin/ET confirmation with revision/audit |
+
+- Native GET/PUT `/api/screens/market-schedules`: published defaults, SQL overrides, audited edits, Overview authorization and Admin/ET or named editor permission.

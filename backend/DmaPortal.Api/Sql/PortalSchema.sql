@@ -24,3 +24,6 @@ CREATE TABLE portal.MarketReadiness (
     MarketId int NOT NULL PRIMARY KEY,
     Payload nvarchar(max) NOT NULL CHECK (ISJSON(Payload)=1)
 );
+
+IF OBJECT_ID('portal.MarketSchedules','U') IS NULL
+CREATE TABLE portal.MarketSchedules (MarketId int NOT NULL PRIMARY KEY, Payload nvarchar(max) NOT NULL CHECK(ISJSON(Payload)=1));

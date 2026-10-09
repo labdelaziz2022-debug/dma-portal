@@ -110,3 +110,6 @@ Keep the original implementation until each native route has passed contract and
 FIX Parser → Order journey now supports manual inbound/market logs, session/day-scoped ID chains, explicit mappings for rewritten IDs, clock-offset configuration, new/replace/cancel response metrics and detailed local text export. A synthetic two-file sample is included. See [User guide](docs/USER_GUIDE.md).
 
 The Command Center includes operator-confirmed market phases and FIX/reference/routing checks for EGX, ADX, DFM, Nasdaq (9), Saudi, Kuwait, Qatar and Oman (10). Apply the new `portal.MarketReadiness` section of `PortalSchema.sql` to existing Portal databases. This panel is manual, has 30-minute staleness indicators, and does not imply a live exchange phase feed.
+
+
+See [market schedules](docs/MARKET_SCHEDULES.md) for automatic phase estimates, published sources, editor permissions and holiday/special-session setup.

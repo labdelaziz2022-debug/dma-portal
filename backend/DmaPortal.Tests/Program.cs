@@ -24,3 +24,15 @@ Reject(()=>MarketReadiness.Validate(9,new("fake","pass","pass","pass","","0")));
 Reject(()=>MarketReadiness.Validate(10,new("open","fake","pass","pass","","0")));
 Reject(()=>MarketReadiness.Validate(999,new("open","pass","pass","pass","","0")));
 Console.WriteLine("Passed: Nasdaq/Oman mappings and readiness input guards.");
+
+foreach(var id in MarketSchedules.MarketIds) MarketSchedules.Validate(id,MarketSchedules.Default(id));
+var schedule=MarketSchedules.Default(1);
+Reject(()=>MarketSchedules.Validate(1,schedule with {Phases=[new("open","10:00:00","12:00:00","",false),new("tal","11:00:00","13:00:00","",false)]}));
+Reject(()=>MarketSchedules.Validate(1,schedule with {Exceptions=[new("2026-10-10","2026-10-12",true,"Holiday",[]),new("2026-10-12","2026-10-13",true,"Overlap",[])]}));
+Reject(()=>MarketSchedules.Validate(1,schedule with {Exceptions=[new("2026-02-30","2026-03-01",true,"Invalid date",[])]}));
+var editorConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["MarketSchedules:EditorSubjects:0"]="u-brokerage-support"}).Build();
+var service=new MarketSchedules(new SqlDatabase(editorConfig),editorConfig);
+Check(service.CanEdit(PortalUser.DemoUsers.First(u=>u.Role=="admin")),"Admin schedule editor");
+Check(service.CanEdit(PortalUser.DemoUsers.First(u=>u.Role=="brokerage_support")),"Explicit named schedule editor");
+Check(!new MarketSchedules(new SqlDatabase(config),config).CanEdit(PortalUser.DemoUsers.First(u=>u.Role=="brokerage_support")),"Brokerage read only by default");
+Console.WriteLine("Passed: all published schedule defaults and interval/date validation.");

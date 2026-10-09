@@ -134,3 +134,6 @@ For operators, see [User guide](USER_GUIDE.md).
 `client/src/lib/unifiedFixJourney.ts` performs scoped ID-chain correlation and four observed latency legs. `client/src/components/UnifiedFixJourney.tsx` provides log-leg/clock configuration, verified ID mapping, timeline inspection and local text export. The legacy FIX message explorer remains available. No uploaded FIX data is sent to the API.
 
 `client/src/components/MarketReadinessPanel.tsx` supplies the Command Center phase/checklist panel. Native `MarketReadiness.cs` exposes GET `/api/screens/market-readiness` and PUT `/api/screens/market-readiness/{marketId}`. It checks overview permissions during compatibility mode, limits updates to Admin/ET Member, validates supported markets/phases/check states, uses revision conflicts to prevent stale overwrite, and writes audit entries. The additional SQL table is `portal.MarketReadiness`; it requires DBA application of the updated schema. These are manual observations until an exchange phase source is integrated.
+
+
+See [market schedules](MARKET_SCHEDULES.md) for automatic phase estimates, published sources, editor permissions and holiday/special-session setup.

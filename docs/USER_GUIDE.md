@@ -152,3 +152,6 @@ The main Command Center now displays EGX (1), ADX (3), DFM (4), Nasdaq (9), Saud
 Phases are **operator confirmed**, not an automatic exchange feed. All markets begin Unknown. Admin and ET Member users can select **Update phase & checks**, choose Unknown/Pre-open/Auction/Open/Closing/Closed/Halted, and record FIX session, reference data and routing checks as Pending/Pass/Fail, with evidence notes. Brokerage Support can view. Confirmation time and operator are displayed; observations older than 30 minutes are marked stale. Readiness is separate from phase: an Open phase does not imply that every check passed.
 
 Shared state is stored in the Portal SQL database with audit events and stale-write protection. In local development without that connection it is memory-only and resets on API restart. A concurrent edit returns a conflict; refresh and review before resubmitting. The DBA must apply the additional `portal.MarketReadiness` table in `PortalSchema.sql` before using the feature against an existing Portal database.
+
+
+See [market schedules](MARKET_SCHEDULES.md) for automatic phase estimates, published sources, editor permissions and holiday/special-session setup.

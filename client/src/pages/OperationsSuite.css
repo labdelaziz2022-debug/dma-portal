@@ -45,3 +45,14 @@
 @media(max-width:680px){.ops-hero{padding:20px}.ops-priority-strip,.intelligence-kpis,.quality-grid{grid-template-columns:1fr}.journey-summary{grid-template-columns:1fr}.investigation-list article{grid-template-columns:70px minmax(0,1fr) 26px}.investigation-open{display:none}.ops-quick-actions{grid-template-columns:1fr}.investigation-toolbar{align-items:flex-start;flex-direction:column}}
 
 .market-phase-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;padding:16px}.market-phase-grid article{border:1px solid var(--border,#dbe3eb);border-radius:12px;padding:14px;display:grid;gap:10px;overflow-wrap:anywhere}.market-phase-grid article>div{display:flex;justify-content:space-between;gap:8px}.market-phase-grid small{color:#64748b;font-size:12px}.market-phase{text-transform:capitalize;color:#475569}.phase-open{color:#047857}.phase-halted{color:#be123c}.phase-auction,.phase-pre-open,.phase-closing{color:#a16207}.market-phase-grid ul{list-style:none;padding:0;margin:0;font-size:13px}.market-phase-grid li{display:flex;justify-content:space-between;gap:8px}.market-readiness>p{padding:0 16px}.market-readiness-editor{padding:18px;display:flex;flex-wrap:wrap;align-items:end;gap:12px;border-top:1px solid #dbe3eb}.market-readiness-editor h3{width:100%}.market-readiness-editor label{display:grid;gap:6px}.market-readiness-editor select,.market-readiness-editor textarea{padding:8px;border:1px solid #cbd5e1;border-radius:6px}.market-readiness-editor textarea{min-width:240px}
+
+.market-schedules { margin-bottom: 1rem; }
+.market-schedules article small {display:block;margin:0.4rem 0;}
+.schedule-warning {color:var(--warning, #a66a10);font-size:.85rem;}
+.schedule-editor {display:block;max-width:100%;}
+.schedule-editor label {display:block;margin:.6rem 0;}
+.schedule-editor input:not([type=checkbox]),.schedule-editor select,.schedule-editor textarea {display:block;width:100%;padding:.5rem;border:1px solid var(--border,#64748b);border-radius:6px;background:var(--surface,#fff);color:inherit;}
+.schedule-editor fieldset {min-width:0;border:1px solid var(--border,#64748b);padding:.8rem;margin:.8rem 0;border-radius:8px;}
+.schedule-editor .schedule-day {display:inline-flex;gap:.4rem;margin-right:1rem;}
+.schedule-slot {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5rem;align-items:end;}
+.phase-tal {color:#0f766e;} .phase-closing-auction,.phase-opening-auction,.phase-pre-close {color:#b7791f;}

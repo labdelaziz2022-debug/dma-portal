@@ -59,6 +59,21 @@ try:
  _,et=request('/api/auth/dev-login','POST',{'email':'et.member@dma.local'})
  assert request('/api/screens/market-readiness/9','PUT',{**update,'revision':latest,'phase':'auction'},et['token'])[0]==200
  assert request('/api/screens/market-readiness/999','PUT',update,token)[0]==400
+ assert request('/api/screens/market-schedules')[0]==401
+ status,schedules=request('/api/screens/market-schedules',token=token)
+ assert status==200 and schedules['canEdit'] and len(schedules['data'])==8
+ schedule=schedules['data'][0]
+ assert request('/api/screens/market-schedules',token=member['token'])[1]['canEdit']==False
+ assert request('/api/screens/market-schedules/1','PUT',schedule,member['token'])[0]==403
+ assert request('/api/screens/market-schedules/1','PUT',{**schedule,'tradingDays':[]},token)[0]==400
+ assert request('/api/screens/market-schedules/1','PUT',{**schedule,'phases':None},token)[0]==400
+ assert request('/api/screens/market-schedules/1','PUT',{**schedule,'sourceUrl':'javascript:alert(1)'},token)[0]==400
+ status,saved=request('/api/screens/market-schedules/1','PUT',{**schedule,'notes':'Edited timetable','updatedBy':'Spoofed'},token)
+ assert status==200 and saved['data'][0]['updatedBy']=='DMA Admin'
+ assert request('/api/screens/market-schedules/1','PUT',schedule,token)[0]==409
+ assert request('/api/screens/market-schedules',token=member['token'])[1]['data'][0]['notes']=='Edited timetable'
+ assert request('/api/screens/market-schedules/1','PUT',saved['data'][0],et['token'])[0]==200
+ print('Passed: schedule HTTP auth, shared edits, role permissions, invalid input, trusted actor stamping and revision conflicts.')
  assert request('/api/not-a-route',token=token)[0]==404
  print('Passed: native HTTP auth, cross-page sorting, Bloomberg display, range guard, per-user settings isolation, invalid-write rollback, permissions, shared market phases, stale-write rejection and explicit unmigrated endpoint response.')
 finally:
