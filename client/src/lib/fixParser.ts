@@ -9,6 +9,7 @@ export interface FixMessage {
   direction: FixDirection;
   logTime: string;
   logTimeMs: number | null;
+  logTimeHasOffset?: boolean;
   beginString: string;
   messageType: string;
   messageTypeName: string;
@@ -219,7 +220,12 @@ const ENUM_VALUES: Record<string, Record<string, string>> = {
 
 function parseLogTime(value: string): number | null {
   const match = /^(\d{4})(\d{2})(\d{2})-(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?$/.exec(value);
-  if (!match) return null;
+  if (!match) {
+    if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/.test(value)) return null;
+    const normalized = value.replace(" ", "T");
+    const result = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(normalized) ? normalized : normalized + "Z");
+    return Number.isFinite(result) ? result : null;
+  }
   const fractionalMilliseconds = match[7] ? Number(`0.${match[7]}`) * 1000 : 0;
   return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6])) + fractionalMilliseconds;
 }
@@ -286,8 +292,9 @@ export function parseFixText(fileName: string, text: string, fileIndex = 0): Par
 
     const prefix = line.slice(0, fixStart).trim();
     const prefixMatch = /^(IN|OUT)\s+(\d{8}-\d{2}:\d{2}:\d{2}(?:\.\d+)?)$/i.exec(prefix);
-    const direction = (prefixMatch?.[1]?.toUpperCase() ?? "UNKNOWN") as FixDirection;
-    const logTime = prefixMatch?.[2] ?? "";
+    const directionText = /\b(IN|OUT|RECEIVED|RECV|SENT|SEND)\b/i.exec(prefix)?.[1]?.toUpperCase();
+    const direction = (prefixMatch?.[1]?.toUpperCase() ?? (directionText && ["IN", "RECEIVED", "RECV"].includes(directionText) ? "IN" : directionText ? "OUT" : "UNKNOWN")) as FixDirection;
+    const logTime = prefixMatch?.[2] ?? /\d{8}-\d{2}:\d{2}:\d{2}(?:\.\d+)?|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?/.exec(prefix)?.[0] ?? "";
     const content = line.slice(fixStart).trim();
     // FIX uses SOH as its field delimiter.
     // eslint-disable-next-line no-control-regex
@@ -303,6 +310,7 @@ export function parseFixText(fileName: string, text: string, fileIndex = 0): Par
       direction,
       logTime,
       logTimeMs: parseLogTime(logTime),
+      logTimeHasOffset: /(?:Z|[+-]\d{2}:?\d{2})$/.test(logTime),
       beginString: tags.get("8") ?? "",
       messageType,
       messageTypeName: FIX_MESSAGE_TYPES[messageType] ?? "Unknown message",

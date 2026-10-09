@@ -66,3 +66,10 @@ Native implementations are explicit below. Other routes use the retained compati
 | PUT | `/api/screens/user-settings` | Native |
 
 Additional native routes: `/api/auth/config`, `/health/live`, `/health/ready`.
+
+## Market readiness additions
+
+| Method | Route | Implementation |
+|---|---|---|
+| GET | `/api/screens/market-readiness` | Native: shared manual phase/checklist |
+| PUT | `/api/screens/market-readiness/:marketId` | Native: Admin/ET confirmation with revision/audit |

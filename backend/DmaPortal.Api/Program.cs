@@ -14,7 +14,7 @@ if(!builder.Environment.IsDevelopment()&&string.IsNullOrWhiteSpace(builder.Confi
 if(!demo&&(string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Authority"])||string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Audience"])))throw new InvalidOperationException("Configure company JWT Authority and Audience.");
 builder.Services.Configure<FormOptions>(o=>o.MultipartBodyLengthLimit=2*1024*1024);
 builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=2*1024*1024);
-builder.Services.AddSingleton<DemoTokens>();builder.Services.AddSingleton<SqlDatabase>();builder.Services.AddSingleton<SettingsStore>();builder.Services.AddSingleton<OrdersService>();builder.Services.AddSingleton<LegacyBridge>();
+builder.Services.AddSingleton<MarketReadiness>();builder.Services.AddSingleton<DemoTokens>();builder.Services.AddSingleton<SqlDatabase>();builder.Services.AddSingleton<SettingsStore>();builder.Services.AddSingleton<OrdersService>();builder.Services.AddSingleton<LegacyBridge>();
 builder.Services.AddHttpClient("legacy",c=>c.Timeout=TimeSpan.FromSeconds(180));
 var auth=builder.Services.AddAuthentication(demo?"Demo":JwtBearerDefaults.AuthenticationScheme);
 if(demo)auth.AddScheme<AuthenticationSchemeOptions,DemoAuthentication>("Demo",_=>{});
@@ -74,6 +74,15 @@ if(demo) {
 }
 app.MapGet("/api/auth/config",()=>new {mode=demo?"demo":"oidc",authority=demo?null:builder.Configuration["Authentication:Authority"],clientId=demo?null:builder.Configuration["Authentication:ClientId"],scopes=builder.Configuration["Authentication:Scopes"]??"openid profile email"});
 app.MapGet("/api/auth/me",(ClaimsPrincipal principal)=>{var user=PortalUser.From(principal);return new{user,appliedScope=user.Scope};}).RequireAuthorization();
+app.MapGet("/api/screens/market-readiness",async(HttpContext context,MarketReadiness readiness,LegacyBridge bridge)=>{
+    var user=PortalUser.From(context.User);await bridge.EnsureNativeScreen(user,"overview",context.RequestAborted);return Responses.Envelope(await readiness.Read(context.RequestAborted),user);
+}).RequireAuthorization();
+app.MapPut("/api/screens/market-readiness/{marketId:int}",async(int marketId,HttpContext context,MarketReadiness readiness,LegacyBridge bridge)=>{
+    var user=PortalUser.From(context.User);
+    await bridge.EnsureNativeScreen(user,"overview",context.RequestAborted);
+    var update=await context.Request.ReadFromJsonAsync<MarketStateUpdate>(context.RequestAborted)??throw new ApiException(400,"Readiness body required.");
+    return Responses.Envelope(new[]{await readiness.Update(marketId,update,user,context.RequestAborted)},user);
+}).RequireAuthorization();
 app.MapGet("/api/screens/user-settings",async(HttpContext context,SettingsStore settings)=>{
     var user=PortalUser.From(context.User);return Responses.Envelope(new[]{await settings.Read(user.Id,context.RequestAborted)},user);
 }).RequireAuthorization();

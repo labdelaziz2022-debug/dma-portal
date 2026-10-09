@@ -37,7 +37,8 @@ export const markets: Market[] = [
   { marketId: 3, code: 'ADX', name: 'Abu Dhabi Securities Exchange', currencyCode: 'AED' },
   { marketId: 4, code: 'DFM', name: 'Dubai Financial Market', currencyCode: 'AED' },
   { marketId: 7, code: 'KWT', name: 'Boursa Kuwait', currencyCode: 'KWD' },
-  { marketId: 10, code: 'MSM', name: 'Muscat Securities Market', currencyCode: 'OMR' },
+  { marketId: 9, code: 'NASDAQ', name: 'Nasdaq', currencyCode: 'USD' },
+  { marketId: 10, code: 'OMAN', name: 'Oman', currencyCode: 'OMR' },
   { marketId: 11, code: 'QSE', name: 'Qatar Stock Exchange', currencyCode: 'QAR' },
   { marketId: 14, code: 'KSA', name: 'Saudi Exchange (Tadawul)', currencyCode: 'SAR' },
   { marketId: 18, code: 'Nile', name: 'Nilex', currencyCode: 'EGP' }

@@ -44,8 +44,23 @@ try:
  assert request('/api/screens/orders',token=member['token'])[0]==403
  assert request('/api/screens/user-settings',token=member['token'])[1]['data'][0]['savedViews']==[]
  assert request('/api/screens/monitoring/cards',token=token)[0]==503
+ assert request('/api/screens/market-readiness')[0]==401
+ status,readiness=request('/api/screens/market-readiness',token=token)
+ assert status==200 and [m['marketId'] for m in readiness['data']]==[1,3,4,9,14,7,11,10]
+ assert all(m['phase']=='unknown' and m['revision']=='0' for m in readiness['data'])
+ update={'phase':'open','session':'pass','reference':'pending','routing':'pass','notes':'Verified session status','revision':'0'}
+ status,confirmed=request('/api/screens/market-readiness/9','PUT',update,token)
+ assert status==200 and confirmed['data'][0]['updatedBy']=='DMA Admin' and confirmed['data'][0]['phase']=='open'
+ assert request('/api/screens/market-readiness/9','PUT',update,token)[0]==409
+ latest=confirmed['data'][0]['revision']
+ assert request('/api/screens/market-readiness/9','PUT',{**update,'revision':latest,'phase':'invented'},token)[0]==400
+ assert request('/api/screens/market-readiness/9','PUT',{**update,'revision':latest},member['token'])[0]==403
+ assert request('/api/screens/market-readiness',token=member['token'])[1]['data'][3]['phase']=='open'
+ _,et=request('/api/auth/dev-login','POST',{'email':'et.member@dma.local'})
+ assert request('/api/screens/market-readiness/9','PUT',{**update,'revision':latest,'phase':'auction'},et['token'])[0]==200
+ assert request('/api/screens/market-readiness/999','PUT',update,token)[0]==400
  assert request('/api/not-a-route',token=token)[0]==404
- print('Passed: native HTTP auth, cross-page sorting, Bloomberg display, range guard, per-user settings isolation, invalid-write rollback, permissions, and explicit unmigrated endpoint response.')
+ print('Passed: native HTTP auth, cross-page sorting, Bloomberg display, range guard, per-user settings isolation, invalid-write rollback, permissions, shared market phases, stale-write rejection and explicit unmigrated endpoint response.')
 finally:
  process.terminate()
  try: process.wait(timeout=10)

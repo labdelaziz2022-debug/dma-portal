@@ -1,3 +1,4 @@
+import { MarketReadinessPanel } from "../components/MarketReadinessPanel";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchOverview } from "../api/screens/overview";
 import { queryKeys } from "../api/queryKeys";
@@ -48,6 +49,8 @@ export function CommandCenterPage() {
       <Link to="/performance"><span>Platform health</span><strong>{healthySystems}/{health.length || 3}</strong><small>Systems reporting healthy</small></Link>
       <Link to="/investigation"><span>Case workspace</span><strong>{formatNumber(investigationItems.length)}</strong><small>Pinned evidence items</small></Link>
     </section>
+
+    <MarketReadinessPanel />
 
     <div className="ops-command-grid">
       <section className="ops-panel ops-panel--alerts">

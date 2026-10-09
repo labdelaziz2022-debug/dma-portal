@@ -30,9 +30,8 @@ const ANALYSIS_MAX_DAYS = 31;
 const ANALYSIS_RANGE_MESSAGE = 'Interactive analysis range cannot exceed 31 days.';
 // Trade Analysis' own market set — the exact markets 03-dma-trade-analysis.sql's broker-flow
 // result sets report on (matches the "EFG Hermes — Broker Flow by Market" reference report:
-// ADX/DFM/EGX/KSA/KWT/QSE). MSM/GDR/Nile have no broker-flow rows in that report and are left
-// out of the consolidated turnover / market-summary views, same as the reference report.
-const MATRIX_MARKET_CODES = ['ADX', 'DFM', 'EGX', 'KSA', 'KWT', 'QSE'];
+// Include the requested Nasdaq (9) and Oman (10) markets in all analysis views.
+const MATRIX_MARKET_CODES = ['ADX', 'DFM', 'EGX', 'NASDAQ', 'KSA', 'KWT', 'QSE', 'OMAN'];
 
 /**
  * "Today" vs "Historical" source toggle, same seam Performance already documents: Today is

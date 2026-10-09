@@ -15,7 +15,7 @@ import type { AnalysisQueryParams, TurnoverMatrixRow } from "../api/types";
 // Preferred display order only. The rendered market list is derived from the
 // server-filtered result, so a disabled DMA market can never remain as an empty
 // chart series or turnover-table column.
-const TRADE_ANALYSIS_MARKET_ORDER = ["ADX", "DFM", "EGX", "KSA", "KWT", "QSE"];
+const TRADE_ANALYSIS_MARKET_ORDER = ["ADX", "DFM", "EGX", "NASDAQ", "KSA", "KWT", "QSE", "OMAN"];
 
 interface Filters {
   source: "today" | "historical";

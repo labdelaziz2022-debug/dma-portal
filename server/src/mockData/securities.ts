@@ -36,7 +36,8 @@ const namesByMarket: Record<string, string[]> = {
   ADX: ['First Abu Dhabi Bank', 'ADNOC Distribution', 'Aldar Properties', 'Etisalat Group', 'Abu Dhabi Commercial Bank'],
   DFM: ['Emaar Properties', 'Dubai Islamic Bank', 'DP World', 'Emirates NBD', 'Dubai Electricity and Water Authority'],
   KWT: ['National Bank of Kuwait', 'Kuwait Finance House', 'Zain Kuwait', 'Boubyan Bank'],
-  MSM: ['Bank Muscat', 'Oman Telecommunications', 'Renaissance Services'],
+  NASDAQ: ['Demo Nasdaq Security'],
+  OMAN: ['Bank Muscat', 'Oman Telecommunications', 'Renaissance Services'],
   QSE: ['Qatar National Bank', 'Industries Qatar', 'Ooredoo Qatar', 'Masraf Al Rayan'],
   KSA: ['Saudi Aramco', 'Al Rajhi Bank', 'SABIC', 'Saudi Telecom Company', 'Alinma Bank', 'Almarai Company', 'Riyad Bank', 'Saudi National Bank'],
   Nile: ['Nile Pharma', 'Nile Cotton Ginning', 'Delta Sugar']
@@ -86,15 +87,15 @@ function buildSecurities(): Security[] {
 }
 
 function isinCountryPrefix(marketCode: string): string {
-  const map: Record<string, string> = { EGX: 'EGS', GDR: 'US', ADX: 'AE', DFM: 'AE', KWT: 'KW', MSM: 'OM', QSE: 'QA', KSA: 'SA', Nile: 'EGS' };
+  const map: Record<string, string> = { EGX: 'EGS', GDR: 'US', ADX: 'AE', DFM: 'AE', KWT: 'KW', NASDAQ: 'AE', OMAN: 'OM', QSE: 'QA', KSA: 'SA', Nile: 'EGS' };
   return map[marketCode] ?? 'XX';
 }
 function ricSuffix(marketCode: string): string {
-  const map: Record<string, string> = { EGX: 'CA', GDR: 'L', ADX: 'AD', DFM: 'DU', KWT: 'KW', MSM: 'OM', QSE: 'QA', KSA: 'SE', Nile: 'CA' };
+  const map: Record<string, string> = { EGX: 'CA', GDR: 'L', ADX: 'AD', DFM: 'DU', KWT: 'KW', NASDAQ: 'AE', OMAN: 'OM', QSE: 'QA', KSA: 'SE', Nile: 'CA' };
   return map[marketCode] ?? marketCode;
 }
 function bloombergSuffix(marketCode: string): string {
-  const map: Record<string, string> = { EGX: 'EY', GDR: 'US', ADX: 'UH', DFM: 'DU', KWT: 'KK', MSM: 'OM', QSE: 'QD', KSA: 'AB', Nile: 'EY' };
+  const map: Record<string, string> = { EGX: 'EY', GDR: 'US', ADX: 'UH', DFM: 'DU', KWT: 'KK', NASDAQ: 'AE', OMAN: 'OM', QSE: 'QD', KSA: 'AB', Nile: 'EY' };
   return map[marketCode] ?? marketCode;
 }
 

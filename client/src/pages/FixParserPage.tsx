@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import "./FixParserPage.css";
+import { UnifiedFixJourney } from "../components/UnifiedFixJourney";
+import { sampleJourneyFiles } from "../lib/unifiedFixJourney";
 import { Badge } from "../components/Badge";
 import { EmptyState } from "../components/EmptyState";
 import { LineChart } from "../components/charts/LineChart";
@@ -7,7 +9,6 @@ import {
   computeLegacyMessageDelays,
   computeReplayDelays,
   computeTurnaroundDelays,
-  correlateOrderJourneys,
   formatRawFix,
   getFixTagValue,
   parseFixTags,
@@ -67,8 +68,6 @@ export function FixParserPage() {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"messages" | "delay" | "journey">("messages");
-  const [selectedJourneyId, setSelectedJourneyId] = useState<string | null>(null);
-  const [journeySearch, setJourneySearch] = useState("");
   const [delayKind, setDelayKind] = useState<FixDelayKind>("legacy");
   const [latencyFlow, setLatencyFlow] = useState<FixOrderLatencyFlow | "all">("all");
   const [hideHeartbeats, setHideHeartbeats] = useState(true);
@@ -115,18 +114,6 @@ export function FixParserPage() {
   const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const selected = messages.find((message) => message.id === selectedId) ?? pageRows[0] ?? null;
   const tagDetails = useMemo(() => selected ? parseFixTags(selected.raw) : [], [selected]);
-
-  // Cross-log correlation runs on every loaded message (not the filtered subset) — an order's
-  // client-side New Order and its market-side fills can easily live in different files with
-  // different message-type filters relevant to each, so narrowing by the message-list filters
-  // first would silently break the join.
-  const journeys = useMemo(() => correlateOrderJourneys(files), [files]);
-  const filteredJourneys = useMemo(() => {
-    const needle = journeySearch.trim().toLocaleLowerCase();
-    if (!needle) return journeys;
-    return journeys.filter((journey) => [journey.clOrdId, journey.orderId, journey.account, journey.symbol].some((value) => (value ?? "").toLocaleLowerCase().includes(needle)));
-  }, [journeys, journeySearch]);
-  const selectedJourney = filteredJourneys.find((journey) => journey.id === selectedJourneyId) ?? filteredJourneys[0] ?? null;
 
   const legacyDelays = useMemo(() => computeLegacyMessageDelays(filtered), [filtered]);
   const orderLatencies = useMemo(() => computeTurnaroundDelays(filtered), [filtered]);
@@ -229,6 +216,7 @@ export function FixParserPage() {
           <div className="fix-parser-hero__badges"><span>FIX 4.2 ready</span><span>SOH + pipe delimiters</span><span>Runs in this browser</span></div>
         </div>
         <div className="fix-parser-hero__actions">
+          <button type="button" className="btn btn--secondary" onClick={() => { setFiles(sampleJourneyFiles()); setView("journey"); setSelectedId(null); resetFilters(); }}>Load synthetic two-log sample</button>
           <input ref={fileInputRef} className="sr-only" type="file" accept=".summary,.log,.txt" multiple onChange={(event) => event.target.files && void loadFiles(event.target.files)} />
           {files.length > 0 && <button type="button" className="btn btn--ghost" onClick={() => { setFiles([]); setSelectedId(null); resetFilters(); }}>Clear all</button>}
           <button type="button" className="btn btn--primary" disabled={isParsing} onClick={() => fileInputRef.current?.click()}>{isParsing ? "Parsing…" : files.length ? "Add files" : "Choose FIX files"}</button>
@@ -270,7 +258,7 @@ export function FixParserPage() {
             <div className="fix-parser-tabs" role="tablist" aria-label="FIX parser view">
               <button type="button" role="tab" aria-selected={view === "messages"} className={view === "messages" ? "is-active" : ""} onClick={() => setView("messages")}>Messages <span>{filtered.length.toLocaleString()}</span></button>
               <button type="button" role="tab" aria-selected={view === "delay"} className={view === "delay" ? "is-active" : ""} onClick={() => setView("delay")}>Latency <span>{legacyDelays.length + orderLatencies.length + replayDelays.length}</span></button>
-              <button type="button" role="tab" aria-selected={view === "journey"} className={view === "journey" ? "is-active" : ""} onClick={() => setView("journey")} title="Correlates a client/inbound log with a separate market/exchange log by bridging OrigClOrdID to OrderID">Order journey <span>{journeys.length}</span></button>
+              <button type="button" role="tab" aria-selected={view === "journey"} className={view === "journey" ? "is-active" : ""} onClick={() => setView("journey")} title="Correlates a client/inbound log with a separate market/exchange log by bridging OrigClOrdID to OrderID">Order journey </button>
             </div>
             <div className="fix-parser-toolbar__actions"><label className="fix-heartbeat-toggle" title="Matches FIXLogViewer: hides message types 0 and U0109"><input type="checkbox" checked={hideHeartbeats} onChange={(event) => { setHideHeartbeats(event.target.checked); setPage(1); }} /><i aria-hidden="true" /><span><b>Hide heartbeats</b><small>{heartbeatCount.toLocaleString()} loaded</small></span></label><span className="fix-local-state"><i />Local only</span><button type="button" className="btn btn--ghost" onClick={() => downloadCsv(filtered)}>Export filtered CSV</button></div>
           </section>
@@ -337,50 +325,7 @@ export function FixParserPage() {
               </> : <EmptyState message={delayKind === "legacy" ? "No v3.0.2 message-delay pairs were found in the currently filtered messages." : delayKind === "turnaround" ? `No ${latencyFlow === "all" ? "accepted New, Cancel, or Edit" : LATENCY_FLOW_LABELS[latencyFlow]} request pairs were found in the same FIX session.` : "No explicitly replayed messages with the same direction, type, and ClOrdID were found."} />}
             </section>
           ) : (
-            <div className="fix-parser-layout">
-              <section className="fix-message-browser">
-                <div className="fix-filter-bar">
-                  <label className="fix-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg><input value={journeySearch} onChange={(event) => setJourneySearch(event.target.value)} placeholder="Search ClOrdID, OrderID, account, or symbol…" /></label>
-                </div>
-                <div className="fix-results-head"><div><strong>{filteredJourneys.length.toLocaleString()} orders</strong><span> · correlated across {files.length} file{files.length === 1 ? "" : "s"}</span></div><span>Bridges a client log's OrigClOrdID to a market log's OrderID</span></div>
-                <div className="fix-message-table-wrap">
-                  <table className="fix-message-table">
-                    <thead><tr><th>ClOrdID</th><th>OrderID</th><th>Account</th><th>Symbol</th><th>Messages</th><th>Files</th><th>Status</th></tr></thead>
-                    <tbody>{filteredJourneys.map((journey) => (
-                      <tr key={journey.id} className={selectedJourney?.id === journey.id ? "is-selected" : ""} onClick={() => setSelectedJourneyId(journey.id)}>
-                        <td className="mono">{journey.clOrdId || "—"}</td>
-                        <td className="mono">{journey.orderId || <span title="No market-side message with this ClOrdID has been uploaded yet">not yet assigned</span>}</td>
-                        <td className="mono">{journey.account || "—"}</td>
-                        <td className="mono">{journey.symbol || "—"}</td>
-                        <td>{journey.messages.length}</td>
-                        <td><small>{journey.files.join(", ")}</small></td>
-                        <td>{journey.hasReject ? <Badge tone="bad">Rejected</Badge> : <Badge tone="good">Clean</Badge>}</td>
-                      </tr>
-                    ))}</tbody>
-                  </table>
-                  {filteredJourneys.length === 0 && <EmptyState message="No orders could be correlated yet. Upload both the client/inbound log and the market log — they're linked automatically wherever a message carries both a ClOrdID and an OrderID." />}
-                </div>
-              </section>
-
-              <aside className="fix-inspector">
-                {selectedJourney ? <>
-                  <header><div><span>ORDER JOURNEY</span><h2>{selectedJourney.clOrdId || selectedJourney.orderId || "Order"}</h2><p className="mono">{selectedJourney.account || "No account"} · {selectedJourney.symbol || "No symbol"}</p></div>{selectedJourney.hasReject && <Badge tone="bad">Rejected</Badge>}</header>
-                  {selectedJourney.metrics.length > 0 ? (
-                    <dl className="fix-inspector__summary">
-                      {selectedJourney.metrics.map((metric) => <div key={metric.label}><dt>{metric.label}</dt><dd className="mono">{formatDelay(metric.delayMs)}</dd></div>)}
-                    </dl>
-                  ) : <EmptyState message="Not enough of this order's lifecycle is in the uploaded files yet to compute a latency." />}
-                  <div className="fix-tag-head"><strong>Merged timeline</strong><span>{selectedJourney.messages.length} messages</span></div>
-                  <div className="fix-tag-list">{selectedJourney.messages.map((message) => (
-                    <div key={message.id} onClick={() => openDelayMessage(message.id)} style={{ cursor: "pointer" }}>
-                      <span className="fix-tag-number mono">{message.messageType}</span>
-                      <span><strong>{message.messageTypeName}</strong><small>{message.fileName} · {shortTime(message.logTime)}</small></span>
-                      <code>{message.orderStatus ? `OrdStatus ${message.orderStatus}` : message.execType ? `ExecType ${message.execType}` : message.direction}</code>
-                    </div>
-                  ))}</div>
-                </> : <EmptyState message="Select an order to see its merged timeline." />}
-              </aside>
-            </div>
+            <UnifiedFixJourney files={files} openMessage={openDelayMessage} />
           )}
         </>
       )}

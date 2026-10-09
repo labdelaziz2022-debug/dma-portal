@@ -134,3 +134,21 @@ Use Clients & Account Codes for available client/code searches; check market and
 For an escalation, include the screen/card/order ID, selected date range/source, filters, timestamp/timezone, exact error, expected result and a screenshot or relevant FIX evidence. Share client identifiers only through approved internal channels.
 
 Technical setup: [Project structure](PROJECT_STRUCTURE.md) and [README](../README.md).
+
+## Unified inbound + market FIX journey
+
+1. Open FIX Parser. Choose both log files, then open **Order journey**. For an illustration, select **Load synthetic two-log sample**. The sample contains six fabricated messages and is not live data.
+2. Assign each file to **Inbound / client** or **Market / exchange**. IN/OUT directions must be relative to EFG. Prefix timestamps and directions are required for latency; unsupported formats remain visible with unavailable metrics.
+3. Set log UTC offsets in minutes (for example +180 for a timestamp recorded at UTC+3). A timestamp with an explicit Z/offset already carries its timezone and is not offset again. Confirm synchronized clocks before interpreting cross-log durations.
+4. Search ClOrdID (11), OrigClOrdID (41) or OrderID (37). The chain retains replace/cancel aliases. IDs are scoped to file, session and trading date. A unique shared ID can bridge the legs; ambiguous matches remain separate. When EFG rewrites IDs and no common bridge exists, enter a verified **inbound ID=market ID** mapping. Symbol/account alone never link orders.
+5. Review the merged timeline and click a message to inspect raw FIX/tags. Fills, rejects and replay messages stay visible. New/replace/cancel response timings are separate; fills do not count as new-order acceptance. **Download detailed journey** exports the evidence and measured legs as a text file.
+
+The sample has 3 ms internal forwarding, 9 ms market response turnaround, 3 ms internal response forwarding and 15 ms client-facing gateway turnaround once synchronized clocks are confirmed. These are gateway observations. They cannot isolate client network time, exchange processing time or separate internal hops without additional logs. Missing events and invalid clock ordering yield unavailable values. Correlation is limited to 50,000 messages; load a smaller session/time window for larger logs. Parsing remains in your browser and is not persisted by the API.
+
+## Dashboard market phases and readiness
+
+The main Command Center now displays EGX (1), ADX (3), DFM (4), Nasdaq (9), Saudi (14), KSE/Kuwait (7), Qatar (11) and Oman (10). Nasdaq and Oman are also included in portal market references, Orders mappings and analysis views. Existing enabled-market and desk restrictions still apply.
+
+Phases are **operator confirmed**, not an automatic exchange feed. All markets begin Unknown. Admin and ET Member users can select **Update phase & checks**, choose Unknown/Pre-open/Auction/Open/Closing/Closed/Halted, and record FIX session, reference data and routing checks as Pending/Pass/Fail, with evidence notes. Brokerage Support can view. Confirmation time and operator are displayed; observations older than 30 minutes are marked stale. Readiness is separate from phase: an Open phase does not imply that every check passed.
+
+Shared state is stored in the Portal SQL database with audit events and stale-write protection. In local development without that connection it is memory-only and resets on API restart. A concurrent edit returns a conflict; refresh and review before resubmitting. The DBA must apply the additional `portal.MarketReadiness` table in `PortalSchema.sql` before using the feature against an existing Portal database.

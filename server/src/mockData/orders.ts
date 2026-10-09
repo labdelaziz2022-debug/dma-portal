@@ -206,7 +206,7 @@ function buildOrdersAndExecutions(): { orders: Order[]; executions: Execution[] 
 }
 
 function marketCodeFor(marketId: number): string {
-  const map: Record<number, string> = { 1: 'EGX', 2: 'GDR', 3: 'ADX', 4: 'DFM', 7: 'KWT', 10: 'MSM', 11: 'QSE', 14: 'KSA', 18: 'Nile' };
+  const map: Record<number, string> = { 1: 'EGX', 2: 'GDR', 3: 'ADX', 4: 'DFM', 7: 'KWT', 9: 'NASDAQ', 10: 'OMAN', 11: 'QSE', 14: 'KSA', 18: 'Nile' };
   return map[marketId] ?? String(marketId);
 }
 

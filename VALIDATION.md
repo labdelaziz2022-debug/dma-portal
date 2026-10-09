@@ -4,4 +4,10 @@ Verified locally: .NET Release build (zero warnings/errors); React production bu
 
 Not verified against company infrastructure: SQL Server execution, corporate OIDC, Windows integrated SQL bridge, container build and OpenShift deployment. CI includes the container build.
 
-This is a staged migration. Orders, authentication and settings have native ASP.NET Core implementations. The default compatibility mode delegates Orders and remaining business screens to the Node backend. Native Orders can be enabled after database and authorization validation. See README and docs/migration-route-inventory.md.
+This is a staged migration. Orders, authentication and settings have native ASP.NET Core implementations. The default compatibility mode delegates Orders and remaining business screens to the Node backend. Native Orders can be enabled after database and authorization validation. See README and MIGRATION_ROUTES.md.
+
+## Unified FIX journey and readiness update — 9 October 2026
+
+Verified: .NET solution Release build (zero warnings/errors); native validation harness; native HTTP readiness defaults, shared state, Admin/ET updates, forbidden Brokerage updates, invalid phase rejection and stale-revision conflicts; compatibility HTTP checks; all 13 regression suites including New/replace/cancel journey chains, missing timestamps, fill exclusion, ambiguous/reused IDs, explicit mappings and UTC offsets; React production build; client/server lint with zero errors (10 existing client warnings).
+
+Readiness SQL transactions and exchange phase feeds were not exercised against company infrastructure. Readiness is manual and requires the new Portal schema table. Browser visual QA could not be completed because the browser binary download failed; builds and programmatic flow checks passed. Real inbound/market log samples have not yet been supplied, so production log format compatibility remains to be verified.

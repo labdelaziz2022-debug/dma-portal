@@ -88,7 +88,7 @@ public sealed class OrdersService(SqlDatabase database, IWebHostEnvironment envi
         row["clientName"]="";row["stock"]=row.GetValueOrDefault("bloombergCode")??row.GetValueOrDefault("exchangeSymbol")??"";row["ib"]="";
         foreach(var key in row.Keys.Where(k=>k.StartsWith("total",StringComparison.Ordinal)).ToArray())row.Remove(key);
     }
-    public static readonly Dictionary<int,string> Markets=new(){[1]="EGX",[2]="GDR",[3]="ADX",[4]="DFM",[7]="KWT",[10]="MSM",[11]="QSE",[14]="KSA",[18]="Nile"};
+    public static readonly Dictionary<int,string> Markets=new(){[1]="EGX",[2]="GDR",[3]="ADX",[4]="DFM",[7]="KWT",[9]="NASDAQ",[10]="OMAN",[11]="QSE",[14]="KSA",[18]="Nile"};
     private static List<Dictionary<string,object?>> Demo(IQueryCollection q,PortalUser user,int limit,int offset,(DateTimeOffset From,DateTimeOffset To,string Source) range) {
         IEnumerable<Dictionary<string,object?>> rows=Enumerable.Range(1,240).Select(i=>new Dictionary<string,object?> {
             ["orderId"]=i,["marketId"]=1,["market"]="EGX",["securityId"]=1,["orderType"]=i%2==0?"Buy":"Sell",["hubName"]="Demo Hub",["b2bBroker"]="DEMO",["localBrokerCode"]="DEMO",

@@ -104,3 +104,9 @@ GitHub Actions builds both backends and the frontend, runs both test sets and bu
 4. Replace compatibility identities with verified company authorization, then remove `LegacyBridge`, `server/` and all shared demo-signing configuration.
 
 Keep the original implementation until each native route has passed contract and live-data parity checks. See `MIGRATION_ROUTES.md` for the route inventory.
+
+## Daily operations additions
+
+FIX Parser → Order journey now supports manual inbound/market logs, session/day-scoped ID chains, explicit mappings for rewritten IDs, clock-offset configuration, new/replace/cancel response metrics and detailed local text export. A synthetic two-file sample is included. See [User guide](docs/USER_GUIDE.md).
+
+The Command Center includes operator-confirmed market phases and FIX/reference/routing checks for EGX, ADX, DFM, Nasdaq (9), Saudi, Kuwait, Qatar and Oman (10). Apply the new `portal.MarketReadiness` section of `PortalSchema.sql` to existing Portal databases. This panel is manual, has 30-minute staleness indicators, and does not imply a live exchange phase feed.

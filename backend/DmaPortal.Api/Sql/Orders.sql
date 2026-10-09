@@ -6,7 +6,7 @@
       SUM(CONVERT(bigint, CASE WHEN o.Quantity > 0 AND ISNULL(executions.executedQuantity, 0) >= o.Quantity THEN 1 ELSE 0 END)) OVER () AS totalCompletedOrders,
       o.OrderID AS orderId,
       s.MarketID AS marketId,
-      CASE s.MarketID WHEN 1 THEN 'EGX' WHEN 2 THEN 'GDR' WHEN 3 THEN 'ADX' WHEN 4 THEN 'DFM' WHEN 7 THEN 'KWT' WHEN 10 THEN 'MSM' WHEN 11 THEN 'QSE' WHEN 14 THEN 'KSA' WHEN 18 THEN 'Nile' ELSE CONVERT(varchar(20),s.MarketID) END AS market,
+      CASE s.MarketID WHEN 1 THEN 'EGX' WHEN 2 THEN 'GDR' WHEN 3 THEN 'ADX' WHEN 4 THEN 'DFM' WHEN 7 THEN 'KWT' WHEN 9 THEN 'NASDAQ' WHEN 10 THEN 'OMAN' WHEN 11 THEN 'QSE' WHEN 14 THEN 'KSA' WHEN 18 THEN 'Nile' ELSE CONVERT(varchar(20),s.MarketID) END AS market,
       s.SecurityID AS securityId,
       oss.NameE AS orderType,
       h.Name AS hubName,

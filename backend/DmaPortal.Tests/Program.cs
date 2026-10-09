@@ -18,3 +18,9 @@ Reject(()=>SettingsStore.Merge(Responses.SettingsDefaults(),JsonNode.Parse("{\"s
 Reject(()=>SettingsStore.Merge(Responses.SettingsDefaults(),JsonNode.Parse("{\"savedViews\":[{\"path\":\"/\\\\evil.test\"}]}")!.AsObject()));
 Reject(()=>SettingsStore.Merge(Responses.SettingsDefaults(),new JsonObject{["role"]="admin"}));
 Console.WriteLine("Passed: authentication tampering, signing-key separation, SQL sort injection guards, UTC range limit, saved-link validation and privilege-field rejection.");
+
+Check(OrdersService.Markets[9]=="NASDAQ" && OrdersService.Markets[10]=="OMAN","market ID mappings");
+Reject(()=>MarketReadiness.Validate(9,new("fake","pass","pass","pass","","0")));
+Reject(()=>MarketReadiness.Validate(10,new("open","fake","pass","pass","","0")));
+Reject(()=>MarketReadiness.Validate(999,new("open","pass","pass","pass","","0")));
+Console.WriteLine("Passed: Nasdaq/Oman mappings and readiness input guards.");

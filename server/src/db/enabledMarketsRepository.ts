@@ -15,7 +15,8 @@ let cached: { expiresAt: number; value: EnabledDmaMarkets } | null = null;
 let inFlight: Promise<EnabledDmaMarkets> | null = null;
 
 function normalizeCode(value: unknown): string {
-  return String(value ?? '').toLocaleLowerCase().replace(/[^a-z0-9]+/g, '');
+  const code = String(value ?? '').toLocaleLowerCase().replace(/[^a-z0-9]+/g, '');
+  return ['msm', 'msx', 'muscat', 'oman'].includes(code) ? 'oman' : ['nasdaq', 'nasdaqdubai'].includes(code) ? 'nasdaq' : code;
 }
 
 export async function getEnabledDmaMarkets(force = false): Promise<EnabledDmaMarkets> {

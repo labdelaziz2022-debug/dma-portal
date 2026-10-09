@@ -17,3 +17,10 @@ CREATE TABLE portal.AuditLog (
   CreatedAtUtc datetime2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
 COMMIT;
+
+-- Shared operator-confirmed market phases and checklist. No exchange feed is implied.
+IF OBJECT_ID('portal.MarketReadiness','U') IS NULL
+CREATE TABLE portal.MarketReadiness (
+    MarketId int NOT NULL PRIMARY KEY,
+    Payload nvarchar(max) NOT NULL CHECK (ISJSON(Payload)=1)
+);
