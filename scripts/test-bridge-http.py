@@ -3,9 +3,9 @@ import json,os,pathlib,subprocess,tempfile,time,urllib.request,urllib.error
 root=pathlib.Path(__file__).resolve().parents[1]; secret='bridge-test-signing-key-abcdefghijklmnopqrstuvwxyz'
 processes=[]
 with tempfile.TemporaryDirectory(prefix='dma-bridge-') as temporary:
- env=dict(os.environ,SESSION_SIGNING_SECRET=secret,NODE_ENV='development',PORT='4491',HOST='127.0.0.1',ORDERS_DATA_SOURCE='mock',TRADE_ANALYSIS_DATA_SOURCE='mock',STREAM_ANALYSIS_DATA_SOURCE='mock',TEAM_TASKS_FILE=temporary+'/tasks.json',USER_SETTINGS_FILE=temporary+'/settings.json',MONITORING_STATE_FILE=temporary+'/monitoring.json')
+ env=dict(os.environ,SESSION_SIGNING_SECRET=secret,GATEWAY_SIGNING_SECRET=secret,NODE_ENV='development',PORT='4491',HOST='127.0.0.1',ORDERS_DATA_SOURCE='mock',TRADE_ANALYSIS_DATA_SOURCE='mock',STREAM_ANALYSIS_DATA_SOURCE='mock',TEAM_TASKS_FILE=temporary+'/tasks.json',USER_SETTINGS_FILE=temporary+'/settings.json',MONITORING_STATE_FILE=temporary+'/monitoring.json')
  processes.append(subprocess.Popen(['node','dist/index.js'],cwd=root/'server',env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
- env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http://127.0.0.1:4490',Authentication__DemoSecret=secret,Legacy__Enabled='true',Legacy__BaseUrl='http://127.0.0.1:4491',Migration__NativeOrders='false',Reporting__DataSource='Demo')
+ env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http://127.0.0.1:4490',Authentication__DemoSecret=secret,Legacy__Enabled='true',Legacy__GatewaySecret=secret,Authentication__SuperAdmin__InitialPassword='Bridge-test-only-password!',Legacy__BaseUrl='http://127.0.0.1:4491',Migration__NativeOrders='false',Reporting__DataSource='Demo')
  processes.append(subprocess.Popen([os.environ.get('DOTNET_COMMAND','dotnet'),str(root/'backend/DmaPortal.Api/bin/Release/net10.0/DmaPortal.Api.dll')],cwd=root/'backend/DmaPortal.Api',env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
  def request(path,token=None,body=None,method='GET'):
   headers={'Content-Type':'application/json'}
@@ -38,6 +38,19 @@ with tempfile.TemporaryDirectory(prefix='dma-bridge-') as temporary:
   assert request('/api/screens/orders',member['token'])[0]==403
   assert request('/api/screens/access-control/role-matrix',member['token'])[0]==403
   assert request('/api/screens/tasks',token)[0]==200
+  _,super_login=request('/api/auth/admin-login',body={'username':'superadmin','password':'Bridge-test-only-password!'},method='POST')
+  super_token=super_login['token']
+  assert request('/api/screens/monitoring/cards',super_token)[0]==200
+  assert request('/api/screens/access-control/role-matrix',super_token)[0]==200
+  assert request('/api/screens/orders?source=today&pageSize=5',super_token)[0]==200
+  reference=request('/api/screens/tasks/reference',super_token)
+  assert reference[0]==200 and reference[1]['data'][0]['teamMembers'][0]['id']=='local-superadmin'
+  task={'title':'Managed reminder test','description':'','assignee':'Super administrator','status':'todo','priority':'normal','dueAtUtc':None,'followUp':{'mode':'hourly','audience':'user','userId':'local-superadmin','hours':1,'atUtc':None}}
+  created=request('/api/screens/tasks',super_token,task,'POST')
+  assert created[0]==201,created
+  assert created[1]['data'][0]['createdById']=='local-superadmin'
+  assert request('/api/screens/tasks',super_token,{**task,'followUp':{**task['followUp'],'userId':'u-admin'}},'POST')[0]==400
+  print('Passed: real super-admin session forwarded to compatibility screens without demo identity mapping.')
   print('Passed: bridged cards/events, Orders scope, global mock sorting, native settings and legacy permission enforcement.')
  finally:
   for process in processes:process.terminate()

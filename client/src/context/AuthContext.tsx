@@ -10,7 +10,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { initializeAuthentication, signInCompany, signOutCompany } from "../api/sso";
 import { devLogin } from "../api/auth";
-import { getStoredToken, setStoredToken } from "../api/client";
+import { apiRequest, getStoredToken, setStoredToken } from "../api/client";
 import type { SessionUser } from "../api/types";
 import { queryKeys } from "../api/queryKeys";
 import { fetchUserSettings } from "../api/screens/userSettings";
@@ -39,6 +39,7 @@ function writeStoredUser(user: SessionUser | null): void {
 interface AuthContextValue {
   authMode: "loading" | "demo" | "oidc";
   signIn: () => Promise<void>;
+  signInAdmin: (username:string,password:string)=>Promise<void>;
   signOut: () => Promise<void>;
   user: SessionUser | null;
   token: string | null;
@@ -62,8 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void initializeAuthentication().then(result => {
       if (!active) return;
       setAuthMode(result.mode);
-      if (result.mode === "oidc") { setUser(result.user); setToken(result.token); writeStoredUser(result.user); queryClient.clear(); }
-    }).catch(error => { if (active) setSwitchError(error instanceof Error ? error.message : "Sign-in initialization failed."); });
+      { setUser(result.user); setToken(result.token); writeStoredUser(result.user); queryClient.clear(); }
+    }).catch(error => { if (active) {setAuthMode("oidc");setUser(null);setToken(null);writeStoredUser(null);setSwitchError(error instanceof Error ? error.message : "Sign-in initialization failed.");} });
     return () => { active = false; };
   }, [queryClient]);
 
@@ -112,9 +113,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient, authMode],
   );
 
+  const signInAdmin=useCallback(async(username:string,password:string)=>{
+    setSwitchError(null);
+    const response=await apiRequest<{token:string;user:SessionUser}>('/api/auth/admin-login',{method:'POST',body:{username,password}});
+    await queryClient.cancelQueries();setStoredToken(response.token);writeStoredUser(response.user);queryClient.clear();setToken(response.token);setUser(response.user);
+  },[queryClient]);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ authMode, signIn: signInCompany, signOut: signOutCompany, user, token, isSwitchingRole, switchError, switchRole }),
-    [authMode, user, token, isSwitchingRole, switchError, switchRole],
+    () => ({ authMode, signInAdmin, signIn: signInCompany, signOut: signOutCompany, user, token, isSwitchingRole, switchError, switchRole }),
+    [authMode, user, token, isSwitchingRole, switchError, switchRole, signInAdmin],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

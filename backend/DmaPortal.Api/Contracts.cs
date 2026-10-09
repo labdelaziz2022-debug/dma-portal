@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json.Nodes;
 namespace DmaPortal.Api;
-public sealed record PortalUser(string Id, string Email, string Role, string[] Desks, bool CanRevealNin, string DisplayName)
+public sealed record PortalUser(string Id, string Email, string Role, string[] Desks, bool CanRevealNin, string DisplayName, bool IsSuperAdmin = false)
 {
     public static readonly PortalUser[] DemoUsers = [
         new("u-admin", "admin@dma.local", "admin", ["egypt", "saudi", "gcc"], true, "DMA Admin"),
@@ -12,12 +12,12 @@ public sealed record PortalUser(string Id, string Email, string Role, string[] D
         principal.FindFirstValue("sub") ?? throw new ApiException(401, "Missing subject."),
         principal.FindFirstValue("email") ?? "", principal.FindFirstValue("role") ?? "",
         principal.FindAll("desk").Select(c => c.Value).ToArray(),
-        principal.HasClaim("canRevealNin", "true"), principal.FindFirstValue("name") ?? "");
+        principal.HasClaim("canRevealNin", "true"), principal.FindFirstValue("name") ?? "", principal.HasClaim("portalSuperAdmin","true"));
     [System.Text.Json.Serialization.JsonIgnore]
     public object Scope => new { role = Role, desks = Desks, saudiIb12Visible = Desks.Contains("saudi"), canRevealNin = CanRevealNin };
     [System.Text.Json.Serialization.JsonIgnore]
     public ClaimsPrincipal Principal => new(new ClaimsIdentity(new[] {
-        new Claim("sub", Id), new Claim("email", Email), new Claim("role", Role), new Claim("name", DisplayName),
+        new Claim("portalSuperAdmin", IsSuperAdmin ? "true" : "false"), new Claim("sub", Id), new Claim("email", Email), new Claim("role", Role), new Claim("name", DisplayName),
         new Claim("canRevealNin", CanRevealNin ? "true" : "false") }.Concat(Desks.Select(d => new Claim("desk", d))), "Demo"));
 }
 public sealed class ApiException(int status, string message) : Exception(message) { public int Status { get; } = status; }

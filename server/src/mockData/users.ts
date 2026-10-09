@@ -16,6 +16,9 @@ export interface EntitlementProfile {
 }
 
 export interface User {
+  isSuperAdmin?: boolean;
+  managedIdentity?: boolean;
+  approvedReminderTarget?: string;
   userId: string;
   email: string;
   displayName: string;

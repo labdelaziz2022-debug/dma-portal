@@ -43,7 +43,7 @@ export function requireAuthenticatedUser(req: Request): User {
 
 // ---- 1. Screen permission ----
 export function hasScreenAccess(user: User, screen: ScreenKey): boolean {
-  return roleMatrixState[user.role]?.[screen] === true;
+  return user.isSuperAdmin === true || roleMatrixState[user.role]?.[screen] === true;
 }
 
 export function requireScreenAccess(user: User, screen: ScreenKey): void {

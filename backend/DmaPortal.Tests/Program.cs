@@ -36,3 +36,38 @@ Check(service.CanEdit(PortalUser.DemoUsers.First(u=>u.Role=="admin")),"Admin sch
 Check(service.CanEdit(PortalUser.DemoUsers.First(u=>u.Role=="brokerage_support")),"Explicit named schedule editor");
 Check(!new MarketSchedules(new SqlDatabase(config),config).CanEdit(PortalUser.DemoUsers.First(u=>u.Role=="brokerage_support")),"Brokerage read only by default");
 Console.WriteLine("Passed: all published schedule defaults and interval/date validation.");
+
+async Task RejectAsync(Func<Task> action,int status){try{await action();}catch(ApiException e) when(e.Status==status){return;}throw new Exception($"Expected {status} rejection.");}
+var authConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:SuperAdmin:InitialPassword"]="Test-only-long-passphrase!",["Authentication:SuperAdmin:Username"]="superadmin"}).Build();
+var accounts=new PortalAccounts(new SqlDatabase(authConfig),authConfig);var ct=CancellationToken.None;
+await accounts.Bootstrap(ct);
+await RejectAsync(async()=>await accounts.Login(new("superadmin","wrong-password"),ct),401);
+var localToken=await accounts.Login(new("superadmin","Test-only-long-passphrase!"),ct);
+Check((await accounts.Verify(localToken,ct))?.IsSuperAdmin==true,"local super admin session");
+Check(await accounts.Verify(localToken+"x",ct)==null,"malformed session");
+await RejectAsync(async()=>await accounts.List(PortalUser.DemoUsers[0],ct),403);
+var directory=await accounts.Save(null,new("alice@company.test","Alice","et_member",["egypt"],false,true,""),PortalAccounts.SuperAdmin,ct);
+await RejectAsync(async()=>await accounts.Save(null,new("ALICE@company.test","Duplicate","et_member",["egypt"],false,true,""),PortalAccounts.SuperAdmin,ct),409);
+await RejectAsync(async()=>await accounts.Save(null,new("bob@company.test","Bob","admin",["egypt"],true,true,""),PortalAccounts.SuperAdmin,ct),400);
+System.Security.Claims.ClaimsPrincipal DirectoryIdentity(string sub,string username,string issuer="https://directory.test")=>new(new System.Security.Claims.ClaimsIdentity(new[]{new System.Security.Claims.Claim("sub",sub),new System.Security.Claims.Claim("iss",issuer),new System.Security.Claims.Claim("preferred_username",username),new System.Security.Claims.Claim("role","admin"),new System.Security.Claims.Claim("portalSuperAdmin","true")},"ValidatedJwt"));
+await RejectAsync(async()=>await accounts.ResolveDirectory(DirectoryIdentity("alice-id","alice@company.test"),ct),403);
+var pending=(await accounts.List(PortalAccounts.SuperAdmin,ct)).Single();Check(pending.PendingSubject=="alice-id"&&pending.Subject==null,"username does not automatically authorize");
+await RejectAsync(async()=>await accounts.Approve(pending.Id,"old-revision",PortalAccounts.SuperAdmin,ct),409);
+var approved=await accounts.Approve(pending.Id,pending.Revision,PortalAccounts.SuperAdmin,ct);
+var resolved=await accounts.ResolveDirectory(DirectoryIdentity("alice-id","new-name@company.test"),ct);
+Check(resolved.Id==directory.Id&&resolved.Role=="et_member"&&!resolved.IsSuperAdmin&&!resolved.CanRevealNin,"stable directory binding overrides supplied privilege claims");
+await RejectAsync(async()=>await accounts.ResolveDirectory(DirectoryIdentity("another-id","alice@company.test"),ct),403);
+await RejectAsync(async()=>await accounts.ResolveDirectory(DirectoryIdentity("alice-id","alice@company.test","https://another-issuer.test"),ct),403);
+var disabled=await accounts.Save(approved.Id,new(approved.Username,approved.DisplayName,approved.Role,approved.Desks,false,false,approved.Revision),PortalAccounts.SuperAdmin,ct);
+await RejectAsync(async()=>await accounts.ResolveDirectory(DirectoryIdentity("alice-id","alice@company.test"),ct),403);
+await accounts.Delete(disabled.Id,disabled.Revision,PortalAccounts.SuperAdmin,ct);
+await RejectAsync(async()=>await accounts.ResolveDirectory(DirectoryIdentity("alice-id","alice@company.test"),ct),403);
+await accounts.ChangePassword(new("Test-only-long-passphrase!","Changed-long-passphrase!"),PortalAccounts.SuperAdmin,ct);
+Check(await accounts.Verify(localToken,ct)==null,"password rotation revokes all sessions");
+await accounts.Bootstrap(ct);
+await RejectAsync(async()=>await accounts.Login(new("superadmin","Test-only-long-passphrase!"),ct),401);
+var changedToken=await accounts.Login(new("superadmin","Changed-long-passphrase!"),ct);
+await accounts.Logout(changedToken,ct);Check(await accounts.Verify(changedToken,ct)==null,"logout revokes token");
+for(var i=0;i<5;i++)await RejectAsync(async()=>await accounts.Login(new("superadmin","wrong"),ct),401);
+await RejectAsync(async()=>await accounts.Login(new("superadmin","Changed-long-passphrase!"),ct),401);
+Console.WriteLine("Passed: super-admin login, lockout, password rotation, bootstrap idempotence, logout, management isolation, duplicate users, pending approval, immutable issuer/subject binding, privilege-claim rejection and immediate disable/remove enforcement.");

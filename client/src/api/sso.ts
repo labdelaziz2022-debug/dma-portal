@@ -1,5 +1,5 @@
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
-import { apiRequest, setStoredToken } from './client';
+import { apiRequest, getStoredToken, setStoredToken } from './client';
 import type { SessionUser } from './types';
 type AuthConfiguration = { mode: 'demo' | 'oidc'; authority?: string; clientId?: string; scopes?: string };
 let manager: UserManager | null = null;
@@ -7,8 +7,14 @@ let initialization: Promise<{ mode: 'demo' | 'oidc'; user: SessionUser | null; t
 export function initializeAuthentication() {
   initialization ??= (async () => {
     const config = await apiRequest<AuthConfiguration>('/api/auth/config');
-    if (config.mode === 'demo') return { mode: 'demo' as const, user: null, token: null };
-    if (!config.authority || !config.clientId) throw new Error('Company sign-in is not configured.');
+    if(getStoredToken()?.startsWith('local_')) {
+      try {const response=await apiRequest<{user:SessionUser}>('/api/auth/me');return {mode:config.mode,user:response.user,token:getStoredToken()};} catch {setStoredToken(null);}
+    }
+    if (config.mode === 'demo') {
+      if(getStoredToken()) {try {const res=await apiRequest<{user:SessionUser}>('/api/auth/me');return {mode:'demo' as const,user:res.user,token:getStoredToken()};}catch{setStoredToken(null);}}
+      return {mode:'demo' as const,user:null,token:null};
+    }
+    if (!config.authority || !config.clientId) return {mode:'oidc' as const,user:null,token:null};
     manager = new UserManager({ authority: config.authority, client_id: config.clientId,
       redirect_uri: `${window.location.origin}/auth/callback`, post_logout_redirect_uri: window.location.origin,
       response_type: 'code', scope: config.scopes ?? 'openid profile email', automaticSilentRenew: true,
@@ -20,10 +26,12 @@ export function initializeAuthentication() {
     if (callback) window.history.replaceState({}, '', '/');
     if (!account || account.expired) { setStoredToken(null); return { mode: 'oidc' as const, user: null, token: null }; }
     setStoredToken(account.access_token);
-    const response = await apiRequest<{user: SessionUser}>('/api/auth/me');
-    return { mode: 'oidc' as const, user: response.user, token: account.access_token };
-  })();
+    try {
+      const response = await apiRequest<{user: SessionUser}>('/api/auth/me');
+      return { mode: 'oidc' as const, user: response.user, token: account.access_token };
+    } catch(error) {setStoredToken(null);await manager.removeUser();throw error;}
+  })().catch(error=>{initialization=null;throw error;});
   return initialization;
 }
-export async function signInCompany() { await initializeAuthentication(); if (!manager) throw new Error('Company sign-in is unavailable.'); await manager.signinRedirect(); }
-export async function signOutCompany() { setStoredToken(null); await manager?.signoutRedirect(); }
+export async function signInCompany() { if(getStoredToken()?.startsWith('local_')){setStoredToken(null);initialization=null;} await initializeAuthentication(); if (!manager) throw new Error('Company sign-in is unavailable.'); await manager.signinRedirect(); }
+export async function signOutCompany() { if(getStoredToken()?.startsWith('local_')) {await apiRequest('/api/auth/admin-logout',{method:'POST'});setStoredToken(null);window.location.assign('/');return;} setStoredToken(null); if(manager)await manager.signoutRedirect();else window.location.assign('/'); }

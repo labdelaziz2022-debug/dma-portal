@@ -75,3 +75,5 @@ Additional native routes: `/api/auth/config`, `/health/live`, `/health/ready`.
 | PUT | `/api/screens/market-readiness/:marketId` | Native: Admin/ET confirmation with revision/audit |
 
 - Native GET/PUT `/api/screens/market-schedules`: published defaults, SQL overrides, audited edits, Overview authorization and Admin/ET or named editor permission.
+
+Native account routes: `/api/auth/admin-login`, `/api/auth/admin-logout`, `/api/auth/admin-password`, `/api/admin/users` (+ edit/approve/delete), and `/api/screens/tasks/reference`. Company JWT authentication now resolves the approved account registry and ignores incoming privilege claims. Managed compatibility requests carry short-lived signed identities, preserving each actual user and scope.

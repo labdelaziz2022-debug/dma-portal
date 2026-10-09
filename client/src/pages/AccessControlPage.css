@@ -48,3 +48,11 @@
 .access-permission-cell::before {content:attr(data-role-label);font-size:14px;color:#496153;}
 }
 @media(max-width:600px){.access-page .data-table:has(.access-permission-cell) .access-permission-cell {display:flex;justify-content:space-between;align-items:center;}}
+
+.user-administration form,.admin-login form {display:grid;gap:12px;max-width:650px;margin:16px 0;}
+.user-administration label,.admin-login label {display:grid;gap:6px;}
+.user-administration input:not([type=checkbox]),.user-administration select,.admin-login input {padding:10px;border:1px solid #64748b;border-radius:6px;color:inherit;background:transparent;}
+.directory-user-list article {border:1px solid #64748b;border-radius:8px;padding:16px;margin:12px 0;}
+.directory-identity {overflow-wrap:anywhere;font-size:.85rem;}
+.user-administration button {margin:6px;}
+.admin-login {margin:18px 0;}

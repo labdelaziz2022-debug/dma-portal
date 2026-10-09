@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Data.SqlClient;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 var builder=WebApplication.CreateBuilder(args);
 var demo=builder.Configuration.GetValue<bool>("Authentication:DemoEnabled");
 var legacy=builder.Configuration.GetValue<bool>("Legacy:Enabled");
@@ -14,14 +16,18 @@ if(!builder.Environment.IsDevelopment()&&string.IsNullOrWhiteSpace(builder.Confi
 if(!demo&&(string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Authority"])||string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Audience"])))throw new InvalidOperationException("Configure company JWT Authority and Audience.");
 builder.Services.Configure<FormOptions>(o=>o.MultipartBodyLengthLimit=2*1024*1024);
 builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=2*1024*1024);
-builder.Services.AddSingleton<MarketSchedules>();builder.Services.AddSingleton<MarketReadiness>();builder.Services.AddSingleton<DemoTokens>();builder.Services.AddSingleton<SqlDatabase>();builder.Services.AddSingleton<SettingsStore>();builder.Services.AddSingleton<OrdersService>();builder.Services.AddSingleton<LegacyBridge>();
+builder.Services.AddSingleton<PortalAccounts>();builder.Services.AddSingleton<MarketSchedules>();builder.Services.AddSingleton<MarketReadiness>();builder.Services.AddSingleton<DemoTokens>();builder.Services.AddSingleton<SqlDatabase>();builder.Services.AddSingleton<SettingsStore>();builder.Services.AddSingleton<OrdersService>();builder.Services.AddSingleton<LegacyBridge>();
 builder.Services.AddHttpClient("legacy",c=>c.Timeout=TimeSpan.FromSeconds(180));
-var auth=builder.Services.AddAuthentication(demo?"Demo":JwtBearerDefaults.AuthenticationScheme);
+var auth=builder.Services.AddAuthentication("Portal").AddPolicyScheme("Portal","Portal",o=>o.ForwardDefaultSelector=context=>context.Request.Headers.Authorization.ToString().StartsWith("Bearer local_",StringComparison.Ordinal)?"Local":demo?"Demo":JwtBearerDefaults.AuthenticationScheme);
+auth.AddScheme<AuthenticationSchemeOptions,LocalAuthentication>("Local",_=>{});
 if(demo)auth.AddScheme<AuthenticationSchemeOptions,DemoAuthentication>("Demo",_=>{});
-else auth.AddJwtBearer(o=>{o.Authority=builder.Configuration["Authentication:Authority"];o.Audience=builder.Configuration["Authentication:Audience"];o.RequireHttpsMetadata=true;o.MapInboundClaims=false;o.TokenValidationParameters.RoleClaimType="role";});
+else auth.AddJwtBearer(o=>{o.Authority=builder.Configuration["Authentication:Authority"];o.Audience=builder.Configuration["Authentication:Audience"];o.RequireHttpsMetadata=true;o.MapInboundClaims=false;o.TokenValidationParameters.RoleClaimType="role";
+    o.Events=new JwtBearerEvents {OnTokenValidated=async context=>{var accounts=context.HttpContext.RequestServices.GetRequiredService<PortalAccounts>();var user=await accounts.ResolveDirectory(context.Principal!,context.HttpContext.RequestAborted);context.Principal=user.Principal;}};});
 builder.Services.AddAuthorization();
+builder.Services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddFixedWindowLimiter("admin-login",p=>{p.PermitLimit=20;p.Window=TimeSpan.FromMinutes(1);p.QueueLimit=0;});});
 builder.Services.AddCors(o=>o.AddDefaultPolicy(p=>p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>()??["http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("X-Warnings")));
 var app=builder.Build();
+await app.Services.GetRequiredService<PortalAccounts>().Bootstrap(CancellationToken.None);
 app.Use(async(context,next)=>{
     context.Response.Headers["X-Content-Type-Options"]="nosniff";context.Response.Headers["X-Frame-Options"]="DENY";
     if(context.Request.Path.StartsWithSegments("/api"))context.Response.Headers.CacheControl="no-store";
@@ -35,7 +41,7 @@ app.Use(async(context,next)=>{
         await context.Response.WriteAsJsonAsync(new {error=e is ApiException?e.Message:status==400?"Invalid request body.":"Service unavailable. Contact application support.",requestId=context.TraceIdentifier});
     }
 });
-app.UseCors();app.UseAuthentication();app.UseAuthorization();
+app.UseCors();app.UseRateLimiter();app.UseAuthentication();app.UseAuthorization();
 app.Use(async(context,next)=>{
     if(context.Request.Path.StartsWithSegments("/api/screens")) {
         if(context.User.Identity?.IsAuthenticated!=true){context.Response.StatusCode=401;await context.Response.WriteAsJsonAsync(new{error="Missing or invalid session token."});return;}
@@ -59,7 +65,7 @@ app.MapGet("/health/live",()=>Results.Ok(new{status="ok"}));
 app.MapGet("/health/ready",async(SqlDatabase db,LegacyBridge bridge,CancellationToken ct)=>{
     try {
         if(db.Enabled)await db.Query("Reporting","SELECT 1 AS Ready",new Dictionary<string,object?>(),ct);
-        if(!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal")))await db.Query("Portal","SELECT TOP (1) UserId FROM portal.UserSettings",new Dictionary<string,object?>(),ct);
+        if(!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal"))){await db.Query("Portal","SELECT TOP (1) UserId FROM portal.UserSettings",new Dictionary<string,object?>(),ct);await db.Query("Portal","SELECT TOP (1) Id FROM portal.AccountRegistry",new Dictionary<string,object?>(),ct);}
         return await bridge.Ready(ct)?Results.Ok(new{status="ready"}):Results.StatusCode(503);
     } catch(Exception e) {app.Logger.LogWarning(e,"Readiness check failed.");return Results.StatusCode(503);}
 });
@@ -72,8 +78,35 @@ if(demo) {
         return Results.Ok(new{token=tokens.Issue(user.Id),user,appliedScope=user.Scope});
     });
 }
+app.MapPost("/api/auth/admin-login",async(HttpContext context,PortalAccounts accounts)=>{
+    var body=await context.Request.ReadFromJsonAsync<AdminLogin>(context.RequestAborted)??throw new ApiException(400,"Credentials required.");
+    return Results.Ok(new{token=await accounts.Login(body,context.RequestAborted),user=PortalAccounts.SuperAdmin});
+}).RequireRateLimiting("admin-login");
+app.MapPost("/api/auth/admin-logout",async(HttpContext context,PortalAccounts accounts)=>{
+    PortalAccounts.RequireSuper(PortalUser.From(context.User));await accounts.Logout(context.Request.Headers.Authorization.ToString()[7..],context.RequestAborted);return Results.NoContent();
+}).RequireAuthorization();
+app.MapPost("/api/auth/admin-password",async(HttpContext context,PortalAccounts accounts)=>{
+    var body=await context.Request.ReadFromJsonAsync<PasswordChange>(context.RequestAborted)??throw new ApiException(400,"Password change required.");
+    await accounts.ChangePassword(body,PortalUser.From(context.User),context.RequestAborted);return Results.NoContent();
+}).RequireAuthorization();
+app.MapGet("/api/admin/users",async(HttpContext context,PortalAccounts accounts)=>Results.Ok(new{users=await accounts.List(PortalUser.From(context.User),context.RequestAborted)})).RequireAuthorization();
+app.MapPost("/api/admin/users",async(HttpContext context,PortalAccounts accounts)=>{
+    var body=await context.Request.ReadFromJsonAsync<AccountEdit>(context.RequestAborted)??throw new ApiException(400,"User required.");return Results.Ok(await accounts.Save(null,body,PortalUser.From(context.User),context.RequestAborted));
+}).RequireAuthorization();
+app.MapPut("/api/admin/users/{id}",async(string id,HttpContext context,PortalAccounts accounts)=>{
+    var body=await context.Request.ReadFromJsonAsync<AccountEdit>(context.RequestAborted)??throw new ApiException(400,"User required.");return Results.Ok(await accounts.Save(id,body,PortalUser.From(context.User),context.RequestAborted));
+}).RequireAuthorization();
+app.MapPost("/api/admin/users/{id}/approve",async(string id,HttpContext context,PortalAccounts accounts)=>{
+    var body=await context.Request.ReadFromJsonAsync<JsonObject>(context.RequestAborted);return Results.Ok(await accounts.Approve(id,body?["revision"]?.GetValue<string>()??"",PortalUser.From(context.User),context.RequestAborted));
+}).RequireAuthorization();
+app.MapDelete("/api/admin/users/{id}",async(string id,string revision,HttpContext context,PortalAccounts accounts)=>{await accounts.Delete(id,revision,PortalUser.From(context.User),context.RequestAborted);return Results.NoContent();}).RequireAuthorization();
 app.MapGet("/api/auth/config",()=>new {mode=demo?"demo":"oidc",authority=demo?null:builder.Configuration["Authentication:Authority"],clientId=demo?null:builder.Configuration["Authentication:ClientId"],scopes=builder.Configuration["Authentication:Scopes"]??"openid profile email"});
 app.MapGet("/api/auth/me",(ClaimsPrincipal principal)=>{var user=PortalUser.From(principal);return new{user,appliedScope=user.Scope};}).RequireAuthorization();
+app.MapGet("/api/screens/tasks/reference",async(HttpContext context,PortalAccounts accounts,LegacyBridge bridge)=>{
+    var user=PortalUser.From(context.User);await bridge.EnsureNativeScreen(user,"tasks",context.RequestAborted);
+    var team=user.IsSuperAdmin||user.Id.StartsWith("ad-",StringComparison.Ordinal)?await accounts.Team(context.RequestAborted):PortalUser.DemoUsers;
+    return Responses.Envelope(new[]{new{teamMembers=team.Select(u=>new{id=u.Id,name=u.DisplayName,email=u.Email,role=u.Role})}},user);
+}).RequireAuthorization();
 app.MapGet("/api/screens/market-schedules",async(HttpContext context,MarketSchedules schedules,LegacyBridge bridge)=>{
     var user=PortalUser.From(context.User); await bridge.EnsureNativeScreen(user,"overview",context.RequestAborted);
     return Results.Ok(new {data=await schedules.Read(context.RequestAborted),lastUpdatedUtc=DateTimeOffset.UtcNow,canEdit=schedules.CanEdit(user)});

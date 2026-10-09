@@ -10,7 +10,7 @@ const TOKEN_STORAGE_KEY = "dma-portal.token";
 
 export function getStoredToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
+    return sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? localStorage.getItem(TOKEN_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -18,8 +18,9 @@ export function getStoredToken(): string | null {
 
 export function setStoredToken(token: string | null): void {
   try {
-    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (token) sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
     // localStorage unavailable (private mode etc.) — degrade silently, the
     // session simply won't persist across reloads.
@@ -115,6 +116,7 @@ export async function apiRequest<T>(
     throw new ApiError(message, res.status, parsedBody);
   }
 
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
   } finally { deadline.dispose(); }
 }

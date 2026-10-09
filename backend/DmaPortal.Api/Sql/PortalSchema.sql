@@ -27,3 +27,7 @@ CREATE TABLE portal.MarketReadiness (
 
 IF OBJECT_ID('portal.MarketSchedules','U') IS NULL
 CREATE TABLE portal.MarketSchedules (MarketId int NOT NULL PRIMARY KEY, Payload nvarchar(max) NOT NULL CHECK(ISJSON(Payload)=1));
+
+-- Single local super administrator, directory allowlist and hashed local sessions.
+IF OBJECT_ID('portal.AccountRegistry','U') IS NULL
+CREATE TABLE portal.AccountRegistry (Id int NOT NULL PRIMARY KEY CHECK(Id=1), Payload nvarchar(max) NOT NULL CHECK(ISJSON(Payload)=1));

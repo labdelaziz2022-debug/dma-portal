@@ -3,7 +3,7 @@ import { buildEnvelope } from '../lib/envelope';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { describeScope, requireAuthenticatedUser } from '../lib/entitlements';
 import { requireScreen } from '../middleware/requireScreen';
-import { users } from '../mockData/users';
+import { users, type User } from '../mockData/users';
 import {
   acknowledgeTaskReminder, listTaskReminders,
   createTeamTask,
@@ -25,7 +25,7 @@ function cleanText(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
-function parseTaskInput(raw: unknown): TeamTaskInput {
+function parseTaskInput(raw: unknown, actor: User): TeamTaskInput {
   const body = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const title = cleanText(body.title, 180);
   const description = cleanText(body.description, 3000);
@@ -48,7 +48,7 @@ function parseTaskInput(raw: unknown): TeamTaskInput {
     if (!['hourly', 'daily', 'after-hours', 'date'].includes(String(input.mode))) throw badRequest('Choose a valid follow-up schedule.');
     if (!['team', 'user'].includes(String(input.audience))) throw badRequest('Choose follow-up recipients.');
     const userId = input.audience === 'user' ? cleanText(input.userId, 120) : null;
-    if (input.audience === 'user' && !users.some(user => user.userId === userId)) throw badRequest('Choose an existing portal user for this reminder.');
+    if (input.audience === 'user' && !(actor.managedIdentity ? actor.approvedReminderTarget === userId : users.some(user => user.userId === userId))) throw badRequest('Choose an existing portal user for this reminder.');
     const hours = Number(input.hours ?? 5);
     if (!Number.isFinite(hours) || hours < 1 || hours > 8760) throw badRequest('Follow-up hours must be between 1 and 8760.');
     const at = input.atUtc ? new Date(String(input.atUtc)) : null;
@@ -90,7 +90,7 @@ tasksRouter.get('/tasks', requireScreen('tasks'), (req, res, next) => {
 tasksRouter.post('/tasks', requireScreen('tasks'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    const task = await createTeamTask(parseTaskInput(req.body), user);
+    const task = await createTeamTask(parseTaskInput(req.body, user), user);
     res.status(201).json(buildEnvelope({ data: [task], appliedScope: { ...describeScope(user), storage: 'portal task workspace' } }));
   } catch (error) {
     next(error);
@@ -100,7 +100,7 @@ tasksRouter.post('/tasks', requireScreen('tasks'), async (req, res, next) => {
 tasksRouter.put('/tasks/:id', requireScreen('tasks'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    const task = await updateTeamTask(req.params.id, parseTaskInput(req.body));
+    const task = await updateTeamTask(req.params.id, parseTaskInput(req.body, user));
     if (!task) throw notFound(`No task with id ${req.params.id}.`);
     res.json(buildEnvelope({ data: [task], appliedScope: { ...describeScope(user), storage: 'portal task workspace' } }));
   } catch (error) {

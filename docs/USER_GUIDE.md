@@ -155,3 +155,6 @@ Shared state is stored in the Portal SQL database with audit events and stale-wr
 
 
 See [market schedules](MARKET_SCHEDULES.md) for automatic phase estimates, published sources, editor permissions and holiday/special-session setup.
+
+
+[Super administrator and AD users](IDENTITY_ADMINISTRATION.md): initial secure setup, named user creation/approval, roles, disable/remove, password rotation and directory configuration.

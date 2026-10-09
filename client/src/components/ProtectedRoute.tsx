@@ -1,3 +1,4 @@
+import { AdminLogin } from "./AdminLogin";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -16,7 +17,7 @@ interface ProtectedRouteProps {
  * shouldn't see. */
 export function ProtectedRoute({ screen, children }: ProtectedRouteProps) {
   const location = useLocation();
-  const { user, isSwitchingRole, switchRole } = useAuth();
+  const { user, authMode, signIn, isSwitchingRole, switchRole } = useAuth();
 
   if (!user) {
     return (
@@ -41,13 +42,14 @@ export function ProtectedRoute({ screen, children }: ProtectedRouteProps) {
             <button
               type="button"
               className="btn btn--primary welcome-state__primary"
-              disabled={isSwitchingRole}
-              onClick={() => void switchRole("admin@dma.local")}
+              disabled={isSwitchingRole || authMode === "loading"}
+              onClick={() => void (authMode === "demo" ? switchRole("admin@dma.local") : signIn())}
             >
-              {isSwitchingRole ? <><span className="spinner" aria-hidden="true" /> Opening workspace…</> : <>Enter as administrator <span aria-hidden="true">→</span></>}
+              {isSwitchingRole ? <><span className="spinner" aria-hidden="true" /> Opening workspace…</> : <>{authMode === "demo" ? "Enter demo workspace" : "Sign in with Active Directory"} <span aria-hidden="true">→</span></>}
             </button>
-            <span>or choose a demo role above</span>
+            {authMode === "demo" && <span>Development demo only</span>}
           </div>
+          <AdminLogin />
           <div className="welcome-state__features">
             <span><i aria-hidden="true" /> 10 operational views</span>
             <span><i aria-hidden="true" /> Real-time monitoring</span>

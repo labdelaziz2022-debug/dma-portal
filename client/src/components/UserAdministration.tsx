@@ -1,0 +1,33 @@
+import {useState} from 'react';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
+import {apiRequest,setStoredToken} from '../api/client';
+interface DirectoryUser {id:string;username:string;displayName:string;role:string;desks:string[];canRevealNin:boolean;enabled:boolean;issuer:string|null;subject:string|null;pendingIssuer:string|null;pendingSubject:string|null;pendingName:string|null;revision:string}
+const draft=():DirectoryUser=>({id:'',username:'',displayName:'',role:'et_member',desks:['egypt'],canRevealNin:false,enabled:true,issuer:null,subject:null,pendingIssuer:null,pendingSubject:null,pendingName:null,revision:''});
+export function UserAdministration() {
+  const cache=useQueryClient(),key=['directory-users'];
+  const query=useQuery({queryKey:key,queryFn:({signal})=>apiRequest<{users:DirectoryUser[]}>('/api/admin/users',{signal}),refetchInterval:30000});
+  const [edit,setEdit]=useState<DirectoryUser|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[current,setCurrent]=useState(''),[password,setPassword]=useState('');
+  async function action(work:()=>Promise<unknown>) {setBusy(true);setError('');try{await work();await cache.invalidateQueries({queryKey:key});}catch(e){setError(e instanceof Error?e.message:'Operation failed');}finally{setBusy(false);}}
+  return <section className="access-panel user-administration"><h2>Portal users</h2><p>One local super administrator manages this portal. Other users sign in with Active Directory; their company passwords are never entered here.</p>
+    <button className="btn btn--primary" onClick={()=>{setEdit(draft());setError('');}}>Add AD user</button><button className="btn btn--ghost" onClick={()=>void query.refetch()}>Refresh users</button>
+    {query.isPending&&<p>Loading users…</p>}{query.isError&&<p role="alert">{query.error.message}</p>}{error&&<p role="alert">{error}</p>}
+    {query.data?.users.length===0&&<p>No directory users yet. Add their name and exact directory username.</p>}
+    <div className="directory-user-list">{query.data?.users.map(u=><article key={u.id}><h3>{u.displayName}</h3><p>{u.username} · {u.role} · {u.enabled?'Enabled':'Disabled'} · {u.subject?'Directory identity approved':u.pendingSubject?'Awaiting your identity approval':'Awaiting first company sign-in'}</p><small>Desks: {u.desks.join(', ')} · Reveal NIN: {u.canRevealNin?'Yes':'No'}</small>
+      <button className="btn btn--secondary" disabled={busy} onClick={()=>{setEdit(structuredClone(u));setError('');}}>Edit user</button>
+      <button className="btn btn--ghost" disabled={busy} onClick={()=>void action(()=>apiRequest(`/api/admin/users/${u.id}`,{method:'PUT',body:{...u,enabled:!u.enabled}}))}>{u.enabled?'Disable access':'Enable access'}</button>
+      <button className="btn btn--ghost" disabled={busy} onClick={()=>{if(window.confirm(`Remove portal access for ${u.displayName}? Their Active Directory account will remain unchanged.`))void action(()=>apiRequest(`/api/admin/users/${u.id}`,{method:'DELETE',params:{revision:u.revision}}));}}>Remove user</button>
+      {u.pendingSubject&&<div><p>Directory name: {u.pendingName}</p><p className="directory-identity">Issuer: {u.pendingIssuer}<br/>Subject: {u.pendingSubject}</p><p>Verify this identity with your directory administrator before approving. Approval binds this entry to that directory identity.</p><button className="btn btn--primary" disabled={busy||!u.enabled} onClick={()=>{if(window.confirm(`Approve the displayed directory identity for ${u.username}?`))void action(()=>apiRequest(`/api/admin/users/${u.id}/approve`,{method:'POST',body:{revision:u.revision}}));}}>Approve directory identity</button></div>}
+    </article>)}</div>
+    {edit&&<form onSubmit={e=>{e.preventDefault();void action(async()=>{await apiRequest(edit.id?`/api/admin/users/${edit.id}`:'/api/admin/users',{method:edit.id?'PUT':'POST',body:edit});setEdit(null);});}}><h3>{edit.id?'Edit user':'Add AD user'}</h3>
+      <label>Full name<input required maxLength={200} value={edit.displayName} onChange={e=>setEdit({...edit,displayName:e.target.value})}/></label>
+      <label>AD username / UPN<input required maxLength={200} placeholder="name@company.com" value={edit.username} onChange={e=>setEdit({...edit,username:e.target.value})}/></label><p>Use the exact username supplied by company sign-in. Renaming an approved entry does not change its bound directory identity; remove and recreate to replace it.</p>
+      <label>Portal role<select value={edit.role} onChange={e=>setEdit({...edit,role:e.target.value})}><option value="et_member">ET member</option><option value="brokerage_support">Brokerage support</option></select></label>
+      <fieldset><legend>Desk access</legend>{['egypt','saudi','gcc'].map(d=><label key={d}><input type="checkbox" checked={edit.desks.includes(d)} onChange={e=>setEdit({...edit,desks:e.target.checked?[...edit.desks,d]:edit.desks.filter(x=>x!==d)})}/>{d}</label>)}</fieldset>
+      <label><input type="checkbox" checked={edit.canRevealNin} onChange={e=>setEdit({...edit,canRevealNin:e.target.checked})}/>May reveal NIN</label><label><input type="checkbox" checked={edit.enabled} onChange={e=>setEdit({...edit,enabled:e.target.checked})}/>Access enabled</label>
+      <button className="btn btn--primary" disabled={busy}>Save user</button><button type="button" className="btn btn--ghost" disabled={busy} onClick={()=>setEdit(null)}>Cancel</button>
+    </form>}
+    <details><summary>Change super administrator password</summary><form onSubmit={e=>{e.preventDefault();void action(async()=>{await apiRequest('/api/auth/admin-password',{method:'POST',body:{currentPassword:current,newPassword:password}});setCurrent('');setPassword('');setStoredToken(null);window.dispatchEvent(new Event('dma-portal.session-expired'));window.location.assign('/');});}}>
+      <p>Changing the password signs out all super administrator sessions.</p><label>Current password<input type="password" autoComplete="current-password" required maxLength={128} value={current} onChange={e=>setCurrent(e.target.value)}/></label><label>New passphrase (14–128 characters)<input type="password" autoComplete="new-password" minLength={14} maxLength={128} required value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="btn btn--primary" disabled={busy}>Change password & sign out</button>
+    </form></details>
+  </section>;
+}

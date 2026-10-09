@@ -31,6 +31,7 @@ export type ScreenKey =
   | "access-control";
 
 export interface SessionUser {
+  isSuperAdmin?: boolean;
   id: string;
   email: string;
   role: Role;

@@ -2,7 +2,7 @@
 import json, os, pathlib, subprocess, time, urllib.request, urllib.error
 root=pathlib.Path(__file__).resolve().parents[1]
 command=[os.environ.get('DOTNET_COMMAND','dotnet'),str(root/'backend/DmaPortal.Api/bin/Release/net10.0/DmaPortal.Api.dll')]
-env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http://127.0.0.1:4400',Authentication__DemoSecret='http-test-secret-abcdefghijklmnopqrstuvwxyz',Legacy__Enabled='false',Reporting__DataSource='Demo')
+env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http://127.0.0.1:4400',Authentication__DemoSecret='http-test-secret-abcdefghijklmnopqrstuvwxyz',Legacy__Enabled='false',Reporting__DataSource='Demo',Authentication__SuperAdmin__InitialPassword='HTTP-test-only-long-password!')
 process=subprocess.Popen(command,cwd=root/"backend/DmaPortal.Api",env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 base='http://127.0.0.1:4400'
 def request(path,method='GET',body=None,token=None):
@@ -10,7 +10,7 @@ def request(path,method='GET',body=None,token=None):
  if token: headers['Authorization']='Bearer '+token
  req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),method=method,headers=headers)
  try:
-  with urllib.request.urlopen(req,timeout=10) as response: return response.status,json.loads(response.read())
+  with urllib.request.urlopen(req,timeout=10) as response: return response.status,json.loads(response.read()) if response.status!=204 else {}
  except urllib.error.HTTPError as error:
   raw=error.read()
   try: parsed=json.loads(raw) if raw else {}
@@ -74,6 +74,27 @@ try:
  assert request('/api/screens/market-schedules',token=member['token'])[1]['data'][0]['notes']=='Edited timetable'
  assert request('/api/screens/market-schedules/1','PUT',saved['data'][0],et['token'])[0]==200
  print('Passed: schedule HTTP auth, shared edits, role permissions, invalid input, trusted actor stamping and revision conflicts.')
+ assert request('/api/admin/users')[0]==401
+ assert request('/api/admin/users',token=token)[0]==403
+ assert request('/api/auth/admin-login','POST',{'username':'superadmin','password':'incorrect'})[0]==401
+ status,super_login=request('/api/auth/admin-login','POST',{'username':'superadmin','password':'HTTP-test-only-long-password!'})
+ assert status==200 and super_login['user']['isSuperAdmin']
+ super_token=super_login['token']
+ assert request('/api/auth/me',token=super_token)[1]['user']['isSuperAdmin']
+ new_user={'username':'alice@company.test','displayName':'Alice Test','role':'et_member','desks':['egypt'],'canRevealNin':False,'enabled':True,'revision':''}
+ status,created=request('/api/admin/users','POST',new_user,super_token)
+ assert status==200 and created['subject'] is None
+ assert request('/api/admin/users','POST',new_user,super_token)[0]==409
+ assert request('/api/admin/users','POST',{**new_user,'username':'other','role':'admin'},super_token)[0]==400
+ assert request('/api/admin/users/'+created['id'],'PUT',{**new_user,'revision':'stale'},super_token)[0]==409
+ assert request('/api/admin/users/'+created['id'],'PUT',{**new_user,'revision':created['revision'],'enabled':False},super_token)[0]==200
+ assert request('/api/auth/admin-password','POST',{'currentPassword':'HTTP-test-only-long-password!','newPassword':'HTTP-new-long-password!'},super_token)[0]==204
+ assert request('/api/admin/users',token=super_token)[0]==401
+ status,relogin=request('/api/auth/admin-login','POST',{'username':'superadmin','password':'HTTP-new-long-password!'})
+ assert status==200
+ assert request('/api/auth/admin-logout','POST',{},relogin['token'])[0]==204
+ assert request('/api/auth/me',token=relogin['token'])[0]==401
+ print('Passed: super-admin HTTP login, account CRUD restrictions, duplicate/stale writes, password rotation and logout revocation.')
  assert request('/api/not-a-route',token=token)[0]==404
  print('Passed: native HTTP auth, cross-page sorting, Bloomberg display, range guard, per-user settings isolation, invalid-write rollback, permissions, shared market phases, stale-write rejection and explicit unmigrated endpoint response.')
 finally:

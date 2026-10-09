@@ -14,8 +14,8 @@ export function RoleSwitcher() {
   const { authMode, signIn, signOut, user, isSwitchingRole, switchError, switchRole } = useAuth();
 
   if (authMode === "loading") return <span role="status">{switchError ?? "Loading sign-in…"}</span>;
-  if (authMode === "oidc") return <div className="role-switcher">
-    {user ? <><span>{user.email}</span><button className="btn btn--secondary" onClick={() => void signOut()}>Sign out</button></>
+  if (authMode === "oidc" || user?.isSuperAdmin) return <div className="role-switcher">
+    {user ? <><span>{user.displayName || user.email}{user.isSuperAdmin ? " · Super admin" : ""}</span><button className="btn btn--secondary" onClick={() => void signOut()}>Sign out</button></>
       : <button className="btn btn--secondary" onClick={() => void signIn()}>Company sign-in</button>}
     {switchError && <span role="alert">{switchError}</span>}
   </div>;
