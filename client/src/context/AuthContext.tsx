@@ -37,7 +37,7 @@ function writeStoredUser(user: SessionUser | null): void {
 }
 
 interface AuthContextValue {
-  authMode: "loading" | "demo" | "oidc";
+  authMode: "loading" | "demo" | "oidc" | "windows";
   signIn: () => Promise<void>;
   signInAdmin: (username:string,password:string)=>Promise<void>;
   signOut: () => Promise<void>;
@@ -52,7 +52,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [authMode, setAuthMode] = useState<"loading" | "demo" | "oidc">("loading");
+  const [authMode, setAuthMode] = useState<"loading" | "demo" | "oidc" | "windows">("loading");
   const [user, setUser] = useState<SessionUser | null>(() => readStoredUser());
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [isSwitchingRole, setIsSwitchingRole] = useState(false);
@@ -113,6 +113,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient, authMode],
   );
 
+  const signIn=useCallback(async()=>{
+    setSwitchError(null);setIsSwitchingRole(true);
+    try{await signInCompany();}catch(error){setSwitchError(error instanceof Error?error.message:'Company sign-in failed.');}
+    finally{setIsSwitchingRole(false);}
+  },[]);
+
   const signInAdmin=useCallback(async(username:string,password:string)=>{
     setSwitchError(null);
     const response=await apiRequest<{token:string;user:SessionUser}>('/api/auth/admin-login',{method:'POST',body:{username,password}});
@@ -120,8 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   },[queryClient]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ authMode, signInAdmin, signIn: signInCompany, signOut: signOutCompany, user, token, isSwitchingRole, switchError, switchRole }),
-    [authMode, user, token, isSwitchingRole, switchError, switchRole, signInAdmin],
+    () => ({ authMode, signInAdmin, signIn, signOut: signOutCompany, user, token, isSwitchingRole, switchError, switchRole }),
+    [authMode, user, token, isSwitchingRole, switchError, switchRole, signInAdmin, signIn],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

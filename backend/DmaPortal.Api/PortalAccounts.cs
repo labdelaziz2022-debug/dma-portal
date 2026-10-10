@@ -12,7 +12,7 @@ public sealed record DirectoryAccount(string Id,string Username,string DisplayNa
 public sealed record AccountEdit(string Username,string DisplayName,string Role,string[] Desks,bool CanRevealNin,bool Enabled,string Revision);
 public sealed record AdminLogin(string Username,string Password);
 public sealed record PasswordChange(string CurrentPassword,string NewPassword);
-public sealed record AccountSession(string Hash,DateTimeOffset Expires);
+public sealed record AccountSession(string Hash,DateTimeOffset Expires,string UserId="local-superadmin");
 public sealed class AccountState {
     public string? AdminUsername {get;set;}
     public string? PasswordHash {get;set;}
@@ -74,23 +74,40 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config) {
                 if(++state.Failures>=5){state.LockedUntil=DateTimeOffset.UtcNow.AddMinutes(15);state.Failures=0;}return false;
             }
             state.Failures=0;state.LockedUntil=null;
-            state.Sessions=state.Sessions.Where(s=>s.Expires>DateTimeOffset.UtcNow).TakeLast(9).ToList();
+            state.Sessions=state.Sessions.Where(s=>s.Expires>DateTimeOffset.UtcNow && s.UserId!=SuperAdmin.Id).Concat(state.Sessions.Where(s=>s.Expires>DateTimeOffset.UtcNow&&s.UserId==SuperAdmin.Id).TakeLast(9)).ToList();
             state.Sessions.Add(new(Hash(token),DateTimeOffset.UtcNow.AddHours(8)));return true;
         },"local-superadmin","accounts.login-attempt",ct);
         if(!ok)throw new ApiException(401,"Invalid credentials or temporarily locked account.");return token;
     }
     public Task<PortalUser?> Verify(string token,CancellationToken ct) {
-        if(token.Length!=70 || !token.StartsWith("local_",StringComparison.Ordinal))return Task.FromResult<PortalUser?>(null);
-        return Access(false,s=>s.Sessions.Any(x=>x.Hash==Hash(token)&&x.Expires>DateTimeOffset.UtcNow)?SuperAdmin:null,"","",ct);
+        if(!((token.Length==70&&token.StartsWith("local_",StringComparison.Ordinal))||(token.Length==72&&token.StartsWith("windows_",StringComparison.Ordinal))))return Task.FromResult<PortalUser?>(null);
+        return Access(false,s=>{
+            var session=s.Sessions.SingleOrDefault(x=>x.Hash==Hash(token)&&x.Expires>DateTimeOffset.UtcNow);
+            if(session is null)return null;
+            if(session.UserId==SuperAdmin.Id)return token.StartsWith("local_",StringComparison.Ordinal)?SuperAdmin:null;
+            var u=s.Users.SingleOrDefault(u=>u.Id==session.UserId&&u.Enabled&&u.Issuer==WindowsSignIn.Issuer&&u.Subject is not null);
+            return u is null?null:new PortalUser(u.Id,u.Username,u.Role,u.Desks,u.CanRevealNin,u.DisplayName);
+        },"","",ct);
     }
-    public Task<bool> Logout(string token,CancellationToken ct)=>Access(true,s=>{s.Sessions.RemoveAll(x=>x.Hash==Hash(token));return true;},SuperAdmin.Id,"accounts.logout",ct);
+    public Task<bool> Logout(string token,CancellationToken ct,string actor="local-superadmin")=>Access(true,s=>{s.Sessions.RemoveAll(x=>x.Hash==Hash(token));return true;},actor,"accounts.logout",ct);
+    public async Task<(string Token,PortalUser User)> LoginWindows(string name,string sid,CancellationToken ct) {
+        WindowsSignIn.Validate(name,sid,config.GetSection("Authentication:Windows:AllowedDomains").Get<string[]>()??[]);
+        var user=await ResolveIdentity(WindowsSignIn.Issuer,sid,name,name,ct);
+        var token="windows_"+Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        await Access(true,s=>{
+            if(!s.Users.Any(u=>u.Id==user.Id&&u.Enabled&&u.Subject==sid&&u.Issuer==WindowsSignIn.Issuer))throw new ApiException(403,"Portal access changed. Sign in again.");
+            s.Sessions=s.Sessions.Where(x=>x.Expires>DateTimeOffset.UtcNow&&x.UserId!=user.Id).Concat(s.Sessions.Where(x=>x.Expires>DateTimeOffset.UtcNow&&x.UserId==user.Id).TakeLast(4)).ToList();
+            s.Sessions.Add(new(Hash(token),DateTimeOffset.UtcNow.AddHours(8),user.Id));return true;
+        },user.Id,"accounts.windows-login",ct);
+        return(token,user);
+    }
     public async Task ChangePassword(PasswordChange change,PortalUser user,CancellationToken ct) {
         RequireSuper(user);ValidatePassword(change.NewPassword);
         if(change.CurrentPassword is null || change.CurrentPassword.Length>128)throw new ApiException(400,"Current password is required.");
         var ok=await Access(true,s=>{
             if(s.LockedUntil>DateTimeOffset.UtcNow)return false;
             if(s.PasswordHash is null || hasher.VerifyHashedPassword(s.AdminUsername!,s.PasswordHash,change.CurrentPassword)==PasswordVerificationResult.Failed){if(++s.Failures>=5){s.LockedUntil=DateTimeOffset.UtcNow.AddMinutes(15);s.Failures=0;}return false;}
-            s.PasswordHash=hasher.HashPassword(s.AdminUsername!,change.NewPassword);s.Sessions.Clear();s.Failures=0;s.LockedUntil=null;return true;
+            s.PasswordHash=hasher.HashPassword(s.AdminUsername!,change.NewPassword);s.Sessions.RemoveAll(x=>x.UserId==SuperAdmin.Id);s.Failures=0;s.LockedUntil=null;return true;
         },user.Id,"accounts.password-change",ct);
         if(!ok)throw new ApiException(400,"Current password invalid or account temporarily locked.");
     }
@@ -106,7 +123,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config) {
             if(old is null && s.Users.Count>=500)throw new ApiException(400,"Account limit reached.");
             // Renaming is display metadata only after binding; disabling revokes access on the next request.
             var next=new DirectoryAccount(old?.Id??"ad-"+Guid.NewGuid(),edit.Username.Trim(),edit.DisplayName.Trim(),edit.Role,edit.Desks,edit.CanRevealNin,edit.Enabled,old?.Issuer,old?.Subject,old?.Username.Equals(edit.Username,StringComparison.OrdinalIgnoreCase)==true?old.PendingIssuer:null,old?.Username.Equals(edit.Username,StringComparison.OrdinalIgnoreCase)==true?old.PendingSubject:null,old?.Username.Equals(edit.Username,StringComparison.OrdinalIgnoreCase)==true?old.PendingName:null,Guid.NewGuid().ToString());
-            if(old is not null)s.Users.Remove(old);s.Users.Add(next);return next;
+            if(old is not null)s.Users.Remove(old);if(!next.Enabled)s.Sessions.RemoveAll(x=>x.UserId==next.Id);s.Users.Add(next);return next;
         },actor.Id,"accounts.user-save",ct,id??edit.Username);
     }
     public Task<DirectoryAccount> Approve(string id,string revision,PortalUser actor,CancellationToken ct) {
@@ -120,18 +137,20 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config) {
         },actor.Id,"accounts.identity-approve",ct,id);
     }
     public Task<bool> Delete(string id,string revision,PortalUser actor,CancellationToken ct) {
-        RequireSuper(actor);return Access(true,s=>{var u=s.Users.SingleOrDefault(x=>x.Id==id)??throw new ApiException(404,"User not found.");if(u.Revision!=revision)throw new ApiException(409,"User changed. Refresh first.");s.Users.Remove(u);return true;},actor.Id,"accounts.user-delete",ct,id);
+        RequireSuper(actor);return Access(true,s=>{var u=s.Users.SingleOrDefault(x=>x.Id==id)??throw new ApiException(404,"User not found.");if(u.Revision!=revision)throw new ApiException(409,"User changed. Refresh first.");s.Users.Remove(u);s.Sessions.RemoveAll(x=>x.UserId==u.Id);return true;},actor.Id,"accounts.user-delete",ct,id);
     }
-    public async Task<PortalUser> ResolveDirectory(ClaimsPrincipal principal,CancellationToken ct) {
+    public Task<PortalUser> ResolveDirectory(ClaimsPrincipal principal,CancellationToken ct) {
         var issuer=principal.FindFirstValue("iss");var subject=principal.FindFirstValue(config["Authentication:DirectorySubjectClaim"]??"sub");
+        return ResolveIdentity(issuer,subject,principal.FindFirstValue(config["Authentication:DirectoryUsernameClaim"]??"preferred_username"),principal.FindFirstValue("name"),ct);
+    }
+    private async Task<PortalUser> ResolveIdentity(string? issuer,string? subject,string? username,string? displayName,CancellationToken ct) {
         if(string.IsNullOrEmpty(issuer)||string.IsNullOrEmpty(subject)||issuer.Length>500||subject.Length>200)throw new ApiException(403,"Directory identity is incomplete.");
         var bound=await Access(false,s=>s.Users.SingleOrDefault(u=>u.Issuer==issuer&&u.Subject==subject),"","",ct);
         if(bound is not null){if(!bound.Enabled)throw new ApiException(403,"Portal access is disabled.");return new(bound.Id,bound.Username,bound.Role,bound.Desks,bound.CanRevealNin,bound.DisplayName);}
-        var username=principal.FindFirstValue(config["Authentication:DirectoryUsernameClaim"]??"preferred_username");
         if(!string.IsNullOrEmpty(username)&&username.Length<=200) {
             await Access(true,s=>{
                 var pending=s.Users.SingleOrDefault(u=>u.Enabled&&u.Subject is null&&u.Username.Equals(username,StringComparison.OrdinalIgnoreCase));
-                if(pending is not null && pending.PendingSubject is null){s.Users.Remove(pending);s.Users.Add(pending with{PendingIssuer=issuer,PendingSubject=subject,PendingName=(principal.FindFirstValue("name")??username)[..Math.Min(200,(principal.FindFirstValue("name")??username).Length)],Revision=Guid.NewGuid().ToString()});}return true;
+                if(pending is not null && pending.PendingSubject is null){s.Users.Remove(pending);s.Users.Add(pending with{PendingIssuer=issuer,PendingSubject=subject,PendingName=(displayName??username)[..Math.Min(200,(displayName??username).Length)],Revision=Guid.NewGuid().ToString()});}return true;
             },"directory-signin","accounts.binding-request",ct);
         }
         throw new ApiException(403,"Ask the super administrator to register and approve your directory identity.");

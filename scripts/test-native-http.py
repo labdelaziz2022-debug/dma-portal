@@ -92,9 +92,10 @@ try:
  assert request('/api/admin/users',token=super_token)[0]==401
  status,relogin=request('/api/auth/admin-login','POST',{'username':'superadmin','password':'HTTP-new-long-password!'})
  assert status==200
- assert request('/api/auth/admin-logout','POST',{},relogin['token'])[0]==204
+ assert request('/api/auth/logout','POST',{},relogin['token'])[0]==204
  assert request('/api/auth/me',token=relogin['token'])[0]==401
  print('Passed: super-admin HTTP login, account CRUD restrictions, duplicate/stale writes, password rotation and logout revocation.')
+ assert request('/api/auth/windows-login','POST',{})[0]==404
  assert request('/api/not-a-route',token=token)[0]==404
  print('Passed: native HTTP auth, cross-page sorting, Bloomberg display, range guard, per-user settings isolation, invalid-write rollback, permissions, shared market phases, stale-write rejection and explicit unmigrated endpoint response.')
 finally:

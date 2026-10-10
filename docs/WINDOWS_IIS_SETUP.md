@@ -1,0 +1,28 @@
+# On-premises Active Directory: IIS deployment
+
+This mode uses a real IIS Windows identity (Kerberos/NTLM) and the user's AD security identifier (SID). Staff never enter their AD password into a portal form. It keeps the separate local super-admin account and the existing portal allowlist/approval controls. It does not require Entra ID, AD FS, LDAP bind credentials, or user impersonation for SQL access.
+
+## Infrastructure setup
+1. Use a domain-joined Windows Server with IIS, the Windows Authentication role service and the .NET 10 ASP.NET Core Hosting Bundle. Host frontend and API at the **same HTTPS origin**. Publish the API and copy the built frontend into the published `wwwroot` directory.
+2. Apply the existing Portal SQL schema, including AccountRegistry, and configure Portal/Reporting database connections through your approved secret configuration. Preserve the separate read-only trading/reporting database identity. The IIS app-pool/service identity continues to access SQL; the signed-in user's Windows credentials are not delegated to SQL.
+3. Adapt `deploy/web.Windows.config` as the published application's `web.config`. Set `Authentication__Mode=Windows`, `Authentication__DemoEnabled=false` and `Authentication__Windows__AllowedDomains__0` to your actual **NetBIOS domain name** (the DOMAIN in DOMAIN\username). Add indexed entries for additional trusted domains if authorized. Replace AllowedHosts with your real portal hostname. OIDC Authority/Audience/ClientId are not required in Windows mode.
+4. Enable **both Windows Authentication and Anonymous Authentication** for this IIS application. Unlike a Windows-only site, anonymous access must reach the portal's public sign-in page and local-admin login. The app explicitly challenges Windows authentication only at its Windows-login endpoint, and all data APIs still require an approved portal session. Automatic IIS principal assignment is disabled in the application so a Windows handshake alone cannot bypass the registry. Ensure these authentication sections are delegated/unlocked at IIS server level; otherwise an administrator must apply the equivalent settings there.
+5. Use a valid HTTPS certificate. Configure the portal hostname in the corporate browser's intranet/integrated-authentication allowlist. Have infrastructure validate Kerberos SPNs and the chosen app-pool identity; the browser may show its native Windows credential prompt if automatic logon is unavailable. Proxies/load balancers must support the company's Windows-auth topology—do not replace authentication with client-supplied username/SID headers. This implementation targets IIS hosting, not standalone Kestrel or Linux.
+6. Bootstrap the one local super-admin account using the secure initial-password procedure in [Identity administration](IDENTITY_ADMINISTRATION.md), then remove the initial-password setting. Keep the private Node compatibility server and gateway signing-secret configuration for screens not yet migrated.
+
+## Register users
+Sign in as superadmin → Access control → Users & sign-in → Add AD user. Enter the person's full name and exact `DOMAIN\username`, role, desks and NIN permission. They click **Sign in with Windows** from a domain workstation. Their first successful IIS authentication creates a pending identity request but does not grant portal access. Verify the displayed AD SID with infrastructure, approve it, then have the user sign in again. AD username changes retain the same approved SID. A deleted/recreated AD account with a new SID does not inherit access from the same username.
+
+After approval the portal issues an eight-hour opaque session token, stored in browser session storage; only its hash is stored server-side. Windows sessions are limited to five per user. Each API request reloads current portal permissions. Disabling/removing a user revokes their portal sessions; re-enabling requires a fresh sign-in. Sign-out revokes only that portal session, not the user's Windows desktop session. A future sign-in can authenticate automatically again through Windows. Disabling an AD account outside the portal is not continuously polled; use portal disable for immediate revocation while existing portal sessions would otherwise live until expiry.
+
+## Verification on your server
+- Public sign-in page and local superadmin login work without a Windows session.
+- A registered domain user creates a pending request, stays blocked until approved, then signs in with the expected SID, name, role and desks.
+- Unregistered users, unapproved users, users from other domains and local machine accounts do not gain access.
+- Disabling a user blocks their already-open session; re-enable does not revive its old token. Sign out and sign in again.
+- Cross-origin Windows-login requests fail; static content and API share the same scheme/host/port. External proxies must preserve the HTTPS origin used by the application.
+- Users cannot manage accounts or promote themselves. The local superadmin can still manage all portal screens.
+
+Automated tests cover domain/SID validation, pending approval, session identity, permission revocation, same-origin protection and existing local/SSO flows. Actual IIS negotiation, Kerberos/SPNs, browser integration, SQL connectivity and production deployment require the Windows environment and have not been verified here.
+
+Technical reference: [Microsoft Windows Authentication guidance](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/windowsauth?view=aspnetcore-10.0). This portal deliberately retains anonymous IIS access for its separate local login while authorizing data endpoints in ASP.NET.

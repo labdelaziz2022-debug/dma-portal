@@ -116,3 +116,6 @@ See [market schedules](docs/MARKET_SCHEDULES.md) for automatic phase estimates, 
 
 
 [Super administrator and AD users](docs/IDENTITY_ADMINISTRATION.md): initial secure setup, named user creation/approval, roles, disable/remove, password rotation and directory configuration.
+
+
+[On-premises Windows/IIS sign-in](docs/WINDOWS_IIS_SETUP.md): deployment configuration, DOMAIN\username enrollment, SID approval and separate super-admin login.

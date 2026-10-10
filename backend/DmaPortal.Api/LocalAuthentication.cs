@@ -6,7 +6,7 @@ public sealed class LocalAuthentication(IOptionsMonitor<AuthenticationSchemeOpti
     :AuthenticationHandler<AuthenticationSchemeOptions>(options,logger,encoder) {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync() {
         var header=Request.Headers.Authorization.ToString();
-        var user=header.StartsWith("Bearer local_",StringComparison.Ordinal)?await accounts.Verify(header[7..],Context.RequestAborted):null;
+        var user=(header.StartsWith("Bearer local_",StringComparison.Ordinal)||header.StartsWith("Bearer windows_",StringComparison.Ordinal))?await accounts.Verify(header[7..],Context.RequestAborted):null;
         return user is null?AuthenticateResult.NoResult():AuthenticateResult.Success(new AuthenticationTicket(user.Principal,Scheme.Name));
     }
 }

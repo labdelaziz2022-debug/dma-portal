@@ -77,3 +77,5 @@ Additional native routes: `/api/auth/config`, `/health/live`, `/health/ready`.
 - Native GET/PUT `/api/screens/market-schedules`: published defaults, SQL overrides, audited edits, Overview authorization and Admin/ET or named editor permission.
 
 Native account routes: `/api/auth/admin-login`, `/api/auth/admin-logout`, `/api/auth/admin-password`, `/api/admin/users` (+ edit/approve/delete), and `/api/screens/tasks/reference`. Company JWT authentication now resolves the approved account registry and ignores incoming privilege claims. Managed compatibility requests carry short-lived signed identities, preserving each actual user and scope.
+
+Windows mode adds explicit same-origin POST `/api/auth/windows-login` through the IIS Windows scheme and POST `/api/auth/logout` for revocable local/Windows sessions. Data routes never accept raw Windows headers as a portal identity.
