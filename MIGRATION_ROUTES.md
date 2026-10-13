@@ -81,3 +81,5 @@ Native account routes: `/api/auth/admin-login`, `/api/auth/admin-logout`, `/api/
 Windows mode adds explicit same-origin POST `/api/auth/windows-login` through the IIS Windows scheme and POST `/api/auth/logout` for revocable local/Windows sessions. Data routes never accept raw Windows headers as a portal identity.
 
 Node GET `/api/screens/access-control/database/connection` is bridged with the signed real user identity, requires super-admin authorization, refuses mock mode, and returns SQL-reported Windows identity from a read-only probe. Development-only Authentication Mode=Local supports desktop SQL testing without demo logins.
+
+LDAPS mode adds native POST `/api/auth/ldap-login`, with HTTPS/same-origin guards, LDAP v3 SSL bind on port 636, bounded AD SID lookup and existing account approval/session controls. AD passwords are not forwarded to Node or stored.

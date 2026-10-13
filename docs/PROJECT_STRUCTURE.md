@@ -143,3 +143,6 @@ See [market schedules](MARKET_SCHEDULES.md) for automatic phase estimates, publi
 
 
 [On-premises Windows/IIS sign-in](WINDOWS_IIS_SETUP.md): deployment configuration, DOMAIN\username enrollment, SID approval and separate super-admin login.
+
+
+[LDAPS sign-in and certificate setup](LDAPS_SETUP.md): company root CA location, HTTPS local launcher, AD login and immutable SID approval.

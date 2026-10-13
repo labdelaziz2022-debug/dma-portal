@@ -1,15 +1,16 @@
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { apiRequest, getStoredToken, setStoredToken } from './client';
 import type { SessionUser } from './types';
-type AuthConfiguration = { mode: 'demo' | 'oidc' | 'windows' | 'local'; authority?: string; clientId?: string; scopes?: string };
+type AuthConfiguration = { mode: 'demo' | 'oidc' | 'windows' | 'local' | 'ldap'; authority?: string; clientId?: string; scopes?: string };
 let manager: UserManager | null = null;
-let initialization: Promise<{ mode: 'demo' | 'oidc' | 'windows' | 'local'; user: SessionUser | null; token: string | null }> | null = null;
+let initialization: Promise<{ mode: 'demo' | 'oidc' | 'windows' | 'local' | 'ldap'; user: SessionUser | null; token: string | null }> | null = null;
 export function initializeAuthentication() {
   initialization ??= (async () => {
     const config = await apiRequest<AuthConfiguration>('/api/auth/config');
-    if(getStoredToken()?.startsWith('local_') || (config.mode==='windows'&&getStoredToken()?.startsWith('windows_'))) {
+    if(getStoredToken()?.startsWith('local_') || ((config.mode==='windows'||config.mode==='ldap')&&getStoredToken()?.startsWith('windows_'))) {
       try {const response=await apiRequest<{user:SessionUser}>('/api/auth/me');return {mode:config.mode,user:response.user,token:getStoredToken()};} catch {setStoredToken(null);}
     }
+    if(config.mode==='ldap'){setStoredToken(null);return {mode:'ldap' as const,user:null,token:null};}
     if(config.mode==='local'){setStoredToken(null);return {mode:'local' as const,user:null,token:null};}
     if(config.mode==='windows'){setStoredToken(null);return {mode:'windows' as const,user:null,token:null};}
     if (config.mode === 'demo') {
@@ -37,6 +38,7 @@ export function initializeAuthentication() {
 }
 export async function signInCompany() {
   const config=await apiRequest<AuthConfiguration>('/api/auth/config');
+  if(config.mode==='ldap'){document.getElementById('ldap-login')?.scrollIntoView({behavior:'smooth'});return;}
   if(config.mode==='windows') {
     const session=await apiRequest<{token:string;user:SessionUser}>('/api/auth/windows-login',{method:'POST',body:{},windowsLogin:true});
     setStoredToken(session.token);window.location.assign('/');return;

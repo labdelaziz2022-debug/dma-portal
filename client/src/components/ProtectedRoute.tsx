@@ -1,3 +1,4 @@
+import { LdapLogin } from "./LdapLogin";
 import { AdminLogin } from "./AdminLogin";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
@@ -38,7 +39,7 @@ export function ProtectedRoute({ screen, children }: ProtectedRouteProps) {
             Monitor routing health, inspect orders, analyze broker flow, and keep execution
             performance under control from a single workspace.
           </p>
-          {authMode !== "local" && <div className="welcome-state__actions">
+          {authMode !== "local" && authMode !== "ldap" && <div className="welcome-state__actions">
             <button
               type="button"
               className="btn btn--primary welcome-state__primary"
@@ -49,6 +50,7 @@ export function ProtectedRoute({ screen, children }: ProtectedRouteProps) {
             </button>
             {authMode === "demo" && <span>Development demo only</span>}
           </div>}
+          {authMode === "ldap" && <LdapLogin />}
           <AdminLogin />
           <div className="welcome-state__features">
             <span><i aria-hidden="true" /> 10 operational views</span>

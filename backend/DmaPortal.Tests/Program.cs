@@ -97,3 +97,19 @@ Check(await windowsAccounts.Verify(winSession.Token,ct)==null,"Windows disable i
 await windowsAccounts.Save(winDisabled.Id,new(winDisabled.Username,winDisabled.DisplayName,winDisabled.Role,winDisabled.Desks,false,true,winDisabled.Revision),PortalAccounts.SuperAdmin,ct);
 Check(await windowsAccounts.Verify(winSession.Token,ct)==null,"Re-enable does not revive revoked sessions");
 Console.WriteLine("Passed: Windows domain/SID guards, same-origin login, approval, stable SID identity, local-admin isolation, logout and irreversible session revocation on disable.");
+
+new LdapSettings("dc01.company.example","CORP","DC=company,DC=example").Validate();
+Check(LdapSignIn.AccountName(@"CORP\username","CORP")=="username","AD domain username parsed");
+Check(LdapSignIn.AccountName("username","CORP")=="username","short AD username parsed");
+Reject(()=>LdapSignIn.AccountName(@"another\username","CORP"));
+Reject(()=>LdapSignIn.AccountName("username*)(objectClass=*)","CORP"));
+Reject(()=>LdapSignIn.AccountName("","CORP"));
+Check(LdapSignIn.EscapeFilter("a*(b)\\\0")==@"a\2a\28b\29\5c\00","LDAP filter escaped");
+LdapSignIn.ValidateTransport(true,"https://localhost:7443","https://localhost:7443","1");
+await RejectAsync(()=>Task.Run(()=>LdapSignIn.ValidateTransport(false,"http://localhost","http://localhost","1")),403);
+await RejectAsync(()=>Task.Run(()=>LdapSignIn.ValidateTransport(true,"https://evil.test","https://localhost:7443","1")),403);
+await RejectAsync(()=>Task.Run(()=>LdapSignIn.ValidateTransport(true,"https://localhost:7443","https://localhost:7443",null)),403);
+var directoryConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:Ldap:Server"]="dc01.company.example",["Authentication:Ldap:Domain"]="CORP",["Authentication:Ldap:BaseDn"]="DC=company,DC=example"}).Build();
+var directoryService=new LdapSignIn(directoryConfig,windowsAccounts);
+await RejectAsync(async()=>await directoryService.Login(new("username",""),ct),400);
+Console.WriteLine("Passed: LDAPS FQDN settings, domain identity, filter escaping, empty-password rejection, HTTPS and same-origin requirements. Live TLS/bind requires the Windows AD environment.");

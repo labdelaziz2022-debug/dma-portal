@@ -164,3 +164,6 @@ See [market schedules](MARKET_SCHEDULES.md) for automatic phase estimates, publi
 
 
 Super administrator → Access control → Database provides a Windows database connection test. See [local Windows SQL setup](LOCAL_WINDOWS_SQL.md).
+
+
+[LDAPS sign-in and certificate setup](LDAPS_SETUP.md): company root CA location, HTTPS local launcher, AD login and immutable SID approval.

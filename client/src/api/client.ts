@@ -53,6 +53,7 @@ export function toApiParams(params: object): ApiParams {
 
 export interface RequestOptions {
   windowsLogin?: boolean;
+  ldapLogin?: boolean;
   method?: "GET" | "POST" | "PUT" | "DELETE";
   params?: ApiParams;
   body?: unknown;
@@ -85,6 +86,7 @@ export async function apiRequest<T>(
     Accept: "application/json",
   };
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.ldapLogin) headers["X-DMA-Ldap-Login"] = "1";
   if (options.windowsLogin) headers["X-DMA-Windows-Login"] = "1";
   if (token) headers.Authorization = `Bearer ${token}`;
 

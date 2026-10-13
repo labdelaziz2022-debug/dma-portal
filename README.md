@@ -18,7 +18,7 @@ Open http://localhost:5173. The launcher runs ASP.NET Core on port 4000, Node co
 
 The `.NET` development defaults allow isolated native Orders tests without Node. This isolated mode returns an explicit 503 on routes still awaiting migration. Use the launcher for the complete existing UI.
 
-For live reporting on your Windows machine, use **`npm.cmd run dev:sql`**, with your private superadmin bootstrap passphrase configured first. See [local Windows SQL setup](docs/LOCAL_WINDOWS_SQL.md) for EFGDMADB-AG / DMA and the super-admin Database connection test. This profile disables demo-user sign-in.
+For live reporting on your Windows machine, use **`npm.cmd run dev:sql`**, with your private superadmin bootstrap passphrase configured first. See [local Windows SQL setup](docs/LOCAL_WINDOWS_SQL.md) for YOUR_SQL_SERVER / DMA and the super-admin Database connection test. This profile disables demo-user sign-in.
 
 ## What is native and what remains bridged
 
@@ -121,3 +121,6 @@ See [market schedules](docs/MARKET_SCHEDULES.md) for automatic phase estimates, 
 
 
 [On-premises Windows/IIS sign-in](docs/WINDOWS_IIS_SETUP.md): deployment configuration, DOMAIN\username enrollment, SID approval and separate super-admin login.
+
+
+[LDAPS sign-in and certificate setup](docs/LDAPS_SETUP.md): company root CA location, HTTPS local launcher, AD login and immutable SID approval.

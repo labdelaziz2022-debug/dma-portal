@@ -90,7 +90,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config) {
         },"","",ct);
     }
     public Task<bool> Logout(string token,CancellationToken ct,string actor="local-superadmin")=>Access(true,s=>{s.Sessions.RemoveAll(x=>x.Hash==Hash(token));return true;},actor,"accounts.logout",ct);
-    public async Task<(string Token,PortalUser User)> LoginWindows(string name,string sid,CancellationToken ct) {
+    public async Task<(string Token,PortalUser User)> LoginWindows(string name,string sid,CancellationToken ct,string source="windows") {
         WindowsSignIn.Validate(name,sid,config.GetSection("Authentication:Windows:AllowedDomains").Get<string[]>()??[]);
         var user=await ResolveIdentity(WindowsSignIn.Issuer,sid,name,name,ct);
         var token="windows_"+Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -98,7 +98,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config) {
             if(!s.Users.Any(u=>u.Id==user.Id&&u.Enabled&&u.Subject==sid&&u.Issuer==WindowsSignIn.Issuer))throw new ApiException(403,"Portal access changed. Sign in again.");
             s.Sessions=s.Sessions.Where(x=>x.Expires>DateTimeOffset.UtcNow&&x.UserId!=user.Id).Concat(s.Sessions.Where(x=>x.Expires>DateTimeOffset.UtcNow&&x.UserId==user.Id).TakeLast(4)).ToList();
             s.Sessions.Add(new(Hash(token),DateTimeOffset.UtcNow.AddHours(8),user.Id));return true;
-        },user.Id,"accounts.windows-login",ct);
+        },user.Id,source=="ldap"?"accounts.ldap-login":"accounts.windows-login",ct);
         return(token,user);
     }
     public async Task ChangePassword(PasswordChange change,PortalUser user,CancellationToken ct) {
