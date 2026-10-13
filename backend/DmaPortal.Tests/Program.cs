@@ -155,3 +155,10 @@ try{
     BadFolder(()=>{using var invalid=LdapCertificateTrust.Load(certFolder);});
 }finally{Directory.Delete(certFolder,true);}
 Console.WriteLine("Passed: folder CA trust, DER/PEM loading, empty/leaf/private-key rejection, exact anchor, hostname, expiry and server-auth EKU validation. Live Windows LDAPS and corporate revocation access remain host checks.");
+
+PortalAccounts.ValidateBootstrapPassword("superadmin12",true,true);
+Reject(()=>PortalAccounts.ValidateBootstrapPassword("superadmin12",false,true));
+Reject(()=>PortalAccounts.ValidateBootstrapPassword("superadmin12",true,false));
+Reject(()=>PortalAccounts.ValidateBootstrapPassword("other-short",true,true));
+Reject(()=>PortalAccounts.ValidatePassword("superadmin12"));
+Console.WriteLine("Passed: explicit development-only bootstrap password; production and password-change policy remain strong.");

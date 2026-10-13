@@ -10,7 +10,7 @@ function spawnTask(cmd,args,cwd,env){const p=spawn(cmd,args,{cwd,env,stdio:'inhe
 function build(){return new Promise((resolve,reject)=>{const p=spawnTask('npm',['run','build','--prefix','client'],root,envFor({VITE_API_BASE_URL:''}));p.on('error',reject);p.on('exit',code=>code===0?resolve():reject(Error('Frontend build failed.')));});}
 async function main(){
   if(process.platform!=='win32')throw Error('This LDAPS profile requires Windows.');
-  if((process.env.Authentication__SuperAdmin__InitialPassword?.length??0)<14)throw Error('Set your private super-admin initial passphrase first (14+ characters).');
+  require('./localAdminPassword.cjs').assertLocalAdminPassword(process.env);
   for(const name of ['Authentication__Ldap__Server','Authentication__Ldap__Domain','Authentication__Ldap__BaseDn'])if(!process.env[name]?.trim())throw Error(`Set ${name} locally to your approved AD configuration before starting.`);
   const sql=sqlMode?require('./localSql.cjs').localSqlEnvironment(process.env,process.platform):{ORDERS_DATA_SOURCE:'mock',TRADE_ANALYSIS_DATA_SOURCE:'mock',STREAM_ANALYSIS_DATA_SOURCE:'mock'};
   await build();if(stopping)return;
