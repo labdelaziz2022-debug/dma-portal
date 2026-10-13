@@ -161,3 +161,6 @@ See [market schedules](MARKET_SCHEDULES.md) for automatic phase estimates, publi
 
 
 [On-premises Windows/IIS sign-in](WINDOWS_IIS_SETUP.md): deployment configuration, DOMAIN\username enrollment, SID approval and separate super-admin login.
+
+
+Super administrator → Access control → Database provides a Windows database connection test. See [local Windows SQL setup](LOCAL_WINDOWS_SQL.md).

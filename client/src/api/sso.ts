@@ -1,15 +1,16 @@
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { apiRequest, getStoredToken, setStoredToken } from './client';
 import type { SessionUser } from './types';
-type AuthConfiguration = { mode: 'demo' | 'oidc' | 'windows'; authority?: string; clientId?: string; scopes?: string };
+type AuthConfiguration = { mode: 'demo' | 'oidc' | 'windows' | 'local'; authority?: string; clientId?: string; scopes?: string };
 let manager: UserManager | null = null;
-let initialization: Promise<{ mode: 'demo' | 'oidc' | 'windows'; user: SessionUser | null; token: string | null }> | null = null;
+let initialization: Promise<{ mode: 'demo' | 'oidc' | 'windows' | 'local'; user: SessionUser | null; token: string | null }> | null = null;
 export function initializeAuthentication() {
   initialization ??= (async () => {
     const config = await apiRequest<AuthConfiguration>('/api/auth/config');
     if(getStoredToken()?.startsWith('local_') || (config.mode==='windows'&&getStoredToken()?.startsWith('windows_'))) {
       try {const response=await apiRequest<{user:SessionUser}>('/api/auth/me');return {mode:config.mode,user:response.user,token:getStoredToken()};} catch {setStoredToken(null);}
     }
+    if(config.mode==='local'){setStoredToken(null);return {mode:'local' as const,user:null,token:null};}
     if(config.mode==='windows'){setStoredToken(null);return {mode:'windows' as const,user:null,token:null};}
     if (config.mode === 'demo') {
       if(getStoredToken()) {try {const res=await apiRequest<{user:SessionUser}>('/api/auth/me');return {mode:'demo' as const,user:res.user,token:getStoredToken()};}catch{setStoredToken(null);}}

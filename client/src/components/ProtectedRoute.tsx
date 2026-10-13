@@ -38,7 +38,7 @@ export function ProtectedRoute({ screen, children }: ProtectedRouteProps) {
             Monitor routing health, inspect orders, analyze broker flow, and keep execution
             performance under control from a single workspace.
           </p>
-          <div className="welcome-state__actions">
+          {authMode !== "local" && <div className="welcome-state__actions">
             <button
               type="button"
               className="btn btn--primary welcome-state__primary"
@@ -48,7 +48,7 @@ export function ProtectedRoute({ screen, children }: ProtectedRouteProps) {
               {isSwitchingRole ? <><span className="spinner" aria-hidden="true" /> Opening workspace…</> : <>{authMode === "demo" ? "Enter demo workspace" : "Sign in with Active Directory"} <span aria-hidden="true">→</span></>}
             </button>
             {authMode === "demo" && <span>Development demo only</span>}
-          </div>
+          </div>}
           <AdminLogin />
           <div className="welcome-state__features">
             <span><i aria-hidden="true" /> 10 operational views</span>

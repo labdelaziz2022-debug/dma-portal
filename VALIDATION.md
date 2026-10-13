@@ -23,3 +23,7 @@ Frontend and Node TypeScript builds passed; ASP.NET Release build passed without
 
 ## Windows/IIS integration — 10 October 2026
 API Release build: zero warnings/errors. Frontend TypeScript/Vite build and all 16 JavaScript regression suites passed, including Windows-mode sign-in/session restoration/logout without OIDC initialization. Native tests passed for allowed-domain and AD SID validation, same-origin login checks, pending approval, stable SID after renaming, local-admin isolation, logout, disable and non-revival of revoked sessions. IIS deployment example parses as valid XML. Actual IIS Windows negotiation, domain policy/SPNs, Windows browsers and live SQL remain deployment-environment checks; no server configuration or production deployment was performed here.
+
+
+## Local Windows SQL launch — 13 October 2026
+Client and Node builds passed; ASP.NET Release build passed with zero warnings/errors. All 18 JavaScript suites passed, including Windows-only SQL configuration, encrypted integrated-auth defaults, super-admin database-probe authorization, mock-mode refusal and safe error handling. Local-auth HTTP tests passed: no OIDC requirement, no demo-user endpoints, authorized super-admin access. Existing native and gateway HTTP suites passed. The actual EFGDMADB-AG connection, Windows identity and ODBC/certificate/network setup must be checked from the user's Windows machine; no live database connection or changes were made here.

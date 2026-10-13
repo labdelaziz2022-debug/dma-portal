@@ -40,6 +40,8 @@ with tempfile.TemporaryDirectory(prefix='dma-bridge-') as temporary:
   assert request('/api/screens/tasks',token)[0]==200
   _,super_login=request('/api/auth/admin-login',body={'username':'superadmin','password':'Bridge-test-only-password!'},method='POST')
   super_token=super_login['token']
+  assert request('/api/screens/access-control/database/connection',token)[0]==403
+  assert request('/api/screens/access-control/database/connection',super_token)[0]==400
   assert request('/api/screens/monitoring/cards',super_token)[0]==200
   assert request('/api/screens/access-control/role-matrix',super_token)[0]==200
   assert request('/api/screens/orders?source=today&pageSize=5',super_token)[0]==200

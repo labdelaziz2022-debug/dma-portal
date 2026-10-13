@@ -1,3 +1,4 @@
+import { describeSqlConnection, ordersUseSqlServer } from "../db/sqlServer";
 /**
  * Access control screen — admin-only. Role -> screen permission matrix and
  * B2Broker groups/client lists. All writes are in-memory only (never
@@ -7,12 +8,24 @@ import { Router } from 'express';
 import { requireScreen } from '../middleware/requireScreen';
 import { requireAuthenticatedUser, describeScope } from '../lib/entitlements';
 import { buildEnvelope } from '../lib/envelope';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, notFound, forbidden, AppError } from '../lib/errors';
 import { clientListGroupsState, roleMatrixState, ClientListGroup } from '../mockData/accessControl';
 import { roleMatrixPatch } from '../lib/accessControlValidation';
 
 export const accessControlRouter = Router();
 
+
+accessControlRouter.get('/access-control/database/connection',requireScreen('access-control'),async(req,res,next)=>{
+  try {
+    const user=requireAuthenticatedUser(req);
+    if(!user.isSuperAdmin)throw forbidden('Super administrator access required.');
+    if(!ordersUseSqlServer())throw badRequest('Demo data is active. Restart from PowerShell with npm.cmd run dev:sql to enable Windows-authenticated SQL.');
+    try {
+      const connection=await describeSqlConnection();
+      res.json(buildEnvelope({data:[{server:process.env.SQL_SERVER,database:connection.database,windowsIdentity:connection.windowsIdentity,authentication:'Windows Integrated Authentication'}],appliedScope:describeScope(user)}));
+    } catch {throw new AppError(503,'Could not connect using the Windows account running the API. Check company network/VPN, SQL permissions, ODBC driver and SQL certificate trust.');}
+  }catch(error){next(error);}
+});
 
 accessControlRouter.get('/access-control/role-matrix', requireScreen('access-control'), (req, res, next) => {
   try {

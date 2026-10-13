@@ -37,7 +37,7 @@ function writeStoredUser(user: SessionUser | null): void {
 }
 
 interface AuthContextValue {
-  authMode: "loading" | "demo" | "oidc" | "windows";
+  authMode: "loading" | "demo" | "oidc" | "windows" | "local";
   signIn: () => Promise<void>;
   signInAdmin: (username:string,password:string)=>Promise<void>;
   signOut: () => Promise<void>;
@@ -52,7 +52,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [authMode, setAuthMode] = useState<"loading" | "demo" | "oidc" | "windows">("loading");
+  const [authMode, setAuthMode] = useState<"loading" | "demo" | "oidc" | "windows" | "local">("loading");
   const [user, setUser] = useState<SessionUser | null>(() => readStoredUser());
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [isSwitchingRole, setIsSwitchingRole] = useState(false);

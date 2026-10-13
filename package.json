@@ -6,6 +6,7 @@
     "build": "dotnet build backend/DmaPortal.Api/DmaPortal.Api.csproj -c Release && npm run build --prefix client",
     "test:native": "dotnet run --project backend/DmaPortal.Tests",
     "test:legacy": "node tests/run.cjs",
-    "lint": "npm run lint --prefix client && npm run lint --prefix server"
+    "lint": "npm run lint --prefix client && npm run lint --prefix server",
+    "dev:sql": "node scripts/dev.cjs --sql"
   }
 }

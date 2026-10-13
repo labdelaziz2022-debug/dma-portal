@@ -9,12 +9,14 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 var builder=WebApplication.CreateBuilder(args);
 var demo=builder.Configuration.GetValue<bool>("Authentication:DemoEnabled");
+var localOnly=string.Equals(builder.Configuration["Authentication:Mode"],"Local",StringComparison.OrdinalIgnoreCase);
 var windows=string.Equals(builder.Configuration["Authentication:Mode"],"Windows",StringComparison.OrdinalIgnoreCase);
 var legacy=builder.Configuration.GetValue<bool>("Legacy:Enabled");
 if(demo&&!builder.Environment.IsDevelopment())throw new InvalidOperationException("Demo authentication is restricted to Development.");
 if(legacy&&(builder.Configuration["Authentication:DemoSecret"]?.Length??0)<32)throw new InvalidOperationException("Compatibility mode requires a shared DemoSecret of at least 32 characters.");
 if(!builder.Environment.IsDevelopment()&&string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal")))throw new InvalidOperationException("Production requires SQL-backed portal settings.");
-if(!demo&&!windows&&(string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Authority"])||string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Audience"])))throw new InvalidOperationException("Configure company JWT Authority and Audience.");
+if(!demo&&!windows&&!localOnly&&(string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Authority"])||string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Audience"])))throw new InvalidOperationException("Configure company JWT Authority and Audience.");
+if(localOnly && (!builder.Environment.IsDevelopment()||demo))throw new InvalidOperationException("Local-only authentication requires Development with demo login disabled.");
 if(windows) {
     if(demo)throw new InvalidOperationException("Disable demo authentication before enabling Windows mode.");
     if(!OperatingSystem.IsWindows())throw new InvalidOperationException("Windows authentication mode requires domain-joined Windows Server and IIS.");
@@ -26,10 +28,10 @@ builder.Services.Configure<FormOptions>(o=>o.MultipartBodyLengthLimit=2*1024*102
 builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=2*1024*1024);
 builder.Services.AddSingleton<PortalAccounts>();builder.Services.AddSingleton<MarketSchedules>();builder.Services.AddSingleton<MarketReadiness>();builder.Services.AddSingleton<DemoTokens>();builder.Services.AddSingleton<SqlDatabase>();builder.Services.AddSingleton<SettingsStore>();builder.Services.AddSingleton<OrdersService>();builder.Services.AddSingleton<LegacyBridge>();
 builder.Services.AddHttpClient("legacy",c=>c.Timeout=TimeSpan.FromSeconds(180));
-var auth=builder.Services.AddAuthentication("Portal").AddPolicyScheme("Portal","Portal",o=>o.ForwardDefaultSelector=context=>(windows||context.Request.Headers.Authorization.ToString().StartsWith("Bearer local_",StringComparison.Ordinal))?"Local":demo?"Demo":JwtBearerDefaults.AuthenticationScheme);
+var auth=builder.Services.AddAuthentication("Portal").AddPolicyScheme("Portal","Portal",o=>o.ForwardDefaultSelector=context=>(localOnly||windows||context.Request.Headers.Authorization.ToString().StartsWith("Bearer local_",StringComparison.Ordinal))?"Local":demo?"Demo":JwtBearerDefaults.AuthenticationScheme);
 auth.AddScheme<AuthenticationSchemeOptions,LocalAuthentication>("Local",_=>{});
 if(demo)auth.AddScheme<AuthenticationSchemeOptions,DemoAuthentication>("Demo",_=>{});
-else if(!windows)auth.AddJwtBearer(o=>{o.Authority=builder.Configuration["Authentication:Authority"];o.Audience=builder.Configuration["Authentication:Audience"];o.RequireHttpsMetadata=true;o.MapInboundClaims=false;o.TokenValidationParameters.RoleClaimType="role";
+else if(!windows&&!localOnly)auth.AddJwtBearer(o=>{o.Authority=builder.Configuration["Authentication:Authority"];o.Audience=builder.Configuration["Authentication:Audience"];o.RequireHttpsMetadata=true;o.MapInboundClaims=false;o.TokenValidationParameters.RoleClaimType="role";
     o.Events=new JwtBearerEvents {OnTokenValidated=async context=>{var accounts=context.HttpContext.RequestServices.GetRequiredService<PortalAccounts>();var user=await accounts.ResolveDirectory(context.Principal!,context.HttpContext.RequestAborted);context.Principal=user.Principal;}};});
 builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddFixedWindowLimiter("admin-login",p=>{p.PermitLimit=20;p.Window=TimeSpan.FromMinutes(1);p.QueueLimit=0;});});
@@ -119,7 +121,7 @@ app.MapPost("/api/admin/users/{id}/approve",async(string id,HttpContext context,
     var body=await context.Request.ReadFromJsonAsync<JsonObject>(context.RequestAborted);return Results.Ok(await accounts.Approve(id,body?["revision"]?.GetValue<string>()??"",PortalUser.From(context.User),context.RequestAborted));
 }).RequireAuthorization();
 app.MapDelete("/api/admin/users/{id}",async(string id,string revision,HttpContext context,PortalAccounts accounts)=>{await accounts.Delete(id,revision,PortalUser.From(context.User),context.RequestAborted);return Results.NoContent();}).RequireAuthorization();
-app.MapGet("/api/auth/config",()=>new {mode=demo?"demo":windows?"windows":"oidc",authority=demo?null:builder.Configuration["Authentication:Authority"],clientId=demo?null:builder.Configuration["Authentication:ClientId"],scopes=builder.Configuration["Authentication:Scopes"]??"openid profile email"});
+app.MapGet("/api/auth/config",()=>new {mode=demo?"demo":windows?"windows":localOnly?"local":"oidc",authority=demo?null:builder.Configuration["Authentication:Authority"],clientId=demo?null:builder.Configuration["Authentication:ClientId"],scopes=builder.Configuration["Authentication:Scopes"]??"openid profile email"});
 app.MapGet("/api/auth/me",(ClaimsPrincipal principal)=>{var user=PortalUser.From(principal);return new{user,appliedScope=user.Scope};}).RequireAuthorization();
 app.MapGet("/api/screens/tasks/reference",async(HttpContext context,PortalAccounts accounts,LegacyBridge bridge)=>{
     var user=PortalUser.From(context.User);await bridge.EnsureNativeScreen(user,"tasks",context.RequestAborted);
