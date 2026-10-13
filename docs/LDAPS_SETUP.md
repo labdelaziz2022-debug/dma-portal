@@ -7,18 +7,29 @@ Example configuration below. Substitute the actual AD values provided by your in
 - Login format: `CORP\username`
 - Search base: `DC=company,DC=example` (confirm your actual search base with IT/RootDSE)
 
-## Where to put the certificate
-Install the **company root CA public certificate on the machine running the portal API**: your Windows PC for local testing, and the Windows host when deployed. Do not copy it into the portal source folder or upload it through the sign-in form.
+## Certificate folder (recommended for this setup)
+The portal can read public CA certificates directly from a folder on the API host. It uses them for this application's LDAPS trust and does not import them into Windows certificate stores.
 
-1. Press **Win+R**, enter `certlm.msc` and open **Certificates (Local Computer)**.
-2. Expand **Trusted Root Certification Authorities → Certificates**.
-3. Right-click Certificates → **All Tasks → Import**. Select the company-issued root `.cer` or `.crt` file and complete the wizard. Use the certificate supplied/verified by your infrastructure team.
-4. If the chain includes intermediate CA certificates, import those separately into **Intermediate Certification Authorities → Certificates**.
+1. Create an external folder, for example `C:\DMA\certificates\ad`.
+2. Copy the **root CA** and any **intermediate CA** public certificates into it. DER/Base64 `.cer`, `.crt` and PEM `.pem` files are accepted; PEM bundles can contain several public CA certificates. Include the self-issued root CA. Do not place a server leaf certificate, `.pfx`, `.p12` or private key in this folder.
+3. Set the folder in PowerShell before starting:
+   ```powershell
+   $env:Authentication__Ldap__CertificateFolder = "C:\DMA\certificates\ad"
+   npm.cmd run dev:ldap
+   ```
+   Keep the other AD settings and private superadmin bootstrap passphrase from the launcher instructions below.
 
-The root certificate establishes trust. The AD controller needs its own matching server certificate and private key; do not export/import its private key onto the portal host. The controller FQDN must match its server certificate name. The public CA root is not the portal's HTTPS server certificate and does not authenticate an AD user by itself.
+Use an absolute path **outside `wwwroot` and outside public/static web folders**. For deployment, set `Authentication:Ldap:CertificateFolder` in host configuration and grant the **API service account read/list access**. Only trusted administrators should be able to replace the files: this folder determines which CA roots the portal trusts. There is no browser certificate-upload endpoint. Certificate files are not committed to source control or copied by the build. Changes to files in the configured folder are loaded on the next sign-in; a folder-path configuration change requires restarting the API.
+
+With a folder configured, validation trusts **only its root CA certificates** and includes its intermediates when building the chain. The server's hostname, certificate dates, chain signatures/constraints and server-authentication EKU remain checked. Online revocation checks remain enabled for the server/intermediates (excluding the root); the host must reach the corporate CRL/OCSP locations. Failed or unavailable revocation checks are not ignored. Wrong/missing files fail instead of silently falling back to machine trust. Up to 64 certificates of at most 1 MiB per file are allowed.
+
+The root certificate establishes trust; it does not authenticate an AD user by itself. The company Root CA file is separate from the portal's HTTPS server certificate. An AD controller's matching server certificate/private key stays on that controller; only its public CA chain belongs in this folder.
+
+## Windows store alternative
+Leave `Authentication:Ldap:CertificateFolder` unset to keep native Windows LDAPS certificate verification. In that mode, install the company root CA into **Certificates (Local Computer) → Trusted Root Certification Authorities → Certificates** using `certlm.msc`, and any intermediates into **Intermediate Certification Authorities → Certificates**. The Windows store applies to the API host, not merely the visitor's browser.
 
 ## Validate trust before login
-On the portal host open `ldp.exe` (install the RSAT AD tools if not available): Connection → Connect → controller FQDN above → port 636 → check **SSL**. Successful RootDSE output verifies more than a TCP-only probe. Connection → Bind can test your own AD credentials; enter the password privately. Do not share it in chat or a configuration file. If TLS fails, have IT check the root/intermediate chain, certificate hostname/expiry and revocation/network access. The portal does not disable certificate validation.
+The folder trust applies only to the portal connector; `ldp.exe` still uses Windows certificate stores. To test the Windows-store alternative, on the portal host open `ldp.exe` (install the RSAT AD tools if not available): Connection → Connect → controller FQDN above → port 636 → check **SSL**. Successful RootDSE output verifies more than a TCP-only probe. Connection → Bind can test your own AD credentials; enter the password privately. Do not share it in chat or a configuration file. If TLS fails, have IT check the root/intermediate chain, certificate hostname/expiry and revocation/network access. The portal does not disable certificate validation. A successful ldp.exe test does not by itself prove the application-specific folder policy.
 
 ## Local HTTPS launcher
 The updated launcher uses HTTPS directly from ASP.NET Core, so AD passwords are not sent through the old HTTP Vite address. Install/trust the separate local ASP.NET development HTTPS certificate once:
@@ -48,7 +59,7 @@ npm.cmd run dev:ldap -- --demo-data
 3. Open the HTTPS portal in a separate/private browser window and use the AD login form. Enter `CORP\username` (or the short `username`) and the AD password privately. The first valid directory sign-in stays blocked while requesting approval.
 4. In the admin window refresh the Users list, verify the AD SID with IT, and approve it. Sign in again in the AD window.
 
-The connector binds to the configured controller using LDAP v3 simple bind inside TLS on fixed port 636, disables referral chasing, reads a bounded user lookup and uses `objectSid` for the same immutable AD identity binding as IIS Windows sign-in. Empty passwords are rejected. Wrong credentials do not generate automatic retries. AD account lockout/password policy still applies. Disabled AD users cannot make a successful new bind. Disabling the portal entry revokes existing portal sessions; directory disable alone is not continuously polled while an already-issued portal session remains valid.
+The connector binds to the configured controller using LDAP v3 simple bind inside TLS on fixed port 636, disables referral chasing, validates the configured CA trust and reads a bounded user lookup and uses `objectSid` for the same immutable AD identity binding as IIS Windows sign-in. Empty passwords are rejected. Wrong credentials do not generate automatic retries. AD account lockout/password policy still applies. Disabled AD users cannot make a successful new bind. Disabling the portal entry revokes existing portal sessions; directory disable alone is not continuously polled while an already-issued portal session remains valid.
 
 User AD passwords are used transiently for the bind and are never saved in the account registry or audit log. Only approved users receive hashed opaque eight-hour sessions. Native AD group membership does not promote users to superadmin. The separate local superadmin remains available. LDAP endpoints require HTTPS, same-origin custom-header requests and a per-instance login rate limit. Normal data routes remain authorized through current registry permissions.
 
@@ -61,7 +72,7 @@ For a Windows-hosted deployment set:
 - `Authentication__Ldap__BaseDn=DC=company,DC=example`
 - `Authentication__Windows__AllowedDomains__0=CORP`
 
-Use the existing Portal SQL/account bootstrap and private compatibility bridge setup for production. Windows certificate trust is required on the API host. This connector targets Windows; Linux LDAPS hosting is not enabled. OIDC Authority/Audience and IIS Windows Authentication are not required for this LDAP mode. On IIS, Anonymous Authentication must permit the application's sign-in page and credential endpoint; use HTTPS and let the application authorize its session tokens. Avoid untrusted proxy headers; the current HTTPS check uses the server's actual request scheme. Infrastructure must configure HTTPS correctly if a trusted reverse proxy is involved.
+Use the existing Portal SQL/account bootstrap and private compatibility bridge setup for production. Configure either the CA folder or Windows CA trust on the API host. This connector targets Windows; Linux LDAPS hosting is not enabled. OIDC Authority/Audience and IIS Windows Authentication are not required for this LDAP mode. On IIS, Anonymous Authentication must permit the application's sign-in page and credential endpoint; use HTTPS and let the application authorize its session tokens. Avoid untrusted proxy headers; the current HTTPS check uses the server's actual request scheme. Infrastructure must configure HTTPS correctly if a trusted reverse proxy is involved.
 
 Override the LDAP controller/domain/base using the corresponding environment variables before the desktop launcher if IT supplies a different approved endpoint. It cannot select a server from a user's sign-in request. SQL continues to use the account running the Node/API processes, not the AD credentials entered into the browser. LDAP sign-in does not add SQL impersonation/delegation.
 

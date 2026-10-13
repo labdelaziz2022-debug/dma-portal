@@ -17,3 +17,6 @@ server/data/*
 *.zip
 
 backend/DmaPortal.Api/wwwroot/
+
+# Keep locally supplied trust material out of source control.
+certificates/

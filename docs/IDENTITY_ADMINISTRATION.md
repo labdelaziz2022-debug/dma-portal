@@ -39,3 +39,6 @@ Registry changes, binding approval, password-change attempts and login attempts 
 `PortalAccounts.cs` stores account state, verifies password hashes with ASP.NET Core Identity's PasswordHasher, and enforces approvals. `LocalAuthentication.cs` validates opaque local sessions. `Program.cs` validates company JWTs before resolving registry identities. `/api/admin/users` and its edit/approve/delete routes require the local super administrator; ordinary demo administrators cannot access them.
 
 References: [ASP.NET Core Identity options](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-configuration?view=aspnetcore-10.0), [Microsoft access-token claims](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference), [Microsoft claims validation](https://learn.microsoft.com/en-us/entra/identity-platform/claims-validation).
+
+
+LDAPS can use an application-specific CA folder via `Authentication:Ldap:CertificateFolder`, suitable for a service-account deployment without modifying Windows root trust. See [certificate folder setup](LDAPS_SETUP.md).

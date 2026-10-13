@@ -1,6 +1,7 @@
 using System.DirectoryServices.Protocols;
 using System.Net;
 using System.Security.Principal;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 namespace DmaPortal.Api;
 public sealed record LdapLogin(string Username,string Password);
@@ -28,18 +29,24 @@ public sealed class LdapSignIn(IConfiguration config,PortalAccounts accounts) {
         var account=AccountName(login.Username,settings.Domain);
         if(string.IsNullOrEmpty(login.Password)||login.Password.Length>256)throw new ApiException(400,"AD password is required.");
         ct.ThrowIfCancellationRequested();
-        var sid=await Task.Run(()=>BindAndReadSid(settings,account,login.Password),ct);
+        var folder=config["Authentication:Ldap:CertificateFolder"];
+        using var trust=string.IsNullOrWhiteSpace(folder)?null:LdapCertificateTrust.Load(folder);
+        var sid=await Task.Run(()=>BindAndReadSid(settings,account,login.Password,trust),ct);
         ct.ThrowIfCancellationRequested();
         return await accounts.LoginWindows(settings.Domain+"\\"+account,sid,ct,"ldap");
     }
-    private static string BindAndReadSid(LdapSettings settings,string account,string password) {
+    private static string BindAndReadSid(LdapSettings settings,string account,string password,LdapCertificateTrust? trust) {
         if(!OperatingSystem.IsWindows())throw new ApiException(503,"LDAPS sign-in requires the Windows host.");
         try {
             using var connection=new LdapConnection(new LdapDirectoryIdentifier(settings.Server,636,true,false),new NetworkCredential(settings.Domain+"\\"+account,password),AuthType.Basic) {Timeout=TimeSpan.FromSeconds(8)};
             connection.SessionOptions.ProtocolVersion=3;
             connection.SessionOptions.SecureSocketLayer=true;
             connection.SessionOptions.ReferralChasing=ReferralChasingOptions.None;
-            // The native Windows LDAP client validates hostname/certificate trust. No validation bypass is installed.
+            if(trust is not null)connection.SessionOptions.VerifyServerCertificate=(_,peer)=>{
+                try {using var leaf=X509CertificateLoader.LoadCertificate(peer.GetRawCertData());return trust.Validate(leaf,settings.Server);}
+                catch(System.Security.Cryptography.CryptographicException){return false;}
+            };
+            // With no folder configured, keep native Windows certificate verification.
             connection.Bind();
             var request=new SearchRequest(settings.BaseDn,$"(&(objectCategory=person)(objectClass=user)(sAMAccountName={EscapeFilter(account)}))",SearchScope.Subtree,"objectSid","sAMAccountName","userAccountControl") {SizeLimit=2,TimeLimit=TimeSpan.FromSeconds(8)};
             var response=(SearchResponse)connection.SendRequest(request);
@@ -51,7 +58,7 @@ public sealed class LdapSignIn(IConfiguration config,PortalAccounts accounts) {
             if(int.TryParse(entry.Attributes["userAccountControl"]?.GetValues(typeof(string)).FirstOrDefault() as string,out var flags)&&(flags&2)!=0)throw new ApiException(401,"AD credentials or account are unavailable.");
             return new SecurityIdentifier(raw,0).Value;
         }catch(LdapException e) when(e.ErrorCode==49){throw new ApiException(401,"AD credentials or account are unavailable.");}
-        catch(LdapException){throw new ApiException(503,"LDAPS connection failed. Check the server, trusted root/intermediate certificates and company network.");}
+        catch(LdapException){throw new ApiException(503,"LDAPS connection failed. Check the server, CA folder or Windows root/intermediate trust, certificate/revocation access and company network.");}
         catch(DirectoryOperationException){throw new ApiException(503,"AD identity lookup failed. Check base DN and directory read permissions.");}
     }
 }

@@ -31,3 +31,7 @@ Client and Node builds passed; ASP.NET Release build passed with zero warnings/e
 
 ## LDAPS sign-in — 13 October 2026
 Release API build and frontend build passed. Native tests cover configured domain names, short/DOMAIN usernames, filter escaping, empty password refusal, HTTPS and same-origin enforcement, and existing SID-bound sessions/approval/revocation. All 19 JavaScript suites passed, including LDAPS session restore, credential-form navigation and sign-out. Native, local-only and gateway HTTP suites passed. The Windows HTTPS launcher syntax is checked. Actual company TLS trust, LDAP bind/search, user credentials, Windows launcher/browser integration and live SQL require checks on the user host; no AD credential or private key was received or used here.
+
+
+## LDAPS certificate folder — 13 October 2026
+Release build and native tests passed for application-scoped custom CA trust, DER/PEM input, empty folder, non-CA/private-key rejection, hostname matching, expiry, exact trust anchor and explicit server-auth EKU. Native HTTP regressions passed. The Windows LDAPS callback, corporate revocation URLs and service-account folder permissions require deployment-host verification. Configured folders are validated on startup and reloaded per sign-in; no machine-store imports or certificate-validation bypasses are performed.

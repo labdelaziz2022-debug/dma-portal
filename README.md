@@ -124,3 +124,6 @@ See [market schedules](docs/MARKET_SCHEDULES.md) for automatic phase estimates, 
 
 
 [LDAPS sign-in and certificate setup](docs/LDAPS_SETUP.md): company root CA location, HTTPS local launcher, AD login and immutable SID approval.
+
+
+LDAPS certificates can be kept in an external folder using `Authentication__Ldap__CertificateFolder`. The API service account needs read access. See [certificate folder setup](docs/LDAPS_SETUP.md).

@@ -18,9 +18,9 @@ async function main(){
   await fs.cp(path.join(root,'client/dist'),path.join(root,'backend/DmaPortal.Api/wwwroot'),{recursive:true,force:true});
   const node=spawnTask('npm',['run','dev'],path.join(root,'server'),envFor({NODE_ENV:'development',PORT:'4001',HOST:'127.0.0.1',SESSION_SIGNING_SECRET:secret,GATEWAY_SIGNING_SECRET:secret,...sql}));
   const api=spawnTask('dotnet',['run','--project','backend/DmaPortal.Api','--no-launch-profile'],root,envFor({ASPNETCORE_ENVIRONMENT:'Development',ASPNETCORE_URLS:'https://localhost:7443',Authentication__DemoEnabled:'false',Authentication__Mode:'Ldap',Authentication__DemoSecret:secret,
-    Authentication__Ldap__Server:process.env.Authentication__Ldap__Server,Authentication__Ldap__Domain:process.env.Authentication__Ldap__Domain,Authentication__Ldap__BaseDn:process.env.Authentication__Ldap__BaseDn,
+    Authentication__Ldap__Server:process.env.Authentication__Ldap__Server,Authentication__Ldap__Domain:process.env.Authentication__Ldap__Domain,Authentication__Ldap__BaseDn:process.env.Authentication__Ldap__BaseDn,Authentication__Ldap__CertificateFolder:process.env.Authentication__Ldap__CertificateFolder,
     Authentication__Windows__AllowedDomains__0:process.env.Authentication__Ldap__Domain,Legacy__Enabled:'true',Legacy__GatewaySecret:secret,Legacy__BaseUrl:'http://127.0.0.1:4001',Migration__NativeOrders:'false',Reporting__DataSource:'Demo'},true));
   for(const p of [node,api]){p.on('error',e=>{console.error(e.message);stop(1);});p.on('exit',code=>stop(code??1));}
-  console.log('Open https://localhost:7443. Install/trust the dotnet HTTPS development certificate and company AD root CA first.');
+  console.log('Open https://localhost:7443. Trust the dotnet HTTPS development certificate first; configure the AD CA folder or Windows CA trust.');
 }
 main().catch(error=>{console.error(error.message);stop(1);});

@@ -22,6 +22,8 @@ if(ldap) {
     if(demo)throw new InvalidOperationException("Disable demo authentication for LDAPS mode.");
     if(!OperatingSystem.IsWindows())throw new InvalidOperationException("LDAPS mode targets Windows certificate trust and AD identity.");
     LdapSettings.From(builder.Configuration).Validate();
+    var certificateFolder=builder.Configuration["Authentication:Ldap:CertificateFolder"];
+    if(!string.IsNullOrWhiteSpace(certificateFolder)){using var trust=LdapCertificateTrust.Load(certificateFolder);}
     var allowed=builder.Configuration.GetSection("Authentication:Windows:AllowedDomains").Get<string[]>()??[];
     if(!allowed.Contains(builder.Configuration["Authentication:Ldap:Domain"],StringComparer.OrdinalIgnoreCase))throw new InvalidOperationException("Add the LDAPS NetBIOS domain to allowed AD domains.");
 }

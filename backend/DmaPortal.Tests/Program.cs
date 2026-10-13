@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using DmaPortal.Api;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Http;
@@ -113,3 +115,43 @@ var directoryConfig=new ConfigurationBuilder().AddInMemoryCollection(new Diction
 var directoryService=new LdapSignIn(directoryConfig,windowsAccounts);
 await RejectAsync(async()=>await directoryService.Login(new("username",""),ct),400);
 Console.WriteLine("Passed: LDAPS FQDN settings, domain identity, filter escaping, empty-password rejection, HTTPS and same-origin requirements. Live TLS/bind requires the Windows AD environment.");
+
+void BadFolder(Action action){try{action();}catch(Exception e) when(e is InvalidOperationException or CryptographicException){return;}throw new Exception("Expected invalid certificate-folder rejection.");}
+X509Certificate2 TestCertificate(string name,bool ca,bool serverAuth,int expiresDays=30){
+    using var key=RSA.Create(2048);
+    var request=new CertificateRequest("CN="+name,key,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+    request.CertificateExtensions.Add(new X509BasicConstraintsExtension(ca,false,0,true));
+    request.CertificateExtensions.Add(new X509KeyUsageExtension(ca?X509KeyUsageFlags.KeyCertSign|X509KeyUsageFlags.DigitalSignature:X509KeyUsageFlags.DigitalSignature,true));
+    request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection{new Oid(serverAuth?"1.3.6.1.5.5.7.3.1":"1.3.6.1.5.5.7.3.2")},true));
+    var san=new SubjectAlternativeNameBuilder();san.AddDnsName(name);request.CertificateExtensions.Add(san.Build());
+    using var signed=request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(expiresDays<0?-30:-1),DateTimeOffset.UtcNow.AddDays(expiresDays));
+    return X509CertificateLoader.LoadCertificate(signed.Export(X509ContentType.Cert));
+}
+var certFolder=Path.Combine(Path.GetTempPath(),"dma-ca-tests-"+Guid.NewGuid());Directory.CreateDirectory(certFolder);
+try{
+    BadFolder(()=>{using var empty=LdapCertificateTrust.Load(certFolder);});
+    using var root=TestCertificate("dc01.example.test",true,true);
+    File.WriteAllBytes(Path.Combine(certFolder,"root.cer"),root.RawData);
+    using(var trust=LdapCertificateTrust.Load(certFolder)){
+        Check(trust.Validate(root,"dc01.example.test"),"Custom root trust validates matching server-auth certificate");
+        Check(!trust.Validate(root,"wrong.example.test"),"Wrong hostname rejected");
+        using var unknown=TestCertificate("dc01.example.test",true,true);Check(!trust.Validate(unknown,"dc01.example.test"),"Same-name untrusted root rejected");
+    }
+    using(var clientOnly=TestCertificate("dc01.example.test",true,false)){
+        File.WriteAllBytes(Path.Combine(certFolder,"root.cer"),clientOnly.RawData);
+        using var trust=LdapCertificateTrust.Load(certFolder);Check(!trust.Validate(clientOnly,"dc01.example.test"),"Server-auth EKU required");
+    }
+    using(var expired=TestCertificate("dc01.example.test",true,true,-1)){
+        File.WriteAllBytes(Path.Combine(certFolder,"root.cer"),expired.RawData);
+        using var trust=LdapCertificateTrust.Load(certFolder);Check(!trust.Validate(expired,"dc01.example.test"),"Expired trust certificate rejected");
+    }
+    File.WriteAllText(Path.Combine(certFolder,"root.cer"),root.ExportCertificatePem());
+    using(var trust=LdapCertificateTrust.Load(certFolder))Check(trust.Validate(root,"dc01.example.test"),"PEM CA supported");
+    using(var leaf=TestCertificate("dc01.example.test",false,true)){
+        File.WriteAllBytes(Path.Combine(certFolder,"root.cer"),leaf.RawData);
+        BadFolder(()=>{using var invalid=LdapCertificateTrust.Load(certFolder);});
+    }
+    File.WriteAllText(Path.Combine(certFolder,"root.cer"),"-----BEGIN PRIVATE KEY-----\ninvalid\n-----END PRIVATE KEY-----");
+    BadFolder(()=>{using var invalid=LdapCertificateTrust.Load(certFolder);});
+}finally{Directory.Delete(certFolder,true);}
+Console.WriteLine("Passed: folder CA trust, DER/PEM loading, empty/leaf/private-key rejection, exact anchor, hostname, expiry and server-auth EKU validation. Live Windows LDAPS and corporate revocation access remain host checks.");
