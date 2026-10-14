@@ -44,3 +44,5 @@ After the schema and permissions exist, rerun Install and enter **DMA_Portal** i
 Start performs a connection-only probe against current Orders using the same driver and options as the API. It does not change data. For all report schemas, run `npm.cmd run db:check` from `server` with your local SQL environment configured. Do not post passwords or connection strings containing credentials.
 
 For deployment use an approved Windows service account, persistent portal storage, trusted SQL/AD certificates, HTTPS hosting and a strong administrator password. These batches are local development tools, and actual Windows/AD/SQL connectivity must be tested on the workstation.
+
+The desktop LDAP login prefills the Windows username of the account starting the launcher when its domain matches the configured AD domain. You can edit it and must still enter your AD password. This is only exposed to localhost clients in Development; deployed servers do not return a service-account username. Passwordless company sign-in uses IIS Windows Authentication instead.

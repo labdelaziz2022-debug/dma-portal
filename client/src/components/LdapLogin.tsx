@@ -1,9 +1,18 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {useAuth} from '../context/AuthContext';
 import {apiRequest,setStoredToken} from '../api/client';
 import type {SessionUser} from '../api/types';
 export function LdapLogin(){
   const {authMode}=useAuth();const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  useEffect(()=>{
+    if(authMode!=='ldap')return;
+    let cancelled=false;
+    void apiRequest<{localUsernameHint?:string|null}>('/api/auth/config').then(config=>{
+      const hint=config.localUsernameHint;
+      if(!cancelled && typeof hint==='string' && hint.length<=200 && !Array.from(hint).some(character=>character.charCodeAt(0)<32))setUsername(current=>current||hint);
+    }).catch(()=>{ /* Username remains editable if discovery is unavailable. */ });
+    return ()=>{cancelled=true;};
+  },[authMode]);
   return <form id="ldap-login" className="user-administration" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{
     if(window.location.protocol!=='https:')throw Error('Open the HTTPS portal address before entering your AD password.');
     const session=await apiRequest<{token:string;user:SessionUser}>('/api/auth/ldap-login',{method:'POST',body:{username,password},ldapLogin:true});

@@ -162,3 +162,10 @@ Reject(()=>PortalAccounts.ValidateBootstrapPassword("superadmin12",true,false));
 Reject(()=>PortalAccounts.ValidateBootstrapPassword("other-short",true,true));
 Reject(()=>PortalAccounts.ValidatePassword("superadmin12"));
 Console.WriteLine("Passed: explicit development-only bootstrap password; production and password-change policy remain strong.");
+
+var hintConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:Ldap:LocalUsernameHint"]="CORP\\tester",["Authentication:Ldap:Domain"]="CORP"}).Build();
+Check(LocalLdapUsername.ForClient(hintConfig,true,true,System.Net.IPAddress.Loopback)=="CORP\\tester","local LDAP username hint");
+Check(LocalLdapUsername.ForClient(hintConfig,false,true,System.Net.IPAddress.Loopback)==null,"no production username hint");
+Check(LocalLdapUsername.ForClient(hintConfig,true,true,System.Net.IPAddress.Parse("192.0.2.10"))==null,"no remote username hint");
+Check(LocalLdapUsername.ForClient(hintConfig,true,false,System.Net.IPAddress.Loopback)==null,"no non-LDAP username hint");
+Console.WriteLine("Passed: LDAP username hint restricted to development loopback clients.");
