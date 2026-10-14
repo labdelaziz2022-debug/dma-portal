@@ -619,11 +619,12 @@ export function asOrdersDatabaseError(error: unknown): AppError {
 
 export const orderSortColumns: Record<string, string> = {
   orderId: 'orderId', orderTime: 'orderTime', security: 'bloombergCode',
-  market: 'market', side: 'orderType', quantity: 'quantity',
+  market: 'marketId', side: 'orderType', quantity: 'quantity',
   executedQuantity: 'executedQuantity', price: 'price', account: 'account',
   broker: 'b2bBroker', localBroker: 'localBrokerCode', status: 'orderStatus'
 };
 export function orderSortSql(key?: string, direction?: string): string {
   const column = key && Object.hasOwn(orderSortColumns, key) ? orderSortColumns[key] : 'orderId';
-  return `[${column}] ${direction === 'asc' ? 'ASC' : 'DESC'}, o.OrderID DESC`;
+  const sortDirection=direction === 'asc' ? 'ASC' : 'DESC';
+  return column==='orderId'?`o.OrderID ${sortDirection}`:`[${column}] ${sortDirection}, o.OrderID DESC`;
 }

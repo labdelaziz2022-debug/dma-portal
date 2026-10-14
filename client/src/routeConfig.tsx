@@ -8,7 +8,7 @@ export interface RouteDef {
 }
 
 export const ROUTE_DEFS: RouteDef[] = [
-  { screen: "overview", path: "/", label: "Command Center", icon: "◧" },
+  { screen: "overview", path: "/", label: "Home", icon: "⌂" },
   { screen: "orders", path: "/orders", label: "DMA Orders", icon: "☰" },
   { screen: "codes", path: "/codes", label: "Clients & Account Codes", icon: "#" },
   { screen: "tasks", path: "/tasks", label: "Team Tasks", icon: "✓" },

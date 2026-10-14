@@ -11,7 +11,7 @@ export function operationalCategory(error: unknown): string | undefined {
   return undefined;
 }
 export function logOperationalError(event: string, error: unknown): void {
-  const detail = error && typeof error === 'object' ? error as { name?: unknown; code?: unknown } : {};
+  const detail = error && typeof error === 'object' ? error as { name?: unknown; code?: unknown; number?: unknown } : {};
   const code = typeof detail.code === 'string' && /^[A-Z0-9_]{1,50}$/.test(detail.code) ? detail.code : undefined;
-  console.error(JSON.stringify({ event, type:typeof detail.name === 'string' ? detail.name : 'unknown', code, category:operationalCategory(error) }));
+  console.error(JSON.stringify({ event, type:typeof detail.name === 'string' ? detail.name : 'unknown', code, sqlNumber:typeof detail.number==='number'&&Number.isInteger(detail.number)?detail.number:undefined, category:operationalCategory(error) }));
 }

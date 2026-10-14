@@ -12,7 +12,7 @@ Check(tokens.Verify(token+"0")==null,"tampered signature");Check(tokens.Verify("
 var other=new DemoTokens(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:DemoSecret"]=new string('b',64)}).Build());
 Check(other.Verify(token)==null,"different signing key");
 Check(OrdersService.SortSql("price","asc")=="[price] ASC, o.OrderID DESC","sort direction and tie breaker");
-Check(OrdersService.SortSql("price; DROP TABLE Orders","asc")=="[orderId] ASC, o.OrderID DESC","injected column rejected");
+Check(OrdersService.SortSql("price; DROP TABLE Orders","asc")=="o.OrderID ASC","injected column rejected");
 Check(OrdersService.SortSql("security","DESC; DROP TABLE Orders")=="[bloombergCode] DESC, o.OrderID DESC","injected direction rejected");
 Reject(()=>OrdersService.Range(new QueryCollection(new Dictionary<string,Microsoft.Extensions.Primitives.StringValues>{["fromUtc"]="2026-10-01",["toUtc"]="2026-10-09"})));
 var defaults=Responses.SettingsDefaults();var valid=SettingsStore.Merge(defaults,JsonNode.Parse("{\"savedViews\":[{\"path\":\"/orders\"}]}")!.AsObject());Check(valid["savedViews"]!.AsArray().Count==1,"internal saved view");
@@ -169,3 +169,7 @@ Check(LocalLdapUsername.ForClient(hintConfig,false,true,System.Net.IPAddress.Loo
 Check(LocalLdapUsername.ForClient(hintConfig,true,true,System.Net.IPAddress.Parse("192.0.2.10"))==null,"no remote username hint");
 Check(LocalLdapUsername.ForClient(hintConfig,true,false,System.Net.IPAddress.Loopback)==null,"no non-LDAP username hint");
 Console.WriteLine("Passed: LDAP username hint restricted to development loopback clients.");
+
+Check(OrdersService.SortSql("orderId","desc")=="o.OrderID DESC","unique default order sort");
+Check(OrdersService.SortSql("market","asc")=="[marketId] ASC, o.OrderID DESC","selected market sort alias");
+Console.WriteLine("Passed: unique Orders sort columns and selected market alias.");

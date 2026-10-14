@@ -5,9 +5,13 @@ public sealed class OrdersService(SqlDatabase database, IWebHostEnvironment envi
 {
     public static readonly Dictionary<string, string> SortColumns = new(StringComparer.Ordinal) {
         ["orderId"]="orderId", ["orderTime"]="orderTime", ["security"]="bloombergCode", ["bloombergCode"]="bloombergCode",
-        ["market"]="market", ["side"]="orderType", ["quantity"]="quantity", ["executedQuantity"]="executedQuantity",
+        ["market"]="marketId", ["side"]="orderType", ["quantity"]="quantity", ["executedQuantity"]="executedQuantity",
         ["price"]="price", ["account"]="account", ["broker"]="b2bBroker", ["localBroker"]="localBrokerCode", ["status"]="orderStatus" };
-    public static string SortSql(string key, string direction) => "[" + (SortColumns.TryGetValue(key,out var column) ? column : "orderId") + "] " + (direction=="asc" ? "ASC" : "DESC") + ", o.OrderID DESC";
+    public static string SortSql(string key, string direction) {
+        var column=SortColumns.TryGetValue(key,out var selected)?selected:"orderId";
+        var sortDirection=direction=="asc"?"ASC":"DESC";
+        return column=="orderId"?$"o.OrderID {sortDirection}":$"[{column}] {sortDirection}, o.OrderID DESC";
+    }
     public static (DateTimeOffset From, DateTimeOffset To, string Source) Range(IQueryCollection query)
     {
         var source = Get(query,"source","today");

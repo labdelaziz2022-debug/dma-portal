@@ -1,3 +1,4 @@
+import { MarketCountryIcon } from './MarketCountryIcon';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../api/client';
@@ -32,7 +33,7 @@ export function MarketSchedulePanel() {
     </div></header>
     {query.isPending&&<p className="market-phase-message">Loading market phases…</p>}{query.isError&&<p className="market-phase-message" role="alert">Market phases unavailable. <button className="btn btn--ghost" onClick={()=>void query.refetch()}>Try again</button></p>}
     <div className="market-phase-grid market-phase-tiles">{query.data?.data.map(s=>{const current=marketPhase(s,now),available=!query.isError;const nextLabel=current.nextPhase==='closed'?'Closes':current.nextPhase==='open'?'Opens':current.nextPhase?phaseLabel(current.nextPhase):'No next phase set';return <article key={s.marketId} aria-label={`${s.name} market phase`}>
-      <div className="market-phase-heading"><span className="market-monogram" aria-hidden="true">{s.name.slice(0,2).toUpperCase()}</span><div><strong>{s.name}</strong><span className={`market-phase-pill phase-${available?current.phase:'unknown'}`}><i aria-hidden="true"/>{available?phaseLabel(current.phase):'Unavailable'}</span></div></div>
+      <div className="market-phase-heading"><MarketCountryIcon marketId={s.marketId}/><div><strong>{s.name}</strong><span className={`market-phase-pill phase-${available?current.phase:'unknown'}`}><i aria-hidden="true"/>{available?phaseLabel(current.phase):'Unavailable'}</span></div></div>
       {available&&current.uncertain&&<small className="market-random-window">Random window</small>}
       <div className="market-next-phase"><span>Next phase</span><div><b>{available?nextLabel:'Unavailable'}</b>{available&&current.nextAt!==null&&<time dateTime={new Date(current.nextAt).toISOString()} title={new Date(current.nextAt).toLocaleString(undefined,{timeZone:machineZone})}>{machineTime(current.nextAt)}</time>}</div>
         <small className="market-phase-countdown"><span aria-hidden="true">◷</span> {available?smallCountdown(current.seconds):'—'}</small>
