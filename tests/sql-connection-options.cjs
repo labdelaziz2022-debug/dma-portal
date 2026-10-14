@@ -38,3 +38,9 @@ assert.equal(operationalCategory(new Error('Login failed: untrusted domain')),'S
 assert.equal(operationalCategory(new Error('Cannot open database requested by login')),'SQL_DATABASE_ACCESS');
 assert.equal(operationalCategory(new Error('Timeout expired')),'SQL_TIMEOUT');
 assert.equal(operationalCategory(new Error('private business data')),undefined);
+// Dynamic import uses Node's ESM resolver, which does not append .js to package subpaths.
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const driverSpecifier=fs.readFileSync('server/src/db/sqlServer.ts','utf8').match(/import\('(mssql\/[^']+)'\)/)[1];
+const resolution=spawnSync(process.execPath,['--input-type=module','-e',`import fs from 'node:fs'; import {fileURLToPath} from 'node:url'; if(!fs.existsSync(fileURLToPath(import.meta.resolve(${JSON.stringify(driverSpecifier)}))))process.exit(1);`],{cwd:path.resolve('server'),encoding:'utf8'});
+assert.equal(resolution.status,0,resolution.stderr||'ESM driver subpath does not resolve to an existing file');
+console.log('Passed: the actual SQL driver import resolves under Node ESM.');

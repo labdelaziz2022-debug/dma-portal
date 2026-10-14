@@ -99,7 +99,7 @@ export function getSqlPool(database = ordersDatabase()): Promise<sql.ConnectionP
   let poolPromise = poolPromises.get(key);
   if (!poolPromise) {
     const configuration = buildSqlConfig(database);
-    poolPromise = import('mssql/msnodesqlv8').then(driver => new driver.default.ConnectionPool(configuration).connect());
+    poolPromise = import('mssql/msnodesqlv8.js').then(driver => new driver.default.ConnectionPool(configuration).connect());
     poolPromises.set(key, poolPromise);
     void poolPromise.catch(() => {
       poolPromises.delete(key);
