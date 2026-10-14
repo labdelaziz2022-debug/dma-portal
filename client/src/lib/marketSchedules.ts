@@ -29,8 +29,22 @@ export function marketPhase(s: MarketSchedule, now: number) {
       if(candidate>now && (nextAt===null || candidate<nextAt)) nextAt=candidate;
     }
   }
+  const nextLocal=nextAt===null?null:localClock(nextAt,s.timeZone);
+  const nextPhase=nextLocal===null?null:intervals(s,nextLocal.date).find(p=>p.start<=nextLocal.time && nextLocal.time<p.end)?.phase ?? 'closed';
   const exception=s.exceptions.find(e=>e.fromDate<=local.date && local.date<=e.toDate);
   return { phase:active?.phase ?? 'closed', uncertain:active?.uncertain ?? false, note:active?.note ?? exception?.reason ?? '', local,
-    nextAt, seconds:nextAt===null?null:Math.ceil((nextAt-now)/1000), calendarVerified:s.calendarReviewedThrough>=local.date };
+    nextAt, nextPhase, seconds:nextAt===null?null:Math.ceil((nextAt-now)/1000), calendarVerified:s.calendarReviewedThrough>=local.date };
 }
 export function countdown(seconds: number | null) { if(seconds===null) return 'No next session configured'; const days=Math.floor(seconds/86400); return `${days?days+'d ':''}${String(Math.floor(seconds/3600)%24).padStart(2,'0')}:${String(Math.floor(seconds/60)%60).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`; }
+
+export function phaseLabel(phase: string) {
+  const labels: Record<string,string> = {'pre-open':'Pre-open','opening-auction':'Opening auction','open':'Open','pre-close':'Pre-close','closing-auction':'Closing auction','tal':'TAL','closing':'Closing','closed':'Closed','halted':'Halted','unknown':'Unavailable'};
+  return labels[phase] ?? phase;
+}
+export function smallCountdown(seconds: number | null) {
+  if(seconds===null)return 'No next phase set';
+  const total=Math.max(0,Math.ceil(seconds)),days=Math.floor(total/86400),hours=Math.floor(total/3600)%24,minutes=Math.floor(total/60)%60;
+  if(days)return `in ${days}d ${hours}h ${minutes}m`;
+  if(hours)return `in ${hours}h ${minutes}m`;
+  return `in ${minutes}m ${String(total%60).padStart(2,'0')}s`;
+}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { countdown, marketPhase, phaseNames, type MarketSchedule, type PhaseSlot } from '../lib/marketSchedules';
+import { smallCountdown, phaseLabel, marketPhase, phaseNames, type MarketSchedule, type PhaseSlot } from '../lib/marketSchedules';
 const blankPhase = (): PhaseSlot => ({phase:'pre-open',start:'09:00:00',end:'09:30:00',note:'',uncertain:false});
 function PhaseEditor({value,onChange}:{value:PhaseSlot[];onChange:(value:PhaseSlot[])=>void}) {
   function change(index:number,patch:Partial<PhaseSlot>) { onChange(value.map((p,i)=>i===index?{...p,...patch}:p)); }
@@ -17,7 +17,7 @@ function PhaseEditor({value,onChange}:{value:PhaseSlot[];onChange:(value:PhaseSl
 }
 export function MarketSchedulePanel() {
   const machineZone=Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const machineTime=(time:number)=>new Date(time).toLocaleString(undefined,{timeZone:machineZone,hour12:false});
+  const machineTime=(time:number)=>new Date(time).toLocaleTimeString(undefined,{timeZone:machineZone,hour12:false,hour:'2-digit',minute:'2-digit'});
   const {user}=useAuth(), cache=useQueryClient(), key=['market-schedules',user?.id];
   const query=useQuery({queryKey:key,queryFn:({signal})=>apiRequest<{data:MarketSchedule[];lastUpdatedUtc:string;canEdit:boolean}>('/api/screens/market-schedules',{signal}),refetchInterval:60000});
   const [anchor,setAnchor]=useState<{server:number;received:number}|null>(null);
@@ -26,19 +26,21 @@ export function MarketSchedulePanel() {
   useEffect(()=>{ if(!anchor)return; const tick=()=>setNow(anchor.server+performance.now()-anchor.received); tick(); const id=window.setInterval(tick,1000);return()=>window.clearInterval(id); },[anchor]);
   useEffect(()=>{setEdit(null);setError('');},[user?.id]);
   async function save() { if(!edit)return;setSaving(true);setError('');try { await apiRequest(`/api/screens/market-schedules/${edit.marketId}`,{method:'PUT',body:edit});setEdit(null);await cache.invalidateQueries({queryKey:key}); }catch(e){setError(e instanceof Error?e.message:'Save failed');}finally{setSaving(false);} }
-  return <section className="ops-panel market-schedules"><header><div><span>Exchange schedules · automatic clock</span><h2>Market phases</h2></div><button className="btn btn--ghost" onClick={()=>void query.refetch()}>Refresh schedules</button></header>
-    <p className="ops-muted">Your local time: <strong>{machineTime(now)}</strong> · {machineZone} (machine setting).</p>
-    <p className="ops-muted">Schedule estimates, not a live exchange status feed. TAL = trade at last / closing price. Holidays require calendar exceptions; unexpected halts must be confirmed from operations.</p>
-    {query.isPending&&<p>Loading exchange schedules…</p>}{query.isError&&<p role="alert">Schedules unavailable or cached: {query.error.message}</p>}
-    <div className="market-phase-grid">{query.data?.data.map(s=>{const current=marketPhase(s,now);return <article key={s.marketId}>
-      <div><strong>{s.name}</strong><small>Market ID {s.marketId} · {s.timeZone}</small></div>
-      <b className={`market-phase phase-${query.isError?'unknown':current.phase}`}>{current.phase.toUpperCase()}{current.uncertain?' · random window':''} · estimated</b>
-      <small>{current.local.date} {current.local.time} exchange time</small>{current.nextAt!==null&&<small>Next boundary: {machineTime(current.nextAt)} your time · {machineZone}</small>}<p>Next boundary in <strong>{countdown(current.seconds)}</strong></p>
-      {current.note&&<p>{current.note}</p>}{!current.calendarVerified&&<p className="schedule-warning">Regular timetable only — holiday calendar not verified for today.</p>}
-      <details><summary>Schedule notes</summary><p>{s.notes}</p></details><a href={s.sourceUrl} target="_blank" rel="noreferrer">Published schedule</a><small>Source checked {s.sourceCheckedOn}{s.updatedBy?` · edited by ${s.updatedBy}`:''}</small>
-      {query.data.canEdit&&<button className="btn btn--secondary" disabled={query.isError} onClick={()=>{setEdit(structuredClone(s));setError('');}}>Edit schedule</button>}
+  return <section className="ops-panel market-schedules market-schedules--compact"><header><div><h2>Market phases</h2><span>Quick look at each market.</span></div><div className="market-phase-actions">
+      {query.data?.canEdit&&<button className="btn btn--ghost" disabled={query.isError||!query.data.data.length} onClick={()=>{setEdit(structuredClone(query.data!.data[0]));setError('');}}>Edit phases</button>}
+      <button className="btn btn--ghost" aria-label="Refresh market schedules" disabled={query.isFetching} onClick={()=>void query.refetch()}>↻</button>
+    </div></header>
+    {query.isPending&&<p className="market-phase-message">Loading market phases…</p>}{query.isError&&<p className="market-phase-message" role="alert">Market phases unavailable. <button className="btn btn--ghost" onClick={()=>void query.refetch()}>Try again</button></p>}
+    <div className="market-phase-grid market-phase-tiles">{query.data?.data.map(s=>{const current=marketPhase(s,now),available=!query.isError;const nextLabel=current.nextPhase==='closed'?'Closes':current.nextPhase==='open'?'Opens':current.nextPhase?phaseLabel(current.nextPhase):'No next phase set';return <article key={s.marketId} aria-label={`${s.name} market phase`}>
+      <div className="market-phase-heading"><span className="market-monogram" aria-hidden="true">{s.name.slice(0,2).toUpperCase()}</span><div><strong>{s.name}</strong><span className={`market-phase-pill phase-${available?current.phase:'unknown'}`}><i aria-hidden="true"/>{available?phaseLabel(current.phase):'Unavailable'}</span></div></div>
+      {available&&current.uncertain&&<small className="market-random-window">Random window</small>}
+      <div className="market-next-phase"><span>Next phase</span><div><b>{available?nextLabel:'Unavailable'}</b>{available&&current.nextAt!==null&&<time dateTime={new Date(current.nextAt).toISOString()} title={new Date(current.nextAt).toLocaleString(undefined,{timeZone:machineZone})}>{machineTime(current.nextAt)}</time>}</div>
+        <small className="market-phase-countdown"><span aria-hidden="true">◷</span> {available?smallCountdown(current.seconds):'—'}</small>
+      </div>
     </article>;})}</div>
-    {edit&&<form className="market-readiness-editor schedule-editor" onSubmit={e=>{e.preventDefault();void save();}}><h3>Edit {edit.name} schedule</h3><p>Edit times in the exchange time zone shown below; dashboard transition times use your machine’s time zone. Save applies to every portal user. Enter intervals in chronological order.</p>
+    <p className="market-phase-footer">Schedule estimates · Your local time ({machineZone}){query.data?.data.some(s=>!marketPhase(s,now).calendarVerified)?' · Holiday calendars need review.':''}</p>
+    <details className="market-schedule-info"><summary>Schedule info</summary><p>TAL means trade at last / closing price. Confirm unexpected halts with operations.</p>{query.data?.data.map(s=><div key={s.marketId}><strong>{s.name}</strong><span> · Exchange zone: {s.timeZone} · Source checked {s.sourceCheckedOn}</span><a href={s.sourceUrl} target="_blank" rel="noreferrer"> Published schedule ↗</a>{s.notes&&<p>{s.notes}</p>}{marketPhase(s,now).note&&<p>{marketPhase(s,now).note}</p>}</div>)}</details>
+    {edit&&<form className="market-readiness-editor schedule-editor" onSubmit={e=>{e.preventDefault();void save();}}><h3>Edit phases</h3><label>Market<select value={edit.marketId} disabled={saving} onChange={e=>{const selected=query.data?.data.find(s=>s.marketId===Number(e.target.value));if(selected){const original=query.data?.data.find(s=>s.marketId===edit.marketId);if(JSON.stringify(edit)!==JSON.stringify(original)&&!window.confirm('Switch market and discard this draft?'))return;setEdit(structuredClone(selected));setError('');}}}>{query.data?.data.map(s=><option key={s.marketId} value={s.marketId}>{s.name}</option>)}</select></label><p>Edit times in the exchange time zone shown below; dashboard transition times use your machine’s time zone. Save applies to every portal user. Enter intervals in chronological order.</p>
       <label>Time zone<select value={edit.timeZone} onChange={e=>setEdit({...edit,timeZone:e.target.value})}>{['Africa/Cairo','Asia/Dubai','Asia/Riyadh','Asia/Kuwait','Asia/Qatar','Asia/Muscat'].map(z=><option key={z}>{z}</option>)}</select></label>
       <fieldset><legend>Trading days</legend>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((d,i)=><label className="schedule-day" key={d}><input type="checkbox" checked={edit.tradingDays.includes(i)} onChange={e=>setEdit({...edit,tradingDays:e.target.checked?[...edit.tradingDays,i].sort():edit.tradingDays.filter(n=>n!==i)})}/>{d}</label>)}</fieldset>
       <PhaseEditor value={edit.phases} onChange={phases=>setEdit({...edit,phases})}/>

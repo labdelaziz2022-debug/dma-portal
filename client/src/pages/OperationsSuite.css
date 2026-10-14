@@ -56,3 +56,23 @@
 .schedule-editor .schedule-day {display:inline-flex;gap:.4rem;margin-right:1rem;}
 .schedule-slot {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5rem;align-items:end;}
 .phase-tal {color:#0f766e;} .phase-closing-auction,.phase-opening-auction,.phase-pre-close {color:#b7791f;}
+
+/* Compact scheduled phases; operator readiness cards keep their existing layout. */
+.market-schedules--compact header h2{margin:0 0 5px}.market-phase-actions{display:flex;gap:6px;align-items:center}
+.market-schedules--compact .market-phase-tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.market-schedules--compact .market-phase-tiles article{padding:20px;gap:14px;align-content:start;background:var(--surface,#fff)}
+.market-schedules--compact .market-phase-heading{justify-content:flex-start;align-items:center;gap:14px}
+.market-phase-heading>div{display:grid;gap:10px;min-width:0}.market-phase-heading strong{font-size:17px}
+.market-monogram{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:10px;background:var(--surface-alt,#f1f5f9);color:#64748b;font-size:13px;font-weight:700;letter-spacing:.04em}
+.market-phase-pill{display:inline-flex;align-items:center;justify-self:start;gap:7px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:500;background:#f1f5f9;color:#64748b}
+.market-phase-pill i{height:7px;width:7px;border-radius:50%;background:currentColor;flex-shrink:0}
+.market-phase-pill.phase-open{background:#e5f7ed;color:#15803d}.market-phase-pill.phase-pre-open{background:#e9f2ff;color:#2563eb}
+.market-phase-pill.phase-opening-auction,.market-phase-pill.phase-closing-auction,.market-phase-pill.phase-pre-close,.market-phase-pill.phase-closing{background:#fff3dd;color:#a16207}
+.market-phase-pill.phase-tal{background:#e3f5f3;color:#0f766e}.market-phase-pill.phase-halted{background:#ffe8ec;color:#be123c}
+.market-schedules--compact .market-next-phase{display:grid;gap:8px;border-top:1px solid var(--border,#e2e8f0);padding-top:14px}
+.market-next-phase>span{color:#64748b;font-size:12px}.market-next-phase>div{display:flex;justify-content:space-between;gap:10px;align-items:center}.market-next-phase b{font-weight:500;font-size:14px}.market-next-phase time{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.market-schedules--compact .market-phase-countdown{margin:0;font-size:12px;font-variant-numeric:tabular-nums}.market-phase-countdown>span{font-size:16px;margin-right:3px}
+.market-phase-footer,.market-phase-message{padding:0 16px;font-size:12px;color:#64748b}.market-schedule-info{padding:0 16px 16px;color:#64748b;font-size:12px}.market-schedule-info summary{cursor:pointer}.market-schedule-info>div{margin:12px 0}.market-schedule-info p{margin:6px 0}.market-random-window{margin:0!important}
+@media(max-width:1100px){.market-schedules--compact .market-phase-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.market-schedules--compact .market-phase-tiles{grid-template-columns:1fr}.market-schedules--compact header{align-items:flex-start;gap:10px}.market-phase-actions{flex-shrink:0}}
+.market-schedules--compact>header{background:var(--surface,#fff);align-items:center}.market-schedules--compact>header span{font-weight:400;letter-spacing:normal;text-transform:none;color:#64748b}.market-schedules--compact>header h2,.market-phase-heading strong{color:#192f4e}
