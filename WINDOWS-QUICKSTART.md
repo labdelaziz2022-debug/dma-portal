@@ -1,15 +1,46 @@
-# Windows local setup
+# Windows local setup and recovery
 
-Download and extract the latest repository ZIP. Install Node.js 22 or newer, the .NET 10 SDK, and Microsoft ODBC Driver 18 for SQL Server.
+Download and extract the latest repository ZIP into a new folder. Keep the local config and AD CA folder: they live under `%LOCALAPPDATA%\DMA-Portal`, outside the repository.
 
-1. Double-click **Install-DMA-Portal.bat**. Enter your AD controller DNS name, login domain, base DN and SQL server. It installs npm dependencies, restores .NET packages and asks Windows to trust the localhost development HTTPS certificate.
-2. Copy your AD root and intermediate **public CA certificates** (`.cer`, `.crt`, `.pem`) into the folder displayed by Install. Do not copy private keys or a server leaf certificate.
-3. Double-click **Start-DMA-Portal.bat**. After the API reports it is listening, open **https://localhost:7443**. This serves the built frontend directly, avoiding the old Vite proxy startup error and missing `wwwroot` warning.
+Install Node.js 22+ **64-bit**, the .NET 10 SDK, and Microsoft ODBC Driver 18 for SQL Server **64-bit**. Run `Install-DMA-Portal.bat`, then `Start-DMA-Portal.bat`.
 
-Local administrator: **superadmin / superadmin12**. The short password is explicitly allowed only for development bootstrap. Production and password changes still require 14–128 characters. Bootstrap does not reset an existing persistent password. Without an explicitly configured Portal account database, account approvals remain in development memory and disappear on restart.
+The installer remembers the local AD/SQL values. Enter the AD controller FQDN; the AD domain field takes only the NetBIOS domain, not `DOMAIN\username`. Use exactly the same SQL server/instance/port as the working SSMS connection. The installer lets you select the ODBC driver and save the SQL certificate setting. Choose **yes** for “Trust SQL server certificate for local testing” only when you intentionally use that setting in SSMS. Encryption remains enabled, but server certificate verification is skipped. Deployment should use a trusted SQL certificate and **no**.
 
-Settings are saved outside the repository at `%LOCALAPPDATA%\DMA-Portal\local-config.json`. Run Install again to edit them. Your AD password is entered only at sign-in. SQL Integrated Authentication uses the Windows account that starts the portal; that account needs SQL permissions. The AD CA folder does not configure SQL certificate trust. SQL encryption and certificate verification remain enabled.
+If downloaded PowerShell files are blocked under RemoteSigned, review and unblock only the helper:
 
-The installer detects locally installed prerequisites; it does not install Node, the SDK or the SQL ODBC driver. It needs internet access for package restoration. If organizational PowerShell policy blocks the helper, ask IT to approve it. The scripts do not bypass that policy. Stop an old portal instance before starting another.
+```powershell
+Unblock-File -LiteralPath '.\scripts\Setup-LocalPortal.ps1'
+```
 
-For deployment, run the application under the approved Windows service account, configure persistent Portal storage and a strong administrator password, and omit `Authentication__SuperAdmin__AllowLocalTestPassword`. These batch files are for local testing.
+Run this from the extracted project folder in PowerShell. An organizational AllSigned policy requires IT to sign/approve the helper; the batch files do not override policy.
+
+Copy only AD **public CA certificates** (`.cer`, `.crt`, `.pem`) into the folder displayed by Install. Export the top CA from Certification Path as Base-64 X.509; include intermediate CAs if present. Keep server/leaf certificates and private keys outside that folder. Startup now names a rejected certificate file. AD CA trust is separate from SQL certificate trust and localhost HTTPS trust.
+
+Start checks AD settings/CA files, optional portal database tables and the actual Windows SQL connection before starting the web services. If it fails, the local console displays the connection error. It keeps the server certificate option intact in the ODBC string, enables listener multi-subnet failover and allows a 30-second connection timeout. When ready, open **https://localhost:7443**. Ctrl+C stops the launcher-owned process trees; close any older portal windows before starting another.
+
+Local test administrator: **superadmin / superadmin12**. It bootstraps a new account only; it never resets an existing stored administrator password. Production and password changes still require 14–128 characters.
+
+## Which database to create
+
+| Database | Action | Purpose |
+| --- | --- | --- |
+| `DMA` | Use the existing database | Current Orders, reference data and monitoring definitions |
+| `Arch_dma` | Use existing database, if available | Historical Orders/Trade Analysis |
+| `DMAstream` | Use existing database, if available | Current performance/stream reports |
+| `Arch_dmastream` | Use existing database, if available | Historical performance/stream reports |
+| `BS` | Use existing database, if available | Account Codes client lookup |
+| `DMA_Portal` | Create separately for persistent portal configuration | Superadmin hash, directory-user approvals, user settings, market schedules/readiness and native audit entries |
+
+**Do not create empty replacements for the trading databases.** Creating DMA_Portal will not repair an Orders connection failure. The reporting Windows account needs SELECT permissions in the existing reporting databases, including the required schemas and cross-database lookup in BS. Optional archive/stream access may fail independently of current Orders.
+
+Ask the DBA to run `backend/DmaPortal.Api/Sql/CreatePortalDatabase.sql` on the approved writable SQL instance. It creates only DMA_Portal and its portal schema/tables, is safe to rerun, and creates a limited `portal_runtime` role. The DBA must map the approved Windows account/group and add it to that role using the commented example at the end. The installer never creates databases or grants SQL permissions automatically.
+
+If using an availability-group listener, the DBA must make DMA_Portal accessible through that listener or host it separately. Install supports an optional **Portal database SQL server** field.
+
+After the schema and permissions exist, rerun Install and enter **DMA_Portal** in the separate portal settings database field. Otherwise leave it blank on first setup (or enter `-` to clear a previous selection) for temporary development memory; native accounts, approvals and settings will disappear on restart. Existing JSON-backed compatibility features continue using `server/data`; back up that folder before replacing your project.
+
+## Local diagnostic
+
+Start performs a connection-only probe against current Orders using the same driver and options as the API. It does not change data. For all report schemas, run `npm.cmd run db:check` from `server` with your local SQL environment configured. Do not post passwords or connection strings containing credentials.
+
+For deployment use an approved Windows service account, persistent portal storage, trusted SQL/AD certificates, HTTPS hosting and a strong administrator password. These batches are local development tools, and actual Windows/AD/SQL connectivity must be tested on the workstation.

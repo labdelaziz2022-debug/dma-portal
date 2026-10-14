@@ -1,5 +1,6 @@
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
+import { integratedSqlConnectionString } from './sqlConnectionString';
 
 function readBoolean(name: string, fallback: boolean): boolean {
   const value = process.env[name];
@@ -31,13 +32,20 @@ function assertWindowsIntegratedAuthentication(): void {
   }
 }
 
-function buildSqlConfig(database: string): sql.config {
+function buildSqlConfig(database: string): sql.config & {connectionString: string} {
   assertWindowsIntegratedAuthentication();
+  const server = requiredEnvironmentValue('SQL_SERVER');
+  const driver = process.env.SQL_DRIVER?.trim() || 'ODBC Driver 18 for SQL Server';
+  const encrypt = readBoolean('SQL_ENCRYPT', true);
+  const trustServerCertificate = readBoolean('SQL_TRUST_SERVER_CERTIFICATE', false);
+  const multiSubnetFailover = readBoolean('SQL_MULTI_SUBNET_FAILOVER', true);
+  const port = process.env.SQL_PORT?.trim() ? Number(process.env.SQL_PORT) : undefined;
   return {
+    connectionString: integratedSqlConnectionString({server,database,driver,encrypt,trustServerCertificate,multiSubnetFailover,port}),
     server: requiredEnvironmentValue('SQL_SERVER'),
     database,
-    driver: process.env.SQL_DRIVER?.trim() || 'ODBC Driver 18 for SQL Server',
-    connectionTimeout: readPositiveInteger('SQL_CONNECTION_TIMEOUT_MS', 5_000),
+    driver,
+    connectionTimeout: readPositiveInteger('SQL_CONNECTION_TIMEOUT_MS', 30_000),
     requestTimeout: readPositiveInteger('SQL_REQUEST_TIMEOUT_MS', 15_000),
     pool: {
       max: 4,

@@ -47,6 +47,16 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddFixedWindowLimiter("admin-login",p=>{p.PermitLimit=20;p.Window=TimeSpan.FromMinutes(1);p.QueueLimit=0;});o.AddFixedWindowLimiter("ldap-login",p=>{p.PermitLimit=20;p.Window=TimeSpan.FromMinutes(1);p.QueueLimit=0;});});
 builder.Services.AddCors(o=>o.AddDefaultPolicy(p=>p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>()??["http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("X-Warnings")));
 var app=builder.Build();
+// Read-only desktop preflight: validate settings and portal schema before starting child services.
+if(args.Contains("--check-local-setup",StringComparer.Ordinal)) {
+    if(!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal"))) {
+        var db=app.Services.GetRequiredService<SqlDatabase>();
+        foreach(var table in new[]{"UserSettings","AuditLog","MarketReadiness","MarketSchedules","AccountRegistry"})
+            await db.Query("Portal",$"SELECT TOP (0) * FROM portal.{table}",new Dictionary<string,object?>(),CancellationToken.None);
+    }
+    Console.WriteLine("Native setup OK: authentication configuration, CA folder and configured portal schema.");
+    await app.DisposeAsync();return;
+}
 await app.Services.GetRequiredService<PortalAccounts>().Bootstrap(CancellationToken.None);
 app.Use(async(context,next)=>{
     context.Response.Headers["X-Content-Type-Options"]="nosniff";context.Response.Headers["X-Frame-Options"]="DENY";

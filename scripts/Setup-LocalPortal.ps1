@@ -13,6 +13,12 @@ function Ask([string]$Label, [string]$Default) {
     if ([string]::IsNullOrWhiteSpace($value)) { throw "$Label is required. Run Install again." }
     return $value.Trim()
 }
+function Ask-Optional([string]$Label, [string]$Default) {
+    $value = Read-Host "$Label [$Default]"
+    if ([string]::IsNullOrWhiteSpace($value)) { return $Default }
+    if ($value.Trim() -eq '-') { return '' }
+    return $value.Trim()
+}
 try {
     foreach ($command in @('node.exe','npm.cmd','dotnet.exe')) {
         if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { throw "Install Node.js 22 or newer and the .NET 10 SDK, then reopen this file. Missing: $command" }
@@ -29,19 +35,40 @@ try {
         if ($server -and $dnsDomain -and -not $server.Contains('.')) { $server = "$server.$dnsDomain" }
         $baseDn = ''
         if ($dnsDomain) { $baseDn = (($dnsDomain.Split('.') | ForEach-Object { "DC=$_" }) -join ',') }
+        $trustSql = 'no'
+        $portalDb = ''
+        $portalServer = ''
+        $sqlDriver = 'ODBC Driver 18 for SQL Server'
         $domain = $env:USERDOMAIN
         $sqlServer = $env:SQL_SERVER
         $database = 'DMA'
         $folder = Join-Path $env:LOCALAPPDATA 'DMA-Portal\certificates\ad'
         if ($old) { $server=$old.AdServer; $domain=$old.AdDomain; $baseDn=$old.AdBaseDn; $sqlServer=$old.SqlServer; $database=$old.SqlDatabase; $folder=$old.CertificateFolder }
+        if ($old.SqlTrustServerCertificate -eq $true) { $trustSql = 'yes' }
+        if ($old.PortalDatabase) { $portalDb = $old.PortalDatabase }
+        if ($old.PortalServer) { $portalServer = $old.PortalServer }
+        if ($old.SqlDriver) { $sqlDriver = $old.SqlDriver }
         $settings = [ordered]@{
             AdServer = Ask 'AD controller DNS name (LDAPS port 636)' $server
             AdDomain = Ask 'AD login domain' $domain
             AdBaseDn = Ask 'AD base DN (example DC=company,DC=local)' $baseDn
             SqlServer = Ask 'SQL server or listener name' $sqlServer
-            SqlDatabase = Ask 'SQL database' $database
+            SqlDatabase = Ask 'Existing Orders SQL database' $database
+            SqlDriver = Ask '64-bit ODBC driver name' $sqlDriver
+            PortalDatabase = Ask-Optional 'Separate portal settings database (blank keeps default, - disables; enter DMA_Portal only after creating its schema)' $portalDb
             CertificateFolder = Ask 'Folder for AD root/intermediate public CA certificates' $folder
         }
+        if ($settings.PortalDatabase) {
+            $settings.PortalServer = Ask-Optional 'Portal database SQL server (blank = same as Orders SQL server)' $portalServer
+        }
+        # A login pasted by mistake must not become the configured NetBIOS domain.
+        $settings.AdDomain = ($settings.AdDomain -split '\\')[0]
+        $settings.AdServer = $settings.AdServer -replace '^\\\\',''
+        if ($settings.AdDomain -notmatch '^[A-Za-z0-9_-]+$') { throw 'AD login domain must be a NetBIOS domain only, without a username.' }
+        $trustAnswer = Ask 'Trust SQL server certificate for local testing? Match the SSMS setting (yes/no)' $trustSql
+        if ($trustAnswer -notin @('yes','no')) { throw 'Enter yes or no for SQL certificate trust.' }
+        $settings.SqlTrustServerCertificate = ($trustAnswer -eq 'yes')
+        if ($settings.SqlTrustServerCertificate) { Write-Host 'Local testing: SQL encryption stays enabled; SQL certificate verification is bypassed. Use a trusted SQL certificate for deployment.' }
         if (-not [IO.Path]::IsPathRooted($settings.CertificateFolder)) { throw 'Certificate folder must be an absolute path.' }
         New-Item -ItemType Directory -Path (Split-Path $configPath -Parent) -Force | Out-Null
         New-Item -ItemType Directory -Path $settings.CertificateFolder -Force | Out-Null
@@ -70,6 +97,37 @@ try {
         $env:Authentication__Ldap__CertificateFolder = $settings.CertificateFolder
         $env:SQL_SERVER = $settings.SqlServer
         $env:SQL_DATABASE = $settings.SqlDatabase
+        $env:SQL_DRIVER = 'ODBC Driver 18 for SQL Server'
+        if ($settings.SqlDriver) { $env:SQL_DRIVER = $settings.SqlDriver }
+        if ($settings.AdDomain -notmatch '^[A-Za-z0-9_-]+$') { throw 'Run Install again: AD login domain must contain only the domain, without a username.' }
+        $arch = & node.exe -p 'process.arch'
+        if ($arch -ne 'x64') { throw 'Install 64-bit Node.js for the native Windows SQL driver.' }
+        $drivers = @(Get-OdbcDriver -Platform '64-bit' | Where-Object Name -eq $env:SQL_DRIVER)
+        if ($drivers.Count -eq 0) { throw "Install the 64-bit $env:SQL_DRIVER driver or correct the driver name in Install." }
+        # Explicit environment override takes precedence for a one-session diagnostic.
+        if (-not $env:SQL_TRUST_SERVER_CERTIFICATE) {
+            $env:SQL_TRUST_SERVER_CERTIFICATE = 'false'
+            if ($settings.SqlTrustServerCertificate -eq $true) { $env:SQL_TRUST_SERVER_CERTIFICATE = 'true' }
+        }
+        $env:SQL_ENCRYPT = 'true'
+        $env:SQL_MULTI_SUBNET_FAILOVER = 'true'
+        $env:SQL_CONNECTION_TIMEOUT_MS = '30000'
+        if ($settings.PortalDatabase) {
+            if ($settings.PortalDatabase -notmatch '^[A-Za-z0-9_]+$') { throw 'Invalid portal database name.' }
+            if ($settings.PortalDatabase -in @('DMA','Arch_dma','DMAstream','Arch_dmastream','BS')) { throw 'Portal settings must use a separate database, not a trading database.' }
+            $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
+            $builder['Data Source'] = $settings.SqlServer
+            if ($settings.PortalServer) { $builder['Data Source'] = $settings.PortalServer }
+            $builder['Initial Catalog'] = $settings.PortalDatabase
+            $builder['Integrated Security'] = $true
+            $builder['Encrypt'] = $true
+            $builder['TrustServerCertificate'] = ($env:SQL_TRUST_SERVER_CERTIFICATE -eq 'true')
+            $builder['MultiSubnetFailover'] = $true
+            $builder['Connect Timeout'] = 30
+            $env:ConnectionStrings__Portal = $builder.ConnectionString
+        } else {
+            Write-Host 'No portal settings database selected: administrator/users/settings are temporary unless ConnectionStrings__Portal is configured separately.'
+        }
         $env:Authentication__SuperAdmin__Username = 'superadmin'
         $env:Authentication__SuperAdmin__InitialPassword = 'superadmin12'
         $env:Authentication__SuperAdmin__AllowLocalTestPassword = 'true'

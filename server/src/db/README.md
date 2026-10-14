@@ -41,7 +41,7 @@ validated as a single read-only `SELECT`/CTE statement and result sets are cappe
    - **Max pool size: 4.**
    - **Pool acquire timeout: 60 seconds.** This leaves enough time for the
      first Windows-authenticated production connection to be established.
-   - **Connect timeout: 5 seconds.**
+   - **Connect timeout: 30 seconds.**
    - **Query timeout: 60 seconds** for the bounded archive/reporting queries.
    - Grant the user's **Windows account or Active Directory group**
      `db_datareader` (or a narrower reporting role) only. Do not create or store

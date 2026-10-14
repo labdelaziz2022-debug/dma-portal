@@ -15,6 +15,7 @@ public sealed class LdapCertificateTrust : IDisposable {
             var files=Directory.EnumerateFiles(folder).Where(f=>new[]{".cer",".crt",".pem"}.Contains(Path.GetExtension(f),StringComparer.OrdinalIgnoreCase)).ToArray();
             if(files.Length is <1 or >64)throw new InvalidOperationException("The LDAPS certificate folder must contain 1–64 public CA certificate files.");
             foreach(var file in files) {
+                try {
                 if(new FileInfo(file).Length is <1 or >1048576)throw new InvalidOperationException("Invalid CA certificate file size.");
                 var bytes=File.ReadAllBytes(file);
                 if(bytes.Length is <1 or >1048576)throw new InvalidOperationException("Invalid CA certificate file size.");
@@ -27,6 +28,9 @@ public sealed class LdapCertificateTrust : IDisposable {
                     try{foreach(var certificate in bundle)trust.Add(certificate);}
                     catch{foreach(var certificate in bundle)certificate.Dispose();throw;}
                 }else trust.Add(X509CertificateLoader.LoadCertificate(bytes));
+                }catch(Exception error) when(error is InvalidOperationException or CryptographicException) {
+                    throw new InvalidOperationException($"Invalid AD CA file {Path.GetFileName(file)}: {error.Message}",error);
+                }
             }
             if(trust.roots.Count==0)throw new InvalidOperationException("Include at least one self-issued root CA certificate in the LDAPS folder.");
             return trust;
