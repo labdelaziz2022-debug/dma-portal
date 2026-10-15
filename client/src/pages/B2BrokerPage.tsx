@@ -1,3 +1,5 @@
+import { OperationsFilters, OperationsExport } from "../components/OperationsWorkspace";
+import "../components/OperationsWorkspace.css";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -8,7 +10,7 @@ import {
 } from "../api/screens/b2broker";
 import { queryKeys } from "../api/queryKeys";
 import { useScreenQuery, STALE_TIME } from "../lib/useScreenQuery";
-import { ScreenHeader } from "../components/ScreenHeader";
+import { OperationsHeader as ScreenHeader } from "../components/OperationsWorkspace";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
@@ -248,7 +250,7 @@ export function B2BrokerPage() {
   const refreshing = referenceQuery.isRefreshing || searchQuery.isRefreshing || detailQuery.isRefreshing;
 
   return (
-    <div className="ops-screen">
+    <div className="ops-screen operations-workspace">
       <ScreenHeader
         title="B2Broker Workspace"
         lastUpdatedUtc={detailQuery.data?.lastUpdatedUtc ?? searchQuery.data?.lastUpdatedUtc}
@@ -293,6 +295,7 @@ export function B2BrokerPage() {
           <Badge tone="good">Production DMA</Badge>
         </div>
 
+<OperationsFilters count={undefined}>
         <form
           className="ops-filter-panel ops-filter-panel--broker"
           onSubmit={(event) => {
@@ -360,6 +363,7 @@ export function B2BrokerPage() {
             <button type="submit" className="btn btn--primary">Apply filters</button>
           </div>
         </form>
+</OperationsFilters>
       </section>
 
       {searchQuery.isError && (
@@ -434,6 +438,7 @@ export function B2BrokerPage() {
                   </Badge>
                 </div>
 
+                <div className="operations-result-actions"><OperationsExport rows={activeTab==='fix-templates'?filteredFixTemplates:activeTab==='configuration'?[...filteredConfig,...filteredMarketConfig]:activeTab==='behavior'?[...detail.marketBehaviors,...detail.matchingCriteria]:activeTab==='routing'?detail.routingMappings:activeTab==='limits'?detail.marketLimits:[detail.profile]} filename={`dma-broker-${activeTab}.csv`} label="Export loaded tab" /></div>
                 <div className="broker-profile-grid">
                   <div><span>Hub</span><strong>{detail.profile.hub}</strong><small className="mono">{detail.profile.hubCode}</small></div>
                   <div><span>Market code</span><strong>{detail.profile.marketCodeType}</strong><small>matching convention</small></div>

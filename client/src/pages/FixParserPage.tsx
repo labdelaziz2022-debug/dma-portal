@@ -1,3 +1,5 @@
+import { OperationsFilters } from "../components/OperationsWorkspace";
+import "../components/OperationsWorkspace.css";
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import "./FixParserPage.css";
 import { UnifiedFixJourney } from "../components/UnifiedFixJourney";
@@ -207,7 +209,7 @@ export function FixParserPage() {
   }
 
   return (
-    <div className="fix-parser-page">
+    <div className="fix-parser-page operations-workspace">
       <section className="fix-parser-hero">
         <div className="fix-parser-hero__copy">
           <div className="screen-header__eyebrow"><span aria-hidden="true" />Local diagnostic workspace</div>
@@ -266,6 +268,7 @@ export function FixParserPage() {
           {view === "messages" ? (
             <div className="fix-parser-layout">
               <section className="fix-message-browser">
+<OperationsFilters label="Message filters" count={filtered.length}>
                 <div className="fix-filter-bar">
                   <label className="fix-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search ClOrdID, symbol, account, text, or raw FIX…" /></label>
                   <label><span>File</span><select value={fileFilter} onChange={(event) => { setFileFilter(event.target.value); setPage(1); }}><option value="all">All files</option>{files.map((file) => <option key={file.fileName} value={file.fileName}>{file.fileName}</option>)}</select></label>
@@ -278,6 +281,7 @@ export function FixParserPage() {
                   <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
                 </div>
 
+</OperationsFilters>
                 <div className="fix-results-head"><div><strong>{filtered.length.toLocaleString()} messages</strong><span> · page {currentPage} of {pageCount}</span></div><span>Click a row to inspect every tag</span></div>
                 <div className="fix-message-table-wrap">
                   <table className="fix-message-table">

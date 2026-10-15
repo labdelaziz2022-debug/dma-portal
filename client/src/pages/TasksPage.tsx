@@ -1,3 +1,5 @@
+import { OperationsFilters } from "../components/OperationsWorkspace";
+import "../components/OperationsWorkspace.css";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -206,9 +208,9 @@ export function TasksPage() {
   const overdueCount = tasks.filter((task) => isOverdue(task)).length;
   const doneCount = tasks.filter((task) => task.status === "done").length;
 
-  return <div className="tasks-page">
+  return <div className="tasks-page operations-workspace">
     <section className="tasks-hero">
-      <div><span><i /> Team execution workspace</span><h1>Work has an owner.</h1><p>Assign operational actions, agree the ETA, and keep every handoff visible until it is completed.</p></div>
+      <div><span><i /> Team execution workspace</span><h1>Team Tasks</h1><p>Assign operational actions, agree the ETA, and keep every handoff visible until it is completed.</p></div>
       <div className="tasks-hero__actions"><button type="button" className="btn btn--secondary" onClick={() => void tasksQuery.refetch()}>Refresh</button><button type="button" className="btn btn--primary" onClick={beginCreate}>+ Add task</button></div>
     </section>
 
@@ -219,12 +221,14 @@ export function TasksPage() {
       <button type="button" className={view === "done" ? "is-active" : ""} onClick={() => setView("done")}><span>Completed</span><strong>{doneCount}</strong><small>Closed tasks</small></button>
     </section>
 
+<OperationsFilters label="Task filters" count={filtered.length}>
     <section className="tasks-toolbar">
       <div className="tasks-view-tabs" role="tablist">{(["all", "mine", "todo", "in-progress", "blocked", "done"] as TaskView[]).map((item) => <button key={item} type="button" className={view === item ? "is-active" : ""} onClick={() => setView(item)}>{viewLabel(item)}</button>)}</div>
       <label className="tasks-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, details or owner" /></label>
       <select aria-label="Filter by assignee" value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)}><option value="all">All assignees</option>{suggestedAssignees.map((name) => <option key={name} value={name}>{name}</option>)}</select>
       <select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value as "all" | TeamTaskPriority)}><option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select>
     </section>
+</OperationsFilters>
 
     {actionError && <ErrorBanner message={actionError} onRetry={() => { setActionError(null); void tasksQuery.refetch(); }} />}
     {tasksQuery.isError && <ErrorBanner message={tasksQuery.error instanceof ApiError ? tasksQuery.error.message : "Tasks could not be loaded."} onRetry={() => void tasksQuery.refetch()} />}
@@ -234,13 +238,14 @@ export function TasksPage() {
         <header><div><span>Team queue</span><h2>{filtered.length} task{filtered.length === 1 ? "" : "s"}</h2></div><small>Sorted by risk, priority and ETA</small></header>
         {tasksQuery.isPending && <LoadingSkeleton rows={7} />}
         {!tasksQuery.isPending && filtered.length === 0 && <EmptyState message={tasks.length ? "No tasks match these filters." : "No tasks yet. Add the first team assignment from the panel."} />}
-        <div className="tasks-list">{filtered.map((task) => <article key={task.id} className={`task-card task-card--${task.priority}${isOverdue(task) ? " is-overdue" : ""}${task.status === "done" ? " is-complete" : ""}`}>
-          <div className="task-card__rail"><i /><span>{task.priority}</span></div>
-          <div className="task-card__body"><div className="task-card__heading"><div><h3>{task.title}</h3>{task.description && <p>{task.description}</p>}</div><Badge tone={task.status === "done" ? "good" : task.status === "blocked" ? "bad" : task.status === "in-progress" ? "info" : "neutral"}>{STATUS_LABEL[task.status]}</Badge></div>
-            <div className="task-card__meta"><span className="task-owner"><i>{task.assignee.slice(0, 1).toUpperCase()}</i><b>{task.assignee}</b><small>Assignee</small></span><span className={`task-due${isOverdue(task) ? " is-overdue" : isDueToday(task) ? " is-today" : ""}`}><b>{isOverdue(task) ? "Overdue · " : ""}{dueLabel(task)}</b><small>ETA</small></span><span><b>{task.createdByName}</b><small>Assigned by</small></span></div>
-            <div className="task-card__actions"><select aria-label={`Status for ${task.title}`} value={task.status} disabled={statusMutation.isPending} onChange={(event) => statusMutation.mutate({ task, status: event.target.value as TeamTaskStatus })}><option value="todo">To do</option><option value="in-progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></select><button type="button" onClick={() => beginEdit(task)}>Edit</button>{(user?.role === "admin" || task.createdById === user?.id) && <button type="button" className="is-delete" disabled={deleteMutation.isPending} onClick={() => { if (window.confirm(`Delete task “${task.title}”?`)) deleteMutation.mutate(task.id); }}>Delete</button>}{task.followUp && <span className="task-follow-up-label">Follow-up: {task.followUp.mode} · {task.followUp.audience === 'team' ? 'All team' : 'Selected user'}{task.nextFollowUpAtUtc ? ` · Next ${new Date(task.nextFollowUpAtUtc).toLocaleString()}` : ' · Delivered / stopped'}</span>}<time dateTime={task.updatedAtUtc}>Updated {new Date(task.updatedAtUtc).toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</time></div>
-          </div>
-        </article>)}</div>
+        <div className="tasks-list data-table-scroll"><table className="data-table operations-task-table"><caption className="sr-only">Team task queue</caption><thead><tr><th>Task</th><th>Owner</th><th>Priority</th><th>Status</th><th>ETA</th><th>Next follow-up</th><th>Actions</th></tr></thead><tbody>{filtered.map(task=><tr key={task.id} className={isOverdue(task)?'operations-task-overdue':undefined}>
+          <td><strong>{task.title}</strong>{task.description&&<p>{task.description}</p>}<small>Assigned by {task.createdByName}<br/>Updated {new Date(task.updatedAtUtc).toLocaleString()}</small></td>
+          <td>{task.assignee}</td><td><Badge tone={task.priority==='urgent'?'bad':task.priority==='high'?'warn':'neutral'}>{task.priority}</Badge></td>
+          <td><Badge tone={task.status==='done'?'good':task.status==='blocked'?'bad':task.status==='in-progress'?'info':'neutral'}>{STATUS_LABEL[task.status]}</Badge><select aria-label={`Status for ${task.title}`} value={task.status} disabled={statusMutation.isPending} onChange={event=>statusMutation.mutate({task,status:event.target.value as TeamTaskStatus})}><option value="todo">To do</option><option value="in-progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></select></td>
+          <td><span className={isOverdue(task)?'task-due is-overdue':isDueToday(task)?'task-due is-today':'task-due'}>{isOverdue(task)?'Overdue · ':''}{dueLabel(task)}</span></td>
+          <td>{task.followUp?<><strong>{task.followUp.mode==='after-hours'?`After ${task.followUp.hours} hours`:task.followUp.mode}</strong><small>{task.followUp.audience==='team'?'All team':'Selected user'}</small><small>{task.nextFollowUpAtUtc?new Date(task.nextFollowUpAtUtc).toLocaleString():'Delivered / stopped'}</small></>:'None'}</td>
+          <td><div className="operations-task-actions"><button type="button" className="btn btn--ghost" onClick={()=>beginEdit(task)}>Edit</button>{(user?.role==='admin'||task.createdById===user?.id)&&<button type="button" className="btn btn--ghost" disabled={deleteMutation.isPending} onClick={()=>{if(window.confirm(`Delete task “${task.title}”?`))deleteMutation.mutate(task.id);}}>Delete</button>}</div></td>
+        </tr>)}</tbody></table></div>
       </section>
 
       <section className="task-editor" ref={editorRef}>

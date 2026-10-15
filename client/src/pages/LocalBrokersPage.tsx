@@ -1,5 +1,7 @@
+import { OperationsFilters, OperationsExport, OperationsRecord } from "../components/OperationsWorkspace";
+import "../components/OperationsWorkspace.css";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchLocalBrokerMarkets } from "../api/screens/localBrokers";
 import { queryKeys } from "../api/queryKeys";
@@ -9,7 +11,7 @@ import { DataTable, type ColumnDef } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
-import { ScreenHeader } from "../components/ScreenHeader";
+import { OperationsHeader as ScreenHeader } from "../components/OperationsWorkspace";
 import { formatNumber } from "../lib/format";
 
 type DefaultFilter = "all" | "default" | "non-default";
@@ -17,6 +19,7 @@ type DefaultFilter = "all" | "default" | "non-default";
 export function LocalBrokersPage() {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const [expandedMapping, setExpandedMapping] = useState<string | null>(null);
   const [marketId, setMarketId] = useState("");
   const [localBrokerId, setLocalBrokerId] = useState("");
   const [b2bBrokerId, setB2bBrokerId] = useState("");
@@ -140,7 +143,7 @@ export function LocalBrokersPage() {
   }
 
   return (
-    <div className="local-brokers-page">
+    <div className="local-brokers-page operations-workspace">
       <ScreenHeader
         title="Local Brokers"
         lastUpdatedUtc={lookupQuery.data?.lastUpdatedUtc}
@@ -148,6 +151,7 @@ export function LocalBrokersPage() {
         onRefresh={() => void refreshFromDatabase()}
       />
 
+      <div className="operations-result-actions"><OperationsExport rows={filteredRows} filename="dma-localbrokers.csv" /></div>
       <section className="local-brokers-summary" aria-label="Local broker summary">
         <article><span>Market mappings</span><strong>{formatNumber(rows.length)}</strong><small>DMA.LocalBrokerMarkets</small></article>
         <article><span>Markets</span><strong>{formatNumber(markets.length)}</strong><small>with local routing</small></article>
@@ -155,6 +159,7 @@ export function LocalBrokersPage() {
         <article><span>Local brokers</span><strong>{formatNumber(localBrokers.length)}</strong><small>{rows.filter((row) => row.localBrokerSuspended).length} suspended</small></article>
       </section>
 
+<OperationsFilters count={filteredRows.length}>
       <form className="local-brokers-filters" onSubmit={(event) => event.preventDefault()}>
         <div className="local-brokers-filters__heading"><span>Lookup filters</span><strong>{filteredRows.length} mappings shown</strong></div>
         <label><span>Market</span><select value={marketId} onChange={(event) => setMarketId(event.target.value)}><option value="">All markets</option>{markets.map((market) => <option key={market.id} value={market.id}>{market.code} · {market.name}</option>)}</select></label>
@@ -163,6 +168,7 @@ export function LocalBrokersPage() {
         <label><span>DMA default</span><select value={defaultFilter} onChange={(event) => setDefaultFilter(event.target.value as DefaultFilter)}><option value="all">Default & alternate</option><option value="default">Default only</option><option value="non-default">Alternate only</option></select></label>
         <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
       </form>
+</OperationsFilters>
 
       {lookupQuery.data?.warnings.map((warning) => <p className="warnings-note" key={warning}>{warning}</p>)}
       {(lookupQuery.isError || refreshError) && <ErrorBanner message={refreshError ?? "Local broker assignments could not be loaded."} onRetry={() => void refreshFromDatabase()} />}
@@ -176,7 +182,7 @@ export function LocalBrokersPage() {
 
       {!lookupQuery.isPending && rows.length === 0 && <EmptyState message="No local broker mappings were returned from DMA." />}
       {!lookupQuery.isPending && rows.length > 0 && filteredRows.length === 0 && <EmptyState message="No local broker mappings match these filters." />}
-      {filteredRows.length > 0 && <DataTable columns={columns} rows={filteredRows} getRowId={(row) => row.localBrokerMarketId} caption="DMA local broker mappings by market" />}
+      {filteredRows.length > 0 && <DataTable onRowClick={row=>setExpandedMapping(current=>current===String(row.localBrokerMarketId)?null:String(row.localBrokerMarketId))} expandedRowId={expandedMapping} renderExpandedRow={row=><><OperationsRecord row={row} title="Local broker mapping and code IDs"/>{row.b2bBrokerId && <Link className="btn btn--secondary" to={`/b2broker?b2bBrokerId=${encodeURIComponent(row.b2bBrokerId)}`}>View broker profile ↗</Link>}</>} columns={columns} rows={filteredRows} getRowId={(row) => String(row.localBrokerMarketId)} caption="DMA local broker mappings by market" />}
     </div>
   );
 }

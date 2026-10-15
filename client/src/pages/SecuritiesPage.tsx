@@ -1,9 +1,12 @@
+import { useWorkspace } from "../context/WorkspaceContext";
+import { OperationsFilters, OperationsExport } from "../components/OperationsWorkspace";
+import "../components/OperationsWorkspace.css";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fetchSecuritiesReference, searchSecurities } from "../api/screens/securities";
 import { queryKeys } from "../api/queryKeys";
 import { useScreenQuery, STALE_TIME } from "../lib/useScreenQuery";
-import { ScreenHeader } from "../components/ScreenHeader";
+import { OperationsHeader as ScreenHeader } from "../components/OperationsWorkspace";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
@@ -25,6 +28,7 @@ function FilterIcon() {
 }
 
 export function SecuritiesPage() {
+  const {pinItem,investigationItems}=useWorkspace();
   const [searchParams] = useSearchParams();
   const initialFilters: SecuritiesQueryParams = { ...EMPTY_FILTERS, query: searchParams.get("query") || undefined };
   const [draft, setDraft] = useState<SecuritiesQueryParams>(initialFilters);
@@ -120,7 +124,7 @@ export function SecuritiesPage() {
   const refreshing = referenceQuery.isRefreshing || searchQuery.isRefreshing;
 
   return (
-    <div className="ops-screen">
+    <div className="ops-screen operations-workspace">
       <ScreenHeader
         title="DMA Securities"
         lastUpdatedUtc={searchQuery.data?.lastUpdatedUtc}
@@ -131,6 +135,7 @@ export function SecuritiesPage() {
         }}
       />
 
+      <div className="operations-result-actions"><OperationsExport rows={rows} filename="dma-securities.csv" /></div>
       <section className="ops-kpi-grid" aria-label="Securities summary">
         <article className="ops-kpi ops-kpi--accent">
           <span>Security master</span>
@@ -167,6 +172,7 @@ export function SecuritiesPage() {
           </div>
         </div>
 
+<OperationsFilters count={totalCount}>
         <form
           className="ops-filter-panel ops-filter-panel--securities"
           onSubmit={(event) => {
@@ -248,6 +254,7 @@ export function SecuritiesPage() {
             <button type="submit" className="btn btn--primary">Apply filters</button>
           </div>
         </form>
+</OperationsFilters>
 
         <div className="ops-results-heading">
           <div>
@@ -280,7 +287,7 @@ export function SecuritiesPage() {
                       <span>All security identifiers</span>
                       <strong className="mono">{row.bloombergCode ?? `Security ${row.securityId}`}</strong>
                     </div>
-                    <small>Standalone DMA master record</small>
+                    <div className="operations-result-actions"><small>Standalone DMA master record</small><button type="button" className="btn btn--secondary" disabled={investigationItems.some(item=>item.kind==='security'&&item.metadata.securityId===row.securityId)} onClick={()=>void pinItem({kind:'security',title:row.bloombergCode??`Security ${row.securityId}`,subtitle:`${row.market} · ${row.currency}`,path:`/securities?query=${encodeURIComponent(row.bloombergCode??row.securityId)}`,metadata:{securityId:row.securityId,market:row.market}})}>Pin evidence</button></div>
                   </div>
                   <dl>
                     <div><dt>Security ID</dt><dd className="mono">{row.securityId}</dd></div>

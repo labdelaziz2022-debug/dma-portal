@@ -1,3 +1,4 @@
+import "../components/OperationsWorkspace.css";
 import { emptyRejectionFilters, matchesRejection, newestRows } from "../lib/monitoringView";
 import { MonitoringColumnEditor, MonitoringRejectionFilters, useMonitoringColumns } from "../components/MonitoringViewControls";
 import { Link } from "react-router-dom";
@@ -15,7 +16,7 @@ import { Badge, type BadgeTone } from "../components/Badge";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
-import { ScreenHeader } from "../components/ScreenHeader";
+import { OperationsHeader as ScreenHeader } from "../components/OperationsWorkspace";
 import { useAuth } from "../context/AuthContext";
 import { useMonitoringAlerts } from "../context/MonitoringAlertsContext";
 
@@ -55,11 +56,11 @@ function csvCell(value: unknown): string {
 
 export function MonitoringCardDetailPage() {
   const { cardId = "" } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { cards, events, pendingEvents, isLoading, acknowledge, mute } = useMonitoringAlerts();
+  const { cards, events, pendingEvents, isLoading, pollingError, acknowledge, mute } = useMonitoringAlerts();
   const [rejectionFilters, setRejectionFilters] = useState(() => Object.fromEntries(Object.keys(emptyRejectionFilters).map(key => [key, searchParams.get(`filter_${key}`) ?? ''])) as typeof emptyRejectionFilters);
   const ordersScope = useQuery({ queryKey: queryKeys.ordersScope({ source: "today" }), queryFn: ({ signal }) => fetchOrdersScope({ source: "today" }, signal) });
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -140,7 +141,7 @@ export function MonitoringCardDetailPage() {
   const mutedToday = Boolean(card.mutedUntilUtc && Date.parse(card.mutedUntilUtc) > Date.now());
 
   return (
-    <div className="monitor-detail-page">
+    <div className="monitor-detail-page operations-workspace">
       <ScreenHeader title={card.title} lastUpdatedUtc={card.updatedAtUtc} isRefreshing={refreshMutation.isPending} onRefresh={() => refreshMutation.mutate()}>
         <div className="monitor-detail-page__header-actions">
           <button type="button" className="btn btn--ghost" onClick={() => navigate("/monitoring")}>← Alert inbox</button>
@@ -148,6 +149,8 @@ export function MonitoringCardDetailPage() {
         </div>
       </ScreenHeader>
 
+      {pollingError && <ErrorBanner message="Automatic alert updates are disconnected. Retrying; displayed alerts may be stale."/>}
+      <div className="monitor-event-selector"><span>{card.monitoringEnabled?'Monitoring enabled':'Monitoring paused'} · every {card.refreshSeconds}s · Active {card.activeFromUtc}–{card.activeToUtc} UTC · Threshold {card.threshold}</span><label>Alert event<select aria-label="Select alert event" value={event?.id??''} onChange={e=>{const next=new URLSearchParams(searchParams);next.set('event',e.target.value);setSearchParams(next);}}>{!event&&<option value="">No events</option>}{events.filter(candidate=>candidate.cardId===cardId).sort((a,b)=>b.createdAtUtc.localeCompare(a.createdAtUtc)).map(candidate=><option key={candidate.id} value={candidate.id}>{new Date(candidate.createdAtUtc).toLocaleString()} · {candidate.newRowCount} rows · {candidate.acknowledgedAtUtc?'Acknowledged':'Pending'}</option>)}</select></label></div>
       <section className={`monitor-detail-alert${pending ? " monitor-detail-alert--active" : ""}`}>
         <div className="monitor-detail-alert__status"><span>{pending ? "Alert needs action" : "Latest card status"}</span><strong>{pending ? `${cardPendingEvents.length} unacknowledged alert${cardPendingEvents.length === 1 ? "" : "s"}` : "No pending alerts"}</strong><small>{event ? new Date(event.createdAtUtc).toLocaleString() : "No alert event selected"}</small></div>
         <dl>
@@ -161,9 +164,10 @@ export function MonitoringCardDetailPage() {
       {cardPendingEvents.length > 0 && <section className="monitor-detail-actions" aria-label="Pending notifications">{cardPendingEvents.map((item) => <div key={item.id}><strong>{monitoringRejectionReason(item)}</strong><span>{new Date(item.createdAtUtc).toLocaleString()} · {item.acknowledgementMode === "individual" ? "Your acknowledgement required" : "Shared acknowledgement"}</span><button type="button" className="btn btn--secondary" onClick={() => void acknowledge(card.id, item.id)}>Acknowledge notification</button>{item.acknowledgements?.map((ack) => <small key={ack.userId}>{ack.displayName} acknowledged at {new Date(ack.atUtc).toLocaleString()}</small>)}</div>)}</section>}
 
       <section className="monitor-detail-actions" aria-label="Alert actions">
-        <div><strong>Send this alert to the client</strong><span>Copy a ready message or download the filtered rows and selected columns.</span></div>
+        <div><strong>Alert actions &amp; client brief</strong><span>Copy a ready message or download the filtered rows and selected columns.</span></div>
         <button type="button" className="btn btn--primary" onClick={() => void copyMessage()}>{copyState === "copied" ? "Message copied" : copyState === "failed" ? "Copy failed" : "Copy client message"}</button>
         <button type="button" className="btn btn--secondary" disabled={rows.length === 0} onClick={downloadCsv}>Download details</button>
+        <button type="button" className="btn btn--ghost" onClick={()=>void mute(card.id,"once")}>Mute once</button>
         {pending && <button type="button" className="btn btn--primary" onClick={() => void acknowledge(card.id)}>Acknowledge all for this card</button>}
         <button type="button" className="btn btn--ghost" onClick={() => void mute(card.id, mutedToday ? "unmute" : "today")}>{mutedToday ? "Unmute" : "Mute today"}</button>
         {user?.role === "admin" && <button type="button" className="btn btn--ghost" onClick={() => navigate(`/access-control?monitorCardId=${encodeURIComponent(card.id)}`)}>Manage rules</button>}

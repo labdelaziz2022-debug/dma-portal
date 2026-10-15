@@ -1,3 +1,4 @@
+import "../components/OperationsWorkspace.css";
 import { DatabaseConnectionPanel } from "../components/DatabaseConnectionPanel";
 import { UserAdministration } from "../components/UserAdministration";
 import { useEffect, useState } from "react";
@@ -11,7 +12,7 @@ import {
 } from "../api/screens/accessControl";
 import { queryKeys } from "../api/queryKeys";
 import { STALE_TIME } from "../lib/useScreenQuery";
-import { ScreenHeader } from "../components/ScreenHeader";
+import { OperationsHeader as ScreenHeader } from "../components/OperationsWorkspace";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { EmptyState } from "../components/EmptyState";
@@ -124,7 +125,7 @@ export function AccessControlPage() {
     JSON.stringify(matrixDraft) !== JSON.stringify(matrixQuery.data.data[0]);
 
   return (
-    <div className="access-page">
+    <div className="access-page operations-workspace">
       <ScreenHeader
         title="Access Control"
         lastUpdatedUtc={matrixQuery.data?.lastUpdatedUtc}

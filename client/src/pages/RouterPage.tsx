@@ -1,3 +1,6 @@
+import { Link } from "react-router-dom";
+import { OperationsFilters, OperationsExport, OperationsRecord } from "../components/OperationsWorkspace";
+import "../components/OperationsWorkspace.css";
 import { useState } from "react";
 import {
   fetchRouterMappings,
@@ -6,7 +9,7 @@ import {
 } from "../api/screens/router";
 import { queryKeys } from "../api/queryKeys";
 import { useScreenQuery, STALE_TIME } from "../lib/useScreenQuery";
-import { ScreenHeader } from "../components/ScreenHeader";
+import { OperationsHeader as ScreenHeader } from "../components/OperationsWorkspace";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
@@ -27,6 +30,7 @@ function FilterIcon() {
 }
 
 export function RouterPage() {
+  const [expandedRule, setExpandedRule] = useState<string | null>(null);
   const [mappingDraft, setMappingDraft] = useState<RouterMappingsParams>(EMPTY_MAPPINGS);
   const [mappingParams, setMappingParams] = useState<RouterMappingsParams>(EMPTY_MAPPINGS);
 
@@ -76,7 +80,7 @@ export function RouterPage() {
   const refreshing = referenceQuery.isRefreshing || mappingsQuery.isRefreshing;
 
   return (
-    <div className="ops-screen">
+    <div className="ops-screen operations-workspace">
       <ScreenHeader
         title="Inbound Router"
         lastUpdatedUtc={mappingsQuery.data?.lastUpdatedUtc}
@@ -87,6 +91,7 @@ export function RouterPage() {
         }}
       />
 
+      <div className="operations-result-actions"><OperationsExport rows={mappings} filename="dma-router.csv" /></div>
       <section className="ops-kpi-grid" aria-label="Inbound routing summary">
         <article className="ops-kpi ops-kpi--accent">
           <span>Route mappings</span>
@@ -120,6 +125,7 @@ export function RouterPage() {
           <span className="ops-readonly-chip">Read only</span>
         </div>
 
+<OperationsFilters count={mappings.length}>
         <form
           className="ops-filter-panel ops-filter-panel--mapping"
           onSubmit={(event) => {
@@ -202,6 +208,7 @@ export function RouterPage() {
             <button type="submit" className="btn btn--primary">Apply filters</button>
           </div>
         </form>
+</OperationsFilters>
 
         {mappingsQuery.isError && (
           <ErrorBanner
@@ -213,11 +220,12 @@ export function RouterPage() {
         {mappingsQuery.data && mappings.length === 0 && <EmptyState message="No routing rules match these filters." />}
         {mappings.length > 0 && (
           <DataTable
+            onRowClick={row=>setExpandedRule(current=>current===JSON.stringify(row)?null:JSON.stringify(row))}
+            expandedRowId={expandedRule}
+            renderExpandedRow={row=><><OperationsRecord row={row} title="Resolved routing rule"/>{row.b2bBrokerId && <Link className="btn btn--secondary" to={`/b2broker?b2bBrokerId=${encodeURIComponent(row.b2bBrokerId)}`}>View broker profile ↗</Link>}</>}
             columns={mappingColumns}
             rows={mappings}
-            getRowId={(row) =>
-              `${row.router}-${row.b2bBrokerId ?? "default"}-${row.marketCode}-${row.securityCode}-${row.accountCode}`
-            }
+            getRowId={row=>JSON.stringify(row)}
             caption="DMA routing configuration"
           />
         )}
