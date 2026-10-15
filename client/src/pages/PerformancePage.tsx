@@ -8,7 +8,6 @@ import {
 } from "../api/screens/performance";
 import { queryKeys } from "../api/queryKeys";
 import { useScreenQuery, STALE_TIME } from "../lib/useScreenQuery";
-import { ScreenHeader } from "../components/ScreenHeader";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
@@ -265,6 +264,9 @@ function RankedTable<T>({
 
 export function PerformancePage() {
   const [filters, setFilters] = useState<Filters>(defaultFilters());
+  const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
+  const [refreshFailure, setRefreshFailure] = useState(false);
+  const [refreshStatus, setRefreshStatus] = useState(() => getScreenAutoRefreshConfig("performance"));
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [searchDraft, setSearchDraft] = useState("");
   const [activeTab, setActiveTab] = useState("overview");
@@ -367,7 +369,9 @@ export function PerformancePage() {
     try {
       const fresh = await fetchPerformance(toBundleParams(filters, true));
       queryClient.setQueryData(queryKeys.performance(bundleParams), fresh);
+      setRefreshFailure(false);
     } catch {
+      setRefreshFailure(true);
       // Swallow here — the screen's own error banner covers surfacing a failure; a failed
       // force-refresh just leaves the last-good data on screen.
     } finally {
@@ -386,6 +390,7 @@ export function PerformancePage() {
     if (!isToday) return;
     const checkId = window.setInterval(() => {
       const config = getScreenAutoRefreshConfig("performance");
+      setRefreshStatus(config);
 
       const due = dueOneTimeTimes("performance", config);
       let shouldRefresh = false;
@@ -403,8 +408,9 @@ export function PerformancePage() {
       if (!shouldRefresh) return;
 
       void fetchPerformance(toBundleParams(filters, true))
-        .then((fresh) => queryClient.setQueryData(queryKeys.performance(bundleParams), fresh))
+        .then((fresh) => { queryClient.setQueryData(queryKeys.performance(bundleParams), fresh); setRefreshFailure(false); })
         .catch(() => {
+          setRefreshFailure(true);
           // A missed auto-refresh isn't surfaced as a screen error — the next tick (or a manual
           // Refresh) will simply try again.
         });
@@ -565,14 +571,28 @@ export function PerformancePage() {
     }
   }
 
+  function performanceRowKey(row:PerformanceMessageRow) { return `${row.orderId}:${row.b2bClOrdId}:${row.msgType}:${row.timestampUtc}`; }
+  const inspected = bundle?.investigation?.slowestOrders.find(row=>performanceRowKey(row)===selectedOrder);
+  const slowColumns:ColumnDef<PerformanceMessageRow>[] = [
+    {key:'order',label:'Order / ClOrdID',render:row=><span>{row.orderId}<small className="performance-clordid">{row.b2bClOrdId}</small></span>},
+    {key:'market',label:'Market',render:row=>row.marketServiceCode},
+    {key:'total',label:'Total RTT',align:'right',render:row=>formatMs(row.totalRoundTripMs)},
+    {key:'marketRtt',label:'Market RTT',align:'right',render:row=>formatMs(row.marketRoundTripMs)},
+    {key:'systemRtt',label:'System RTT',align:'right',render:row=>formatMs(row.systemRoundTripMs)},
+    {key:'inspect',label:'Inspect',render:row=><button type="button" className="btn btn--ghost" aria-pressed={selectedOrder===performanceRowKey(row)} onClick={()=>setSelectedOrder(performanceRowKey(row))}>Inspect ↗</button>}
+  ];
+  function exportOverview() {
+    if(!bundle)return;
+    const values = [['Market','Orders','Avg total RTT (ms)','Avg market RTT (ms)','Avg system RTT (ms)','Min total RTT (ms)','Max total RTT (ms)'],...bundle.marketSummary.map(row=>[row.marketServiceCode,row.totalOrders,row.avgTotalRoundTripMs,row.avgMarketRoundTripMs,row.avgSystemRoundTripMs,row.minTotalRoundTripMs,row.maxTotalRoundTripMs])];
+    const escape = (value:unknown) => { const text=String(value??''); const safe=/^[=+@-]/.test(text)?`'${text}`:text; return `"${safe.replace(/"/g,'""')}"`; };
+    downloadCsv(`dma-performance-summary-${filters.source}.csv`,values.map(row=>row.map(escape).join(',')).join('\r\n'));
+  }
+
   return (
     <div className="performance-page">
-      <ScreenHeader
-        title="DMA Performance"
-        lastUpdatedUtc={activeLastUpdatedUtc}
-        isRefreshing={activeIsRefreshing}
-        onRefresh={() => void handleForceRefresh()}
-      />
+      <header className="performance-workspace-header"><div><h1>DMA Performance</h1><p>Throughput, round-trip latency and flow investigation</p></div><div className="performance-workspace-actions"><span>{activeLastUpdatedUtc ? `Updated ${new Date(activeLastUpdatedUtc).toLocaleTimeString()}` : 'Waiting for data'}</span><span>{isToday && refreshStatus.enabled ? `Auto refresh · ${refreshStatus.intervalMinutes}m` : 'Manual refresh'}</span><button type="button" className="btn btn--secondary" onClick={()=>void handleForceRefresh()} disabled={activeIsRefreshing || !hasUsableSelection}>{activeIsRefreshing?'Refreshing…':'↻ Refresh'}</button><button type="button" className="btn btn--secondary" onClick={exportOverview} disabled={!bundle}>Export summary</button></div></header>
+      <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
+      {refreshFailure && <ErrorBanner message="Refresh failed. Displayed results may be stale; scheduled refresh will retry during active hours." onRetry={()=>void handleForceRefresh()} />}
 
       <section className="performance-filter-panel" aria-label="Performance filters">
         <header className="performance-filter-panel__header">
@@ -587,7 +607,7 @@ export function PerformancePage() {
           </div>
           <div className="performance-filter-panel__actions">
             <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
-            <button type="button" className="btn" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen}>
+            <button type="button" className="btn" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls="performance-filter-body">
               {filtersOpen ? "Hide filters" : "Edit filters"}
               <span className={`performance-filter-panel__chevron${filtersOpen ? " performance-filter-panel__chevron--open" : ""}`} aria-hidden="true">⌄</span>
             </button>
@@ -595,7 +615,7 @@ export function PerformancePage() {
         </header>
 
         {filtersOpen && (
-          <div className="performance-filter-panel__body">
+          <div id="performance-filter-body" className="performance-filter-panel__body">
             <div className="performance-filter-panel__controls">
               <fieldset className="performance-filter-group">
                 <legend>Data source</legend>
@@ -663,6 +683,7 @@ export function PerformancePage() {
         {bundle && bundle.businessDates.length > 0 && <span className="mono">{bundle.businessDates.length === 1 ? bundle.businessDates[0] : `${bundle.businessDates[0]} → ${bundle.businessDates[bundle.businessDates.length - 1]}`}</span>}
       </div>
 
+      {bundle?.investigation && <p className="performance-sample-note">{formatNumber(bundle.investigation.evaluatedSamples)} evaluated samples · {formatNumber(bundle.investigation.validSamples)} valid RTT samples · {formatNumber(bundle.investigation.invalidSamples)} excluded from slowest ranking · Chart times: Cairo · Filter times: UTC</p>}
       <div className="performance-content">
 
           {activeIsError && (
@@ -691,9 +712,9 @@ export function PerformancePage() {
                 icon="orders"
               />
               <PerformanceMetric
-                label="Average throughput"
-                value={`${formatNumber(bundle.summary.avgOps)} /s`}
-                detail={`Peak ${formatNumber(bundle.summary.maxOps)} orders/sec`}
+                label="Peak throughput"
+                value={`${formatNumber(bundle.summary.maxOps)} /s`}
+                detail={`Average ${formatNumber(bundle.summary.avgOps)} orders/sec`}
                 icon="speed"
               />
               <PerformanceMetric
@@ -717,33 +738,11 @@ export function PerformancePage() {
             </section>
           )}
 
-          <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
+
 
           {bundle && (
             <>
               <TabPanel tabKey="overview" active={activeTab}>
-                <div className="performance-section-heading">
-                  <div>
-                    <span>Average latency breakdown</span>
-                    <h2>Every market and hub, immediately visible</h2>
-                    <p>Values respond instantly to the markets, hubs, time window, and outlier mode selected above.</p>
-                  </div>
-                  <span className="performance-section-heading__badge"><i aria-hidden="true" /> Live calculation</span>
-                </div>
-
-                <div className="latency-breakdown-grid">
-                  <LatencyBreakdown
-                    eyebrow="Market services"
-                    title="Average by market"
-                    rows={bundle.marketSummary.map((row) => ({ code: row.marketServiceCode, average: row.avgTotalRoundTripMs, orders: row.totalOrders }))}
-                  />
-                  <LatencyBreakdown
-                    eyebrow="Inbound services"
-                    title="Average by hub"
-                    rows={bundle.hubSummary.map((row) => ({ code: row.hubServiceCode, average: row.avgTotalRoundTripMs, orders: row.totalOrders }))}
-                  />
-                </div>
-
                 <div className="performance-section-heading performance-section-heading--charts">
                   <div>
                     <span>Live signals</span>
@@ -792,7 +791,7 @@ export function PerformancePage() {
                       <EmptyState message="No latency series for this selection." />
                     ) : (
                       <LineChart
-                        series={[{ name: "Average total RTT", color: "#f0a12b", points: bundle.rttSeries.map((point) => point.avgTotalRoundTripMs) }]}
+                        series={[{ name: "Total RTT", color: "#009e9c", points: bundle.rttSeries.map(point => point.avgTotalRoundTripMs) }, ...(bundle.rttSeries.every(point=>point.avgMarketRoundTripMs!==undefined && point.avgSystemRoundTripMs!==undefined) ? [{name:"Market RTT",color:"#3979d8",points:bundle.rttSeries.map(point=>point.avgMarketRoundTripMs!)},{name:"System RTT",color:"#8956cb",points:bundle.rttSeries.map(point=>point.avgSystemRoundTripMs!)}] : [])]}
                         labels={bundle.rttSeries.map((point) => formatCairoTime(point.minuteUtc))}
                         formatYTick={(value) => formatMsCompact(value)}
                         formatTooltipValue={(value) => formatMs(value)}
@@ -801,6 +800,33 @@ export function PerformancePage() {
                   </section>
                 </div>
 
+                <section className="performance-market-matrix"><h2>Market performance</h2><DataTable columns={marketSummaryColumns} rows={bundle.marketSummary} getRowId={row=>row.marketServiceCode} caption="Market latency and order volume" /></section>
+                <div className="performance-investigation-grid"><section><h2>Hub performance</h2><DataTable columns={hubSummaryColumns} rows={bundle.hubSummary} getRowId={row=>row.hubServiceCode} caption="Hub latency and order volume" /></section><section><h2>Slowest matched orders</h2><p className="performance-sample-note">Top 10 by total RTT across the filtered set, before outlier trimming.</p>{bundle.investigation?.slowestOrders.length ? <DataTable columns={slowColumns} rows={bundle.investigation.slowestOrders} getRowId={performanceRowKey} caption="Slowest valid matched orders" /> : <EmptyState message="No valid matched latency samples are available." />}</section></div>
+                {inspected && <section className="performance-selected-order" aria-label="Selected latency sample"><header><strong>Order #{inspected.orderId} · {inspected.b2bClOrdId}</strong><button type="button" className="btn btn--ghost" onClick={()=>{setSearchDraft(inspected.b2bClOrdId);patchFilters({search:inspected.b2bClOrdId,businessDate:inspected.timestampUtc.slice(0,10)});setActiveTab('messages');}}>Raw messages ↗</button></header><div><span>{inspected.marketServiceCode} · {inspected.hubServiceCode}</span><span>Observed {formatCairoDateTime(inspected.timestampUtc)}</span><strong>Total {formatMs(inspected.totalRoundTripMs)}</strong><strong>Market {formatMs(inspected.marketRoundTripMs)}</strong><strong>System {formatMs(inspected.systemRoundTripMs)}</strong></div><p>Matched RTT measurements. Individual client/market send and receive timestamps are not supplied by this query.</p></section>}
+                <details className="performance-extra-breakdown"><summary>Latency breakdown charts</summary>
+                <div className="performance-section-heading">
+                  <div>
+                    <span>Average latency breakdown</span>
+                    <h2>Every market and hub, immediately visible</h2>
+                    <p>Values respond instantly to the markets, hubs, time window, and outlier mode selected above.</p>
+                  </div>
+                  <span className="performance-section-heading__badge"><i aria-hidden="true" /> Live calculation</span>
+                </div>
+
+                <div className="latency-breakdown-grid">
+                  <LatencyBreakdown
+                    eyebrow="Market services"
+                    title="Average by market"
+                    rows={bundle.marketSummary.map((row) => ({ code: row.marketServiceCode, average: row.avgTotalRoundTripMs, orders: row.totalOrders }))}
+                  />
+                  <LatencyBreakdown
+                    eyebrow="Inbound services"
+                    title="Average by hub"
+                    rows={bundle.hubSummary.map((row) => ({ code: row.hubServiceCode, average: row.avgTotalRoundTripMs, orders: row.totalOrders }))}
+                  />
+                </div>
+
+                </details>
                 <div className="performance-volume-grid">
                   <section>
                     <div className="performance-mini-heading"><span>Volume</span><h3>Orders by market</h3></div>

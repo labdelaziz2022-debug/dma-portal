@@ -714,9 +714,12 @@ export interface DailyTrendPoint {
 export interface RttPoint {
   minuteUtc: string;
   avgTotalRoundTripMs: number;
+  avgMarketRoundTripMs?: number;
+  avgSystemRoundTripMs?: number;
 }
 
 export interface PerformanceBundle {
+  investigation?: { evaluatedSamples:number; validSamples:number; invalidSamples:number; slowestOrders:PerformanceMessageRow[] };
   source: PerformanceSource;
   aggregation: AggregationMode;
   businessDates: string[];

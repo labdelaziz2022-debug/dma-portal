@@ -308,6 +308,8 @@ export function dailyTrendFor(days: { businessDate: string; facts: LatencyFact[]
 export interface RttBucket {
   minuteBucket: string;
   avgTotalRoundTripMs: number;
+  avgMarketRoundTripMs: number;
+  avgSystemRoundTripMs: number;
 }
 
 function bucketByMinute(facts: LatencyFact[]): Map<string, LatencyFact[]> {
@@ -327,6 +329,8 @@ export function rttSeriesOverall(facts: LatencyFact[], mode: AggregationMode = '
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([minuteBucket, rows]) => ({
       minuteBucket,
-      avgTotalRoundTripMs: statsFor(rows.map((r) => r.totalRoundTrip), mode).avg
+      avgTotalRoundTripMs: statsFor(rows.map((r) => r.totalRoundTrip), mode).avg,
+      avgMarketRoundTripMs: statsFor(rows.map((r) => r.marketRoundTrip), mode).avg,
+      avgSystemRoundTripMs: statsFor(rows.map((r) => r.systemRoundTrip), mode).avg
     }));
 }

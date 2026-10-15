@@ -13,6 +13,7 @@
  * per the user's request to have the percentile views strip outliers out of min/max rather than
  * show a separate percentile figure. See mockData/performance.ts `statsFor` for the exact method.
  */
+import { performanceInvestigation } from '../lib/performanceInvestigation';
 import { Router } from 'express';
 import { db } from '../db';
 import { requireScreen } from '../middleware/requireScreen';
@@ -236,7 +237,7 @@ performanceRouter.get('/performance', requireScreen('performance'), async (req, 
       // is the right time view for a multi-day historical range instead.
       const rttSeries =
         source === 'today'
-          ? db.performance.rttSeriesOverall(facts, aggregation).map((s) => ({ minuteUtc: s.minuteBucket, avgTotalRoundTripMs: s.avgTotalRoundTripMs }))
+          ? db.performance.rttSeriesOverall(facts, aggregation).map((s) => ({ minuteUtc: s.minuteBucket, avgTotalRoundTripMs: s.avgTotalRoundTripMs, avgMarketRoundTripMs:s.avgMarketRoundTripMs, avgSystemRoundTripMs:s.avgSystemRoundTripMs }))
           : [];
 
       const dailyTrend =
@@ -254,7 +255,8 @@ performanceRouter.get('/performance', requireScreen('performance'), async (req, 
         marketSummary,
         hubSummary,
         dailyTrend,
-        rttSeries
+        rttSeries,
+        investigation: performanceInvestigation(facts)
       };
     };
     const bundle = noCache ? await computeBundle() : await cache.getOrSet(cacheKey, REPORTING_TTL_MS, computeBundle);
