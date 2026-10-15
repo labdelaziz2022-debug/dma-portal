@@ -14,6 +14,9 @@ export interface MonitoringViewSettings {
 }
 
 export interface StoredAutoRefreshConfig {
+  marketLatencyMinutes?: number;
+  marketOrdersMinutes?: number;
+  marketAmountMinutes?: number;
   enabled: boolean;
   fromTime: string;
   toTime: string;
@@ -128,7 +131,8 @@ function cleanAutoRefresh(raw: unknown, current: Record<string, StoredAutoRefres
       fromTime,
       toTime,
       intervalMinutes: interval,
-      oneTimeTimes
+      oneTimeTimes,
+      ...Object.fromEntries(['marketLatencyMinutes','marketOrdersMinutes','marketAmountMinutes'].filter(key=>typeof config[key]==='number' && [1,5,15,30,60].includes(config[key] as number)).map(key=>[key,config[key]]))
     };
   }
   return next;

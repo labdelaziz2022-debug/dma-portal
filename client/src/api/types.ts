@@ -1032,6 +1032,9 @@ export interface MonitoringResultFilter {
 }
 
 export interface UserAutoRefreshConfig {
+  marketLatencyMinutes?: number;
+  marketOrdersMinutes?: number;
+  marketAmountMinutes?: number;
   enabled: boolean;
   fromTime: string;
   toTime: string;

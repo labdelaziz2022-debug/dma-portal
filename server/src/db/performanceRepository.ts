@@ -133,6 +133,7 @@ async function queryPerformanceFacts(
           AND t1.ReceivedMsgDirection = 'Request'
       )
       SELECT
+        filteredSecurity.MarketID AS marketId,
         T.b2bClOrdId,
         T.mktClOrdId,
         T.orderId,
@@ -157,7 +158,7 @@ async function queryPerformanceFacts(
       OPTION (RECOMPILE);
 
       SELECT TOP (@FactLimit)
-        b2bClOrdId, mktClOrdId, orderId, msgType, hubServiceCode,
+        marketId, b2bClOrdId, mktClOrdId, orderId, msgType, hubServiceCode,
         marketServiceCode, timestampUtc, totalRoundTrip, marketRoundTrip, systemRoundTrip
       FROM #PerformanceFacts
       ORDER BY timestampUtc DESC;
@@ -172,6 +173,8 @@ async function queryPerformanceFacts(
     facts: rows.map((row) => {
       const databaseOrderId = numberValue(row.orderId);
       return {
+        marketId: numberValue(row.marketId),
+        marketRoundTripValid: row.marketRoundTrip!==null && row.marketRoundTrip!==undefined && Number.isFinite(Number(row.marketRoundTrip)) && Number(row.marketRoundTrip)>=0,
         b2bClOrdId: textValue(row.b2bClOrdId, '—'),
         mktClOrdId: textValue(row.mktClOrdId, '—'),
         orderId: databaseOrderId,

@@ -44,6 +44,8 @@ export type AggregationMode = 'raw' | 'p90' | 'p95' | 'p99';
 export const AGGREGATION_MODES: AggregationMode[] = ['raw', 'p90', 'p95', 'p99'];
 
 export interface LatencyFact {
+  marketId?: number;
+  marketRoundTripValid?: boolean;
   b2bClOrdId: string;
   mktClOrdId: string;
   orderId: number;

@@ -11,6 +11,7 @@ import { requestLogger } from './middleware/logger';
 import { assertDemoAuthConfiguration, attachUser } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { authRouter } from './routes/auth';
+import { marketMetricsRouter } from './routes/marketMetrics';
 import { overviewRouter } from './routes/overview';
 import { ordersRouter } from './routes/orders';
 import { analysisRouter } from './routes/analysis';
@@ -48,6 +49,7 @@ export function createApp() {
 
   app.use('/api/auth', authRouter);
   app.use('/api/screens', overviewRouter);
+  app.use('/api/screens', marketMetricsRouter);
   app.use('/api/screens', ordersRouter);
   app.use('/api/screens', analysisRouter);
   app.use('/api/screens', performanceRouter);

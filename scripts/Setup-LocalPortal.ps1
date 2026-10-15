@@ -97,6 +97,8 @@ try {
         $env:Authentication__Ldap__CertificateFolder = $settings.CertificateFolder
         $env:SQL_SERVER = $settings.SqlServer
         $env:SQL_DATABASE = $settings.SqlDatabase
+        $fxFile = Join-Path $env:LOCALAPPDATA 'DMA-Portal\usd-rates.json'
+        if (-not $env:MARKET_USD_RATES_FILE -and (Test-Path -LiteralPath $fxFile)) { $env:MARKET_USD_RATES_FILE = $fxFile }
         $env:SQL_DRIVER = 'ODBC Driver 18 for SQL Server'
         if ($settings.SqlDriver) { $env:SQL_DRIVER = $settings.SqlDriver }
         if ($settings.AdDomain -notmatch '^[A-Za-z0-9_-]+$') { throw 'Run Install again: AD login domain must contain only the domain, without a username.' }

@@ -48,3 +48,10 @@ export function smallCountdown(seconds: number | null) {
   if(hours)return `in ${hours}h ${minutes}m`;
   return `in ${minutes}m ${String(total%60).padStart(2,'0')}s`;
 }
+
+/** Exchange-local business day converted to UTC; preserves 23/25-hour DST days. */
+export function marketBusinessDay(now:number,zone:string) {
+  const date=localClock(now,zone).date;
+  const next=new Date(Date.parse(date+'T12:00:00Z')+86400000).toISOString().slice(0,10);
+  return {fromUtc:new Date(toUtc(date,'00:00:00',zone)).toISOString(),toUtc:new Date(toUtc(next,'00:00:00',zone)).toISOString()};
+}
