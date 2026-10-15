@@ -12,7 +12,6 @@ import {
 } from "../api/screens/orders";
 import { queryKeys } from "../api/queryKeys";
 import { STALE_TIME } from "../lib/useScreenQuery";
-import { ScreenHeader } from "../components/ScreenHeader";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
@@ -1012,12 +1011,15 @@ export function OrdersPage() {
 
   return (
     <div className="orders-page">
-      <ScreenHeader
-        title="DMA Orders"
-        lastUpdatedUtc={lastPage?.lastUpdatedUtc}
-        isRefreshing={listQuery.isFetching || isManualRefreshing}
-        onRefresh={() => void refreshFromDatabase()}
-      />
+      <header className="orders-workspace-header">
+        <h1>DMA Orders</h1>
+        <div className="orders-workspace-header__actions">
+          <span className="orders-workspace-updated">{lastPage?.lastUpdatedUtc ? `Updated ${new Date(lastPage.lastUpdatedUtc).toLocaleTimeString()}` : "Waiting for data"}</span>
+          <span className="orders-refresh-status">{refreshConfig.enabled ? `● Auto refresh · ${refreshConfig.intervalMinutes}m` : "Auto refresh off"}</span>
+          <button type="button" className="btn btn--secondary" disabled={listQuery.isFetching || isManualRefreshing} aria-busy={listQuery.isFetching || isManualRefreshing} onClick={() => void refreshFromDatabase()}>{listQuery.isFetching || isManualRefreshing ? "Refreshing…" : "↻ Refresh"}</button>
+          <MonitoringColumnEditor view={orderColumnView} />
+        </div>
+      </header>
 
       <form
         className="orders-filter-panel"
@@ -1027,10 +1029,6 @@ export function OrdersPage() {
         }}
       >
         <div className="orders-filter-panel__heading">
-          <div>
-            <span>{draft.source === "historical" ? "Archive order search" : "Live order discovery"}</span>
-            <h2>{draft.source === "historical" ? "Search historical orders" : "Find the exact flow"}</h2>
-          </div>
           <div className="orders-source-switch" role="tablist" aria-label="Order data source">
             <button type="button" role="tab" aria-selected={draft.source === "today"} className={draft.source === "today" ? "is-active" : ""} onClick={() => changeSource("today")}><strong>Live</strong><span>DMA · up to 7 days</span></button>
             <button type="button" role="tab" aria-selected={draft.source === "historical"} className={draft.source === "historical" ? "is-active" : ""} onClick={() => changeSource("historical")}><strong>Historical</strong><span>Arch_dma · up to 31 days</span></button>
@@ -1038,7 +1036,7 @@ export function OrdersPage() {
           <div className="orders-filter-panel__heading-actions">
             <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
             <button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={rows.length === 0} title="Export the rows visible on this page">
-              Export rows
+              Export page
             </button>
             <button type="button" className="btn btn--ghost" onClick={() => void handleExportAll()} disabled={isExporting} title="Export all orders matching the applied filters">
               {isExporting ? "Exporting…" : "Export all"}
@@ -1084,14 +1082,15 @@ export function OrdersPage() {
             className={`orders-filter-panel__toggle${advancedOpen ? " is-open" : ""}`}
             onClick={() => setAdvancedOpen((open) => !open)}
             aria-expanded={advancedOpen}
+            aria-controls="orders-advanced-filters"
           >
-            <span>More filters{activeScope.length ? ` · ${activeScope.length}` : ""}</span>
+            <span>Advanced filters{activeScope.length ? ` · ${activeScope.length}` : ""}</span>
             <i aria-hidden="true">⌄</i>
           </button>
         </div>
 
         {advancedOpen && (
-          <div className="orders-filter-panel__advanced">
+          <div id="orders-advanced-filters" className="orders-filter-panel__advanced">
             <label className="orders-filter-field">
               <span>Hub</span>
               <select value={draft.hubId} onChange={(event) => setDraft({ ...draft, hubId: event.target.value, b2bBrokerId: "" })}>
@@ -1114,7 +1113,7 @@ export function OrdersPage() {
               </select>
             </label>
             <label className="orders-filter-field">
-              <span>Bloomberg security</span>
+              <span>Bloomberg code</span>
               <input value={draft.securitySearch} onChange={(event) => setDraft({ ...draft, securitySearch: event.target.value })} placeholder="Bloomberg code" />
             </label>
             <label className="orders-filter-field">
@@ -1200,7 +1199,6 @@ export function OrdersPage() {
 
       {(
         <>
-          <MonitoringColumnEditor view={orderColumnView} />
           <DataTable
             sorting={sorting}
             onSortChange={(key, direction) => { setSorting({ key, direction }); setPage(1); setExpandedRowId(null); }}
