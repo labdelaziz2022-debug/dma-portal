@@ -105,7 +105,7 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
       s.SecurityID AS securityId,
       s.MarketID AS marketId,
       side.NameE AS direction,
-      ISNULL(codes.bloomberg, CONVERT(varchar(30), s.SecurityID)) AS bloomberg,
+      codes.bloomberg AS bloomberg,
       SUM(CONVERT(bigint, e.LastShares)) AS quantity,
       SUM(CONVERT(decimal(38, 6), e.LastShares) * CONVERT(decimal(38, 10), e.Price)) AS totalAmountLocalCurrency
     FROM DMA.Executions e
@@ -143,7 +143,7 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
       // grouping key instead of fabricating an account-master relationship.
       accountsBrokerId: numberValue(row.b2bBrokerId),
       accountsAdviserId: null,
-      bloomberg: textValue(row.bloomberg, textValue(row.securityId)),
+      bloomberg: textValue(row.bloomberg),
       securityId: numberValue(row.securityId),
       direction: textValue(row.direction).toLowerCase() === 'sell' ? 'Sell' : 'Buy',
       marketName: market?.code ?? marketCodeOf(marketId),

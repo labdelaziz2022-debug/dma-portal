@@ -527,18 +527,10 @@ export interface TopSecurityRow {
 }
 
 export interface AnalysisBaseRow {
-  b2bBroker: string;
-  rawCode: string;
-  market: string;
-  side: "buy" | "sell";
-  ib: string;
-  fundManager: string | null;
-  securityId: string;
-  executedQuantity: number;
-  executedUsd: number;
-  executedLocal: number;
-  localCurrency: string;
-  tradeDate: string;
+  broker:string; rawB2BrokerCode:string; b2bBrokerId:number;
+  bloomberg:string; securityId:number; direction:'Buy'|'Sell';
+  marketName:string; marketId:number; currencyCode:string;
+  totalAmountLocalCurrency:number; totalAmountUSD:number; quantity:number;
 }
 
 export interface RankedSecurityAmount {
@@ -576,6 +568,8 @@ export interface BrokerGroupingEntry {
 }
 
 export interface AnalysisBundle {
+  usdAvailable?: boolean;
+  fxBasis?: 'approved-snapshot'|'demo';
   /** Echoes which source this bundle was actually computed from — "today" (`dma`) or
    * "historical" (`arch_dma`). */
   source: "today" | "historical";

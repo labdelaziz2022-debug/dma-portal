@@ -14,7 +14,7 @@ export function usdValue(local:number,currency:string,rates:Record<string,unknow
   const rate=rates[currency];
   return typeof rate==='number'&&Number.isFinite(rate)&&rate>0?local/rate:null;
 }
-async function approvedRates():Promise<Record<string,unknown>> {
+export async function approvedRates():Promise<Record<string,unknown>> {
   const file=process.env.MARKET_USD_RATES_FILE;
   if(!file)return {};
   try{
