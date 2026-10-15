@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { MonitoringCardSnapshot } from '../api/types';
-import { rejectionBroker, rejectionValue } from '../lib/rejectionOrders';
-import { rejectionReason, rowTime } from '../lib/monitoringView';
+import { Link } from 'react-router-dom';
+import { rejectionOrdersPath } from '../lib/rejectionOrders';
+import { rowTime } from '../lib/monitoringView';
 export function isRejectionCard(card: MonitoringCardSnapshot): boolean {
  if (card.displayMode==='table') return false;
  if (card.displayMode==='rejection') return true;
@@ -27,7 +28,7 @@ export function MonitoringCardTable({card,rows,columns}:{card:MonitoringCardSnap
  const firstSeenByRow=useMemo(()=>new Map(card.rows.map((row,index)=>[row,card.rowFirstSeenAtUtc?.[index]])),[card.rows,card.rowFirstSeenAtUtc]);
  const summary=isRejectionCard(card);const visible=rows.slice(0,limit);
  return <><div className="monitor-alert-card__preview"><table>
-  <thead><tr>{summary?<><th className="monitor-rejection-age">Age (GMT)</th><th>Broker - Bloomberg code - Rejection</th></>:columns.map(column=><th key={column.key} style={{minWidth:column.width,width:column.width}}>{column.label||column.key}</th>)}</tr></thead>
-  <tbody>{visible.map((row,index)=><tr key={index}>{summary?<><td className="monitor-rejection-age" title="Elapsed age calculated from GMT (UTC) timestamps; first detection is used if no timestamp is returned">{rejectionAge(row,firstSeenByRow.get(row),now)}</td><td>{[rejectionBroker(row),rejectionValue(row, ['bloombergcode', 'bloomberg']) || 'Bloomberg code unavailable',rejectionReason(row)].filter(Boolean).join(' - ')||Object.entries(row).map(([key,value])=>`${key}: ${cell(value)}`).join(' · ')}</td></>:columns.map(column=><td key={column.key} style={{minWidth:column.width,width:column.width,maxWidth:column.width}}>{cell(row[column.key])}</td>)}</tr>)}</tbody>
+  <thead><tr>{summary && <th className="monitor-rejection-age">Age (UTC)</th>}{columns.map(column=><th key={column.key} style={{minWidth:column.width,width:column.width}}>{column.label||column.key}</th>)}{summary && <th>Related orders</th>}</tr></thead>
+  <tbody>{visible.map((row,index)=><tr key={index}>{summary && <td className="monitor-rejection-age">{rejectionAge(row,firstSeenByRow.get(row),now)}</td>}{columns.map(column=><td key={column.key} style={{minWidth:column.width,width:column.width,maxWidth:column.width}}>{cell(row[column.key])}</td>)}{summary && <td>{rejectionOrdersPath(row, []) ? <Link onClick={event => event.stopPropagation()} to={rejectionOrdersPath(row, [])!}>View orders ↗</Link> : <span title="The query must return broker, security and side">Missing match fields</span>}</td>}</tr>)}</tbody>
  </table></div>{rows.length>limit&&<button type="button" className="btn btn--secondary" onClick={event=>{event.stopPropagation();setLimit(current=>current+100);}}>Show 100 more ({limit} of {rows.length})</button>}</>;
 }

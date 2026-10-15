@@ -7445,3 +7445,19 @@ button, input, select, textarea { font-family:var(--font-body); }
 .data-table td { font-size:14px !important; line-height:1.5; }
 input:not([type=checkbox]):not([type=radio]),select,textarea { font-size:14px; }
 button:focus-visible,a:focus-visible,summary:focus-visible {outline:3px solid #128566;outline-offset:3px;}
+
+/* Calm monitoring workspace, preserving alert controls and full text. */
+.monitor-alert-grid { grid-template-columns: repeat(2,minmax(0,1fr)); align-items:start; gap:20px; }
+.monitor-alert-card { border-radius:12px; box-shadow:none; background:var(--color-surface,#fff); }
+.monitor-alert-card__title { min-height:0; margin:8px 0; }
+.monitor-alert-card__count { min-width:32px; font-size:23px; }
+.monitor-alert-card__preview { max-height:420px; border:0; }
+.monitor-alert-card__preview th, .monitor-alert-card__preview td { white-space:normal; overflow-wrap:anywhere; text-overflow:clip; overflow:visible; padding:10px; }
+.monitor-alert-card__preview th { background:#f4f6f9; color:#44546b; }
+.monitor-alert-card__state { margin:10px 0; }
+.monitor-card-schedule, .monitor-live-status { color:#617086; font-size:12px; line-height:1.6; }
+.monitor-filter-disclosure { margin:10px 0; }
+.monitor-filter-disclosure > summary { width:fit-content; cursor:pointer; }
+.monitor-filter-disclosure[open] > summary { margin-bottom:10px; }
+.monitor-alert-card__actions { background:transparent; border-top:1px solid #e9edf2; }
+@media(max-width:1100px) { .monitor-alert-grid { grid-template-columns:minmax(0,1fr); } }

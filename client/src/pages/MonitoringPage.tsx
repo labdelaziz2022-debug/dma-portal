@@ -4,7 +4,7 @@ import { MonitoringColumnEditor, MonitoringRejectionFilters, useMonitoringColumn
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { refreshAllMonitoringCards } from "../api/screens/monitoring";
+import { refreshAllMonitoringCards, refreshMonitoringCard } from "../api/screens/monitoring";
 import { fetchUserSettings, updateUserSettings } from "../api/screens/userSettings";
 import { queryKeys } from "../api/queryKeys";
 import type { MonitoringAlertEvent, MonitoringCardSnapshot, MonitoringSeverity } from "../api/types";
@@ -32,6 +32,17 @@ function relativeTime(value: string | null): string {
   return new Date(value).toLocaleString();
 }
 
+function monitorStatus(card: MonitoringCardSnapshot): string {
+  if (!card.monitoringEnabled) return "Monitoring paused";
+  const clock = new Date().toISOString().slice(11,16);
+  const within = card.activeFromUtc <= card.activeToUtc
+    ? clock >= card.activeFromUtc && clock <= card.activeToUtc
+    : clock >= card.activeFromUtc || clock <= card.activeToUtc;
+  if (!within) return "Outside active hours";
+  if (card.updatedAtUtc && Date.now() - Date.parse(card.updatedAtUtc) > Math.max(card.refreshSeconds * 3000, 60000)) return "Check overdue — query may be delayed";
+  return `Monitoring on · every ${card.refreshSeconds}s`;
+}
+
 function newestEvent(events: readonly MonitoringAlertEvent[]): MonitoringAlertEvent | undefined {
   return [...events].sort((left, right) => right.createdAtUtc.localeCompare(left.createdAtUtc))[0];
 }
@@ -40,7 +51,7 @@ export function MonitoringPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { cards, events, pendingEvents, isLoading, desktopPermission, requestDesktopPermission, acknowledge, mute } = useMonitoringAlerts();
+  const { cards, events, pendingEvents, isLoading, pollingError, desktopPermission, requestDesktopPermission, acknowledge, mute } = useMonitoringAlerts();
   const [rejectionFilters, setRejectionFilters] = useState({ ...emptyRejectionFilters });
   const allRows = cards.flatMap(card => card.rows);
   const allColumns = [...new Set(cards.flatMap(card => card.columns))];
@@ -90,6 +101,8 @@ export function MonitoringPage() {
   };
   const refreshMutation = useMutation({ mutationFn: refreshAllMonitoringCards, onSuccess: invalidate });
 
+  const cardRefresh = useMutation({ mutationFn: refreshMonitoringCard, onSuccess: invalidate });
+
   const eventsByCard = useMemo(() => {
     const grouped = new Map<string, MonitoringAlertEvent[]>();
     for (const event of pendingEvents) grouped.set(event.cardId, [...(grouped.get(event.cardId) ?? []), event]);
@@ -133,7 +146,7 @@ export function MonitoringPage() {
 
   return (
     <div className={pendingEvents.length > 0 ? "monitor-page monitor-page--alerting" : "monitor-page"}>
-      <ScreenHeader title="Alert Inbox" lastUpdatedUtc={latestUpdate} isRefreshing={refreshMutation.isPending} onRefresh={() => refreshMutation.mutate()}>
+      <ScreenHeader title="Monitoring cards" lastUpdatedUtc={latestUpdate} isRefreshing={refreshMutation.isPending} onRefresh={() => refreshMutation.mutate()}>
         <div className="monitor-header-actions">
           <Badge tone={pendingEvents.length > 0 ? "bad" : "good"}>{pendingEvents.length > 0 ? `${pendingEvents.length} alerts need action` : "No new alerts"}</Badge>
           <button type="button" className="btn btn--ghost" onClick={() => void requestDesktopPermission()}>
@@ -149,7 +162,7 @@ export function MonitoringPage() {
         <div><strong>{cards.length}</strong><span>Cards watched</span></div>
       </section>
 
-      <section className="monitor-inbox-toolbar" aria-label="Alert filters">
+      <details className="monitor-filter-disclosure"><summary className="btn btn--secondary">Card filters · {filteredCards.length} shown</summary><section className="monitor-inbox-toolbar" aria-label="Alert filters">
         <div className="monitor-inbox-toolbar__title"><span>Cards</span><strong>{filteredCards.length} shown</strong></div>
         <label className="field monitor-inbox-toolbar__search"><span className="field__label">Find card</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title or card ID" /></label>
         <label className="field"><span className="field__label">Priority</span><select value={severity} onChange={(event) => setSeverity(event.target.value as MonitoringSeverity | "all")}><option value="all">All priorities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option></select></label>
@@ -158,9 +171,12 @@ export function MonitoringPage() {
         {isAdmin && <button type="button" className="btn btn--secondary" onClick={() => navigate("/access-control?section=monitoring")}>Manage notification rules</button>}
       </section>
 
+      </details>
       <MonitoringRejectionFilters rows={allRows} filters={rejectionFilters} onChange={setRejectionFilters} />
       <MonitoringColumnEditor view={columnView} />
-      {(refreshMutation.isError || settingsQuery.isError || settingsMutation.isError) && <ErrorBanner message="The alert inbox could not be fully synchronized. The latest loaded alerts are still shown." />}
+      <p className="monitor-live-status" role="status">{pollingError ? "Updates disconnected — retrying automatically" : "Live alert checks every 4 seconds"} · {cards.filter(card => card.monitoringEnabled).length}/{cards.length} monitors enabled · Card schedules use UTC</p>
+      {pollingError && <ErrorBanner message="Automatic alert updates are disconnected. Reconnecting automatically; displayed results may be stale." />}
+      {(refreshMutation.isError || cardRefresh.isError || settingsQuery.isError || settingsMutation.isError) && <ErrorBanner message="The alert inbox could not be fully synchronized. The latest loaded alerts are still shown." />}
       {isLoading && cards.length === 0 && <LoadingSkeleton rows={4} />}
       {!isLoading && cards.length === 0 && <EmptyState message="No monitoring cards are visible. An administrator can import cards from Access Control." />}
       {cards.length > 0 && filteredCards.length === 0 && <EmptyState message="No cards match these alert filters." />}
@@ -189,6 +205,7 @@ export function MonitoringPage() {
                 <span className="monitor-alert-card__stripe" />
                 <span className="monitor-alert-card__top"><small>CARD {card.id}</small><Badge tone={starred ? "bad" : severityTone(card.severity)}>{starred ? "★ Star order" : card.severity}</Badge></span>
                 <strong className="monitor-alert-card__title">{card.title}</strong>
+                <small className="monitor-card-schedule">{monitorStatus(card)} · {card.activeFromUtc}–{card.activeToUtc} UTC</small>
                 <span className={`monitor-alert-card__state${hasNewAlert || card.error ? " monitor-alert-card__state--alert" : ""}`}>
                   <b className="monitor-alert-card__count">{card.error ? "!" : card.effectiveRowCount.toLocaleString()}</b>
                   <span><strong>{card.error ? "Query error" : hasNewAlert ? "New values — acknowledge" : active ? thresholdReached ? "Acknowledged / baseline" : "Below threshold" : "Clear"}</strong><small>{hasNewAlert ? `${cardEvents.length} new alert${cardEvents.length === 1 ? "" : "s"}` : `threshold ${card.threshold}`}</small></span>
@@ -196,13 +213,12 @@ export function MonitoringPage() {
                 {card.error ? <p>{card.error}</p> : previewRows.length === 0 ? <p>No rows returned.</p> : <MonitoringCardTable card={card} rows={previewRows} columns={columns} />}
                 <span className="monitor-alert-card__meta"><span>{card.rowCount.toLocaleString()} rows</span><span>{mutedToday ? "Muted today" : relativeTime(card.updatedAtUtc)}</span><b>Open details →</b></span>
               </div>
-              {hasNewAlert && (
-                <footer className="monitor-alert-card__actions">
-                  <button type="button" className="btn btn--primary" onClick={() => void acknowledge(card.id)}>Acknowledge</button>
+              <footer className="monitor-alert-card__actions">
+                  <button type="button" className="btn btn--ghost" disabled={refreshMutation.isPending || cardRefresh.isPending} onClick={() => cardRefresh.mutate(card.id)}>Refresh</button>
+                  {hasNewAlert && <button type="button" className="btn btn--primary" onClick={() => void acknowledge(card.id)}>Acknowledge</button>}
                   <button type="button" className="btn btn--ghost" onClick={() => void mute(card.id, "once")}>Mute once</button>
                   <button type="button" className="btn btn--ghost" onClick={() => void mute(card.id, mutedToday ? "unmute" : "today")}>{mutedToday ? "Unmute" : "Mute today"}</button>
                 </footer>
-              )}
             </article>
           );
         })}

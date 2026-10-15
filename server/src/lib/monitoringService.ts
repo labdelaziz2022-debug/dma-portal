@@ -772,6 +772,10 @@ function schedulerTick(): void {
 export function startMonitoringScheduler(): void {
   if (schedulerStarted) return;
   schedulerStarted = true;
+  // Market-event cleanup must never block rejection detection.
+  schedulerTick();
+  schedulerTimer = setInterval(schedulerTick, 1000);
+  schedulerTimer.unref();
   schedulerStartup = getEnabledDmaMarkets()
     .then((enabledMarkets) => {
       state.events = state.events.filter(
@@ -783,12 +787,6 @@ export function startMonitoringScheduler(): void {
     })
     .catch((error: unknown) => {
       logOperationalError('monitoring_event_prune_failed', error);
-    })
-    .finally(() => {
-      if (!schedulerStarted) return;
-      schedulerTick();
-      schedulerTimer = setInterval(schedulerTick, 1000);
-      schedulerTimer.unref();
     });
 }
 

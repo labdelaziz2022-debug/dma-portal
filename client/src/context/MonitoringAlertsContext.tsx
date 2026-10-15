@@ -18,6 +18,7 @@ interface MonitoringAlertsContextValue {
   events: MonitoringAlertEvent[];
   pendingEvents: MonitoringAlertEvent[];
   isLoading: boolean;
+  pollingError: boolean;
   desktopPermission: NotificationPermission | "unsupported";
   requestDesktopPermission: () => Promise<void>;
   acknowledge: (cardId: string, eventId?: string) => Promise<void>;
@@ -92,6 +93,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     if (desktopPermission !== "granted") return;
     const unseen = pendingEvents.filter((event) => !event.muted && !seenEvents.current.has(`${user?.id}:${event.id}`));
     unseen.forEach((event) => {
+      try {
       const notification = new Notification(`${event.severity.toUpperCase()} · ${event.cardTitle}`, {
         body: `${monitoringRejectionLabel(event)} · ${event.newRowCount} new row${event.newRowCount === 1 ? "" : "s"}`,
         tag: event.id,
@@ -104,6 +106,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
       };
       activeNotifications.current.set(event.id, notification);
       seenEvents.current.add(`${user?.id}:${event.id}`);
+      } catch { /* Keep the in-app alert available if the OS blocks notifications. */ }
     });
     if (unseen.length > 0) saveSeenEvents(seenEvents.current);
   }, [desktopPermission, pendingEvents, user?.id]);
@@ -157,6 +160,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
         events,
         pendingEvents,
         isLoading: cardsQuery.isPending || eventsQuery.isPending,
+        pollingError: cardsQuery.isError || eventsQuery.isError,
         desktopPermission,
         requestDesktopPermission,
         acknowledge,

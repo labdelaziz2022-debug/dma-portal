@@ -182,7 +182,7 @@ export function MonitoringCardDetailPage() {
           <div className="monitor-card__data-scroll">
             <table className="data-table monitor-card__data-table">
               <thead><tr><th>Related orders</th>{columns.map((column) => <th key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }}>{column.label || column.key}</th>)}</tr></thead>
-              <tbody>{visibleRows.map((row, index) => <tr key={`${card.id}-${index}`} className={isNewRow(row) ? "monitor-rejection--unacknowledged" : undefined}><td>{ordersPath(row) ? <Link className="btn btn--secondary" to={ordersPath(row)!}>View matching orders</Link> : <span title="The query must return B2B broker, security and side. Named sides need to match the Orders scope.">Combination unavailable</span>}</td>{columns.map((column) => <td key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }} title={formatCell(row[column.key])}>{formatCell(row[column.key])}</td>)}</tr>)}</tbody>
+              <tbody>{visibleRows.map((row, index) => <tr key={`${card.id}-${index}`} className={isNewRow(row) ? "monitor-rejection--unacknowledged" : undefined}><td>{ordersPath(row) ? <Link className="btn btn--secondary" to={ordersPath(row)!}>View matching orders</Link> : <span title="The query must return B2B broker, security and side. Buy/Sell, B/S and FIX side values 1/2 are supported.">Missing broker, security or side</span>}</td>{columns.map((column) => <td key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }} title={formatCell(row[column.key])}>{formatCell(row[column.key])}</td>)}</tr>)}</tbody>
             </table>
           </div>
         </section>
