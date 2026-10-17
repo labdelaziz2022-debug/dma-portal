@@ -1,3 +1,4 @@
+import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters, OperationsExport } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
 import { useMemo, useState } from "react";
@@ -295,7 +296,7 @@ export function B2BrokerPage() {
           <Badge tone="good">Production DMA</Badge>
         </div>
 
-<OperationsFilters count={undefined}>
+<OperationsFilters count={results.length} active={describeActiveFilters(filters,{query:"Search",hubId:"Hub",status:"State",marketCodeType:"Code type"})} onReset={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);}}>
         <form
           className="ops-filter-panel ops-filter-panel--broker"
           onSubmit={(event) => {

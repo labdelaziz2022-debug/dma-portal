@@ -1,3 +1,4 @@
+import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
 import { useSearchParams } from "react-router-dom";
@@ -221,7 +222,7 @@ export function TasksPage() {
       <button type="button" className={view === "done" ? "is-active" : ""} onClick={() => setView("done")}><span>Completed</span><strong>{doneCount}</strong><small>Closed tasks</small></button>
     </section>
 
-<OperationsFilters label="Task filters" count={filtered.length}>
+<OperationsFilters label="Task filters" count={filtered.length} active={describeActiveFilters({search,assignee:assigneeFilter,priority:priorityFilter,view},{search:"Search",assignee:"Owner",priority:"Priority",view:"View"})} onReset={()=>{setSearch("");setAssigneeFilter("all");setPriorityFilter("all");setView("all");}}>
     <section className="tasks-toolbar">
       <div className="tasks-view-tabs" role="tablist">{(["all", "mine", "todo", "in-progress", "blocked", "done"] as TaskView[]).map((item) => <button key={item} type="button" className={view === item ? "is-active" : ""} onClick={() => setView(item)}>{viewLabel(item)}</button>)}</div>
       <label className="tasks-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, details or owner" /></label>

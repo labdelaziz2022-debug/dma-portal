@@ -1,3 +1,5 @@
+import { ActiveFilterSummary } from "../components/OperationsWorkspace";
+import { describeActiveFilters } from "../lib/filterSummary";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -140,6 +142,7 @@ export function AccountCodesPage() {
     </div>
     <div className="portal-action-row"><button type="submit" className="btn btn--primary" disabled={resultQuery.isFetching}>Search</button>{searchKind==='codes' && <><input type="file" hidden ref={fileInputRef} accept=".csv,.xlsx" onChange={e=>void readUpload(e)} /><button type="button" className="btn btn--secondary" disabled={isReadingFile} onClick={()=>fileInputRef.current?.click()}>Upload CSV / Excel</button></>}</div>
    </form>
+   {submitted && <ActiveFilterSummary filters={describeActiveFilters({...submitted,matchMode:submitted.matchMode==='exact'?'':submitted.matchMode},{market:'Market',accountCodeTypeId:'Code type',status:'Match status',resultSearch:'Result search',matchMode:'Matching'})} onReset={()=>{setMarket('all');setAccountCodeTypeId('');setStatus('all');setResultSearch('');setMatchMode('exact');setPage(1);setSubmitted({...submitted,market:'all',accountCodeTypeId:undefined,status:'all',resultSearch:'',matchMode:'exact',page:1});}}/>}
    {submitted && resultQuery.data && <section className="codes-reconciliation-summary" aria-label="Search summary" aria-busy={resultQuery.isFetching}>
     <article><strong>{resultQuery.data.summary.inputCount.toLocaleString()}</strong><span>{submitted.searchKind==='client'?'requested clients':'requested codes'}</span></article>
     <article className="is-good"><strong>{resultQuery.data.summary.foundInputCount.toLocaleString()}</strong><span>found</span></article>

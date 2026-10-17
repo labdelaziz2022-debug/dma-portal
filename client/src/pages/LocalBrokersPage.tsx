@@ -1,3 +1,4 @@
+import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters, OperationsExport, OperationsRecord } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
 import { useEffect, useMemo, useState } from "react";
@@ -159,7 +160,7 @@ export function LocalBrokersPage() {
         <article><span>Local brokers</span><strong>{formatNumber(localBrokers.length)}</strong><small>{rows.filter((row) => row.localBrokerSuspended).length} suspended</small></article>
       </section>
 
-<OperationsFilters count={filteredRows.length}>
+<OperationsFilters count={filteredRows.length} active={describeActiveFilters({market:markets.find(item=>String(item.id)===marketId)?.code,local:localBrokers.find(item=>String(item.id)===localBrokerId)?.code,broker:b2bBrokerId==="unassigned"?"Not assigned":b2bBrokers.find(item=>String(item.id)===b2bBrokerId)?.code,default:defaultFilter},{market:"Market",local:"Local broker",broker:"B2B broker",default:"DMA default"})} onReset={resetFilters}>
       <form className="local-brokers-filters" onSubmit={(event) => event.preventDefault()}>
         <div className="local-brokers-filters__heading"><span>Lookup filters</span><strong>{filteredRows.length} mappings shown</strong></div>
         <label><span>Market</span><select value={marketId} onChange={(event) => setMarketId(event.target.value)}><option value="">All markets</option>{markets.map((market) => <option key={market.id} value={market.id}>{market.code} · {market.name}</option>)}</select></label>

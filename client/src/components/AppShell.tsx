@@ -88,13 +88,13 @@ export function AppShell() {
             </svg>
           </button>
           <div className="app-shell__context">
-            <span className="app-shell__context-eyebrow">DMA workspace</span>
+            <span className="app-shell__context-eyebrow">DMA Portal</span>
             <span className="app-shell__context-page">{currentRoute?.label ?? "Control center"}</span>
           </div>
           <div className="app-shell__topbar-spacer" />
           <div className="app-shell__market-state">
             <span aria-hidden="true" />
-            Live workspace
+            Operations portal
           </div>
           <button type="button" className="quick-search__trigger" onClick={() => setSearchOpen(true)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -1,3 +1,4 @@
+import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
 import { useMemo, useRef, useState, type DragEvent } from "react";
@@ -268,7 +269,7 @@ export function FixParserPage() {
           {view === "messages" ? (
             <div className="fix-parser-layout">
               <section className="fix-message-browser">
-<OperationsFilters label="Message filters" count={filtered.length}>
+<OperationsFilters label="Message filters" count={filtered.length} active={describeActiveFilters({search,file:fileFilter,direction,messageType,sender,target,tag,tagValue:tag?tagValue:""},{search:"Search",file:"File",direction:"Direction",messageType:"Message",sender:"Sender",target:"Target",tag:"FIX tag",tagValue:"Tag value"})} onReset={resetFilters}>
                 <div className="fix-filter-bar">
                   <label className="fix-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search ClOrdID, symbol, account, text, or raw FIX…" /></label>
                   <label><span>File</span><select value={fileFilter} onChange={(event) => { setFileFilter(event.target.value); setPage(1); }}><option value="all">All files</option>{files.map((file) => <option key={file.fileName} value={file.fileName}>{file.fileName}</option>)}</select></label>

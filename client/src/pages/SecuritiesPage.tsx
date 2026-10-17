@@ -1,3 +1,4 @@
+import { describeActiveFilters } from "../lib/filterSummary";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { OperationsFilters, OperationsExport } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
@@ -172,7 +173,7 @@ export function SecuritiesPage() {
           </div>
         </div>
 
-<OperationsFilters count={totalCount}>
+<OperationsFilters count={totalCount} active={describeActiveFilters(filters,{query:"Identifier",marketId:"Market",currency:"Currency",status:"State",sellMode:"Trading control"})} onReset={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);setExpandedId(null);}}>
         <form
           className="ops-filter-panel ops-filter-panel--securities"
           onSubmit={(event) => {

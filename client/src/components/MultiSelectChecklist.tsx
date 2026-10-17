@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 interface MultiSelectChecklistProps {
   label: string;
   options: readonly string[];
@@ -28,6 +30,9 @@ export function MultiSelectChecklist({
   maxHeight = 160,
   variant = "list",
 }: MultiSelectChecklistProps) {
+  const [search,setSearch]=useState("");
+  const visibleOptions=options.filter(option=>option.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const optionSearch=options.length>6?<input className="portal-option-search" type="search" value={search} onChange={event=>setSearch(event.target.value)} aria-label={`Search ${label} options`} placeholder={`Find ${label.toLowerCase()}…`}/>:null;
   const allSelected = options.length > 0 && selected.length === options.length;
   const noneSelected = selected.length === 0;
 
@@ -46,6 +51,8 @@ export function MultiSelectChecklist({
           <span>{label}</span>
           <small>{selected.length} of {options.length}</small>
         </legend>
+        {optionSearch}
+        {search && <small>{visibleOptions.length} matching · existing selections kept</small>}
         <div className="filter-chips__options">
           <button
             type="button"
@@ -55,7 +62,7 @@ export function MultiSelectChecklist({
           >
             {allSelected ? "Clear all" : "Select all"}
           </button>
-          {options.map((option) => {
+          {visibleOptions.map((option) => {
             const active = selected.includes(option);
             return (
               <button
@@ -81,12 +88,14 @@ export function MultiSelectChecklist({
         {label}
         {noneSelected && <span className="multiselect__none-tag"> · none selected</span>}
       </p>
+      {optionSearch}
+      {search && <small>{visibleOptions.length} matching · existing selections kept</small>}
       <div className="multiselect__list" style={{ maxHeight }}>
         <label className="multiselect__option multiselect__option--all">
           <input type="checkbox" checked={allSelected} ref={(el) => { if (el) el.indeterminate = !allSelected && !noneSelected; }} onChange={toggleAll} />
           Select all
         </label>
-        {options.map((o) => (
+        {visibleOptions.map((o) => (
           <label className="multiselect__option" key={o}>
             <input type="checkbox" checked={selected.includes(o)} onChange={() => toggleOne(o)} />
             {o}

@@ -1,3 +1,5 @@
+import { ActiveFilterSummary } from "../components/OperationsWorkspace";
+import { describeActiveFilters } from "../lib/filterSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -684,6 +686,7 @@ export function PerformancePage() {
       </div>
 
       {bundle?.investigation && <p className="performance-sample-note">{formatNumber(bundle.investigation.evaluatedSamples)} evaluated samples · {formatNumber(bundle.investigation.validSamples)} valid RTT samples · {formatNumber(bundle.investigation.invalidSamples)} excluded from slowest ranking · Chart times: Cairo · Filter times: UTC</p>}
+      <ActiveFilterSummary filters={describeActiveFilters({markets:filters.marketServiceCodes.length===marketOptions.length?'':filters.marketServiceCodes.join(', ')||'None selected',hubs:filters.hubServiceCodes.length===hubOptions.length?'':filters.hubServiceCodes.join(', ')||'None selected',messages:filters.msgTypes.length===msgTypeOptions.length?'':filters.msgTypes.join(', ')||'None selected'},{markets:'Markets',hubs:'Hubs',messages:'Operations'})} onReset={resetFilters}/>
       <div className="performance-content">
 
           {activeIsError && (

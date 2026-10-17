@@ -1,3 +1,5 @@
+import { ActiveFilterSummary } from "../components/OperationsWorkspace";
+import { describeActiveFilters } from "../lib/filterSummary";
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchAnalysis } from '../api/screens/analysis';
@@ -70,6 +72,7 @@ export function AnalysisPage(){
     <button className="btn btn--primary" type="submit">Apply</button><button className="btn btn--ghost" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setSelection(null);}}>Reset</button>
    </div>
   </form>
+  <ActiveFilterSummary filters={describeActiveFilters({...applied,market:MARKETS.find(m=>String(m.id)===applied.marketId)?.name},{market:'Market',broker:'Broker',side:'Side',security:'Bloomberg'})} onReset={()=>{const next=defaults();setDraft(next);setApplied(next);setSelection(null);}}/>
   <p className="ta-basis">Gross executed value · buys + sells · {applied.source==='today'?'Today (UTC)':'Historical (UTC)'}{applied.source==='historical'?` · ${applied.fromDate} – ${applied.toDate}`:''} · {usdAvailable?'USD equivalent':'Local currency view'}{bundle?.fxBasis==='demo'?' · Demo data':bundle?.fxBasis==='approved-snapshot'?' · USD uses the current approved FX snapshot':''}</p>
   {query.isError&&<ErrorBanner message={query.error instanceof Error?query.error.message:'Trade analysis unavailable.'} onRetry={query.refresh}/>}
   {query.isPending&&<LoadingSkeleton variant="block"/>}

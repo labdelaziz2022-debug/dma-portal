@@ -1,3 +1,4 @@
+import { describeActiveFilters } from "../lib/filterSummary";
 import { Link } from "react-router-dom";
 import { OperationsFilters, OperationsExport, OperationsRecord } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
@@ -125,7 +126,7 @@ export function RouterPage() {
           <span className="ops-readonly-chip">Read only</span>
         </div>
 
-<OperationsFilters count={mappings.length}>
+<OperationsFilters count={mappings.length} active={describeActiveFilters(mappingParams,{query:"Search",router:"Router",b2bBrokerCode:"Broker",marketCodeType:"Code type",marketCode:"Market",targetSystem:"Target"})} onReset={()=>{setMappingDraft(EMPTY_MAPPINGS);setMappingParams(EMPTY_MAPPINGS);}}>
         <form
           className="ops-filter-panel ops-filter-panel--mapping"
           onSubmit={(event) => {
