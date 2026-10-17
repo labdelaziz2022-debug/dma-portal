@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidateSet('Install','Start')][string]$Mode)
+param([Parameter(Mandatory=$true)][ValidateSet('Install','Start')][string]$Mode, [switch]$Configure)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $root
@@ -8,13 +8,15 @@ function Run-Checked([string]$Program, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$Program failed with exit code $LASTEXITCODE." }
 }
 function Ask([string]$Label, [string]$Default) {
-    $value = Read-Host "$Label [$Default]"
+    $value = $Default
+    if ($Configure) { $value = Read-Host "$Label [$Default]" }
     if ([string]::IsNullOrWhiteSpace($value)) { $value = $Default }
-    if ([string]::IsNullOrWhiteSpace($value)) { throw "$Label is required. Run Install again." }
+    if ([string]::IsNullOrWhiteSpace($value)) { throw "$Label is missing. Set it in $configPath or run this script with -Mode Install -Configure once." }
     return $value.Trim()
 }
 function Ask-Optional([string]$Label, [string]$Default) {
-    $value = Read-Host "$Label [$Default]"
+    $value = $Default
+    if ($Configure) { $value = Read-Host "$Label [$Default]" }
     if ([string]::IsNullOrWhiteSpace($value)) { return $Default }
     if ($value.Trim() -eq '-') { return '' }
     return $value.Trim()
@@ -48,6 +50,7 @@ try {
         if ($old.PortalDatabase) { $portalDb = $old.PortalDatabase }
         if ($old.PortalServer) { $portalServer = $old.PortalServer }
         if ($old.SqlDriver) { $sqlDriver = $old.SqlDriver }
+        if (-not $Configure) { Write-Host 'Installing with saved settings and Windows environment defaults; no configuration prompts.' }
         $settings = [ordered]@{
             AdServer = Ask 'AD controller DNS name (LDAPS port 636)' $server
             AdDomain = Ask 'AD login domain' $domain
