@@ -128,6 +128,7 @@ export function SecuritiesPage() {
     <div className="ops-screen operations-workspace">
       <ScreenHeader
         title="DMA Securities"
+        error={searchQuery.isError}
         lastUpdatedUtc={searchQuery.data?.lastUpdatedUtc}
         isRefreshing={refreshing}
         onRefresh={() => {

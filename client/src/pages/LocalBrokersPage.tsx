@@ -147,6 +147,7 @@ export function LocalBrokersPage() {
     <div className="local-brokers-page operations-workspace">
       <ScreenHeader
         title="Local Brokers"
+        error={lookupQuery.isError||!!refreshError}
         lastUpdatedUtc={lookupQuery.data?.lastUpdatedUtc}
         isRefreshing={lookupQuery.isFetching || isRefreshing}
         onRefresh={() => void refreshFromDatabase()}

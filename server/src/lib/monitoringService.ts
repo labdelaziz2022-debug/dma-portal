@@ -1,3 +1,4 @@
+import { MonitoringNotificationGate, nativeIssueKey } from './monitoringNotificationGate';
 import { logOperationalError } from './logging';
 import { createRowEvaluator } from './monitoringRules';
 import { TaskLimiter } from './taskLimiter';
@@ -74,6 +75,7 @@ interface PersistedCardRuntime {
   initialized: boolean;
   fingerprints: string[];
   lastRunAtUtc: string | null;
+  lastSuccessfulAtUtc?: string | null;
   mutedUntilUtc: string | null;
   muteNext: boolean;
 }
@@ -116,6 +118,8 @@ interface CachedCardResult extends DynamicQueryResult {
 }
 
 export interface MonitoringCardSnapshot {
+  lastSuccessfulAtUtc: string | null;
+  lastAttemptAtUtc: string | null;
   displayMode?: 'auto' | 'rejection' | 'table';
   rowFirstSeenAtUtc?: string[];
   id: string;
@@ -353,6 +357,8 @@ function snapshotFor(card: ImportedMonitoringCard): MonitoringCardSnapshot {
     newRowCount: cached?.newRowCount ?? 0,
     truncated: cached?.truncated ?? false,
     updatedAtUtc: cached?.updatedAtUtc ?? runtime.lastRunAtUtc,
+    lastSuccessfulAtUtc: runtime.lastSuccessfulAtUtc ?? null,
+    lastAttemptAtUtc:runtime.lastRunAtUtc,
     error: cached?.error ?? null,
     initialized: runtime.initialized,
     muteNext: runtime.muteNext,
@@ -420,6 +426,7 @@ async function runCard(card: ImportedMonitoringCard): Promise<MonitoringCardSnap
     if (mutedOnce && newEntries.length) runtime.muteNext = false;
 
     const updatedAtUtc = new Date().toISOString();
+    runtime.lastSuccessfulAtUtc = updatedAtUtc;
     runtime.initialized = true;
     runtime.fingerprints = fingerprints;
     runtime.lastRunAtUtc = updatedAtUtc;
@@ -710,8 +717,12 @@ export function muteMonitoringCard(cardId: string, scope: MonitoringMuteScope): 
   return snapshotFor(card);
 }
 
+const nativeNotifications = new MonitoringNotificationGate();
+let lastBackgroundCritical = false;
+
 /** Notifications on the Windows API host work with the browser closed. */
 function showBackgroundNotification(event: MonitoringAlertEvent): void {
+  if(!nativeNotifications.allow(event))return;
   if (process.platform !== 'win32') return;
   let url: URL;
   try {
@@ -763,8 +774,13 @@ function schedulerTick(): void {
       void refreshMonitoringCard(card.id, false).catch(() => undefined);
     }
   }
-  if (now - lastBackgroundRingAt >= 4000 && pendingEvents().some((event) => !event.muted && event.alertMode === 'sound' && event.backgroundSound && event.acknowledgementMode !== 'individual')) {
+  nativeNotifications.retain(new Set(pendingEvents().map(nativeIssueKey)));
+  const critical=pendingEvents().some(event=>!event.muted&&(event.priority==='star'||event.severity==='critical'));
+  const soundInterval=critical?15000:60000;
+  if(!critical)lastBackgroundCritical=false;
+  if (((critical&&!lastBackgroundCritical)||now - lastBackgroundRingAt >= soundInterval) && pendingEvents().some((event) => !event.muted && event.alertMode === 'sound' && event.backgroundSound && event.acknowledgementMode !== 'individual')) {
     lastBackgroundRingAt = now;
+    lastBackgroundCritical=critical;
     ringBackgroundAlert();
   }
 }

@@ -1,3 +1,4 @@
+import { DataFreshness } from "../components/DataFreshness";
 import { ActiveFilterSummary } from "../components/OperationsWorkspace";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -592,7 +593,7 @@ export function PerformancePage() {
 
   return (
     <div className="performance-page">
-      <header className="performance-workspace-header"><div><h1>DMA Performance</h1><p>Throughput, round-trip latency and flow investigation</p></div><div className="performance-workspace-actions"><span>{activeLastUpdatedUtc ? `Updated ${new Date(activeLastUpdatedUtc).toLocaleTimeString()}` : 'Waiting for data'}</span><span>{isToday && refreshStatus.enabled ? `Auto refresh · ${refreshStatus.intervalMinutes}m` : 'Manual refresh'}</span><button type="button" className="btn btn--secondary" onClick={()=>void handleForceRefresh()} disabled={activeIsRefreshing || !hasUsableSelection}>{activeIsRefreshing?'Refreshing…':'↻ Refresh'}</button><button type="button" className="btn btn--secondary" onClick={exportOverview} disabled={!bundle}>Export summary</button></div></header>
+      <header className="performance-workspace-header"><div><h1>DMA Performance</h1><p>Throughput, round-trip latency and flow investigation</p></div><div className="performance-workspace-actions"><DataFreshness screenTitle={isToday?"DMA Performance":undefined} updatedAtUtc={activeLastUpdatedUtc} fetching={activeIsRefreshing} error={activeIsError||refreshFailure}/><span>{isToday && refreshStatus.enabled ? `Auto refresh · ${refreshStatus.intervalMinutes}m` : 'Manual refresh'}</span><button type="button" className="btn btn--secondary" onClick={()=>void handleForceRefresh()} disabled={activeIsRefreshing || !hasUsableSelection}>{activeIsRefreshing?'Refreshing…':'↻ Refresh'}</button><button type="button" className="btn btn--secondary" onClick={exportOverview} disabled={!bundle}>Export summary</button></div></header>
       <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
       {refreshFailure && <ErrorBanner message="Refresh failed. Displayed results may be stale; scheduled refresh will retry during active hours." onRetry={()=>void handleForceRefresh()} />}
 

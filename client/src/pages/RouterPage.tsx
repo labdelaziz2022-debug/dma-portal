@@ -84,6 +84,7 @@ export function RouterPage() {
     <div className="ops-screen operations-workspace">
       <ScreenHeader
         title="Inbound Router"
+        error={mappingsQuery.isError||referenceQuery.isError}
         lastUpdatedUtc={mappingsQuery.data?.lastUpdatedUtc}
         isRefreshing={refreshing}
         onRefresh={() => {

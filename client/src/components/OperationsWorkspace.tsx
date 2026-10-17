@@ -1,9 +1,10 @@
+import { DataFreshness } from "./DataFreshness";
 import { useId, useState, type ReactNode } from 'react';
 import { exportWorkspaceRows } from '../lib/workspaceExport';
 import './OperationsWorkspace.css';
 
-export function OperationsHeader({title,lastUpdatedUtc,isRefreshing,onRefresh,children}:{title:string;lastUpdatedUtc:string|null|undefined;isRefreshing:boolean;onRefresh:()=>void;children?:ReactNode}) {
- return <header className="operations-header"><div className="operations-header__main"><h1>{title}</h1><div><span>{lastUpdatedUtc?`Updated ${new Date(lastUpdatedUtc).toLocaleString()}`:'Waiting for data'}</span><button type="button" className="btn btn--secondary" onClick={onRefresh} disabled={isRefreshing} aria-busy={isRefreshing}>{isRefreshing?'Refreshing…':'↻ Refresh'}</button></div></div>{children}</header>;
+export function OperationsHeader({title,lastUpdatedUtc,isRefreshing,onRefresh,children,error}:{title:string;lastUpdatedUtc:string|null|undefined;isRefreshing:boolean;onRefresh:()=>void;children?:ReactNode;error?:boolean}) {
+ return <header className="operations-header"><div className="operations-header__main"><h1>{title}</h1><div><DataFreshness screenTitle={title} updatedAtUtc={lastUpdatedUtc} fetching={isRefreshing} error={error}/><button type="button" className="btn btn--secondary" onClick={onRefresh} disabled={isRefreshing} aria-busy={isRefreshing}>{isRefreshing?'Refreshing…':'↻ Refresh'}</button></div></div>{children}</header>;
 }
 /** Collapsing preserves mounted controls, draft values and active filters. */
 export function ActiveFilterSummary({filters,onReset}:{filters:readonly string[];onReset?:()=>void}) {

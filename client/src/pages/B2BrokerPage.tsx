@@ -254,6 +254,7 @@ export function B2BrokerPage() {
     <div className="ops-screen operations-workspace">
       <ScreenHeader
         title="B2Broker Workspace"
+        error={searchQuery.isError||detailQuery.isError}
         lastUpdatedUtc={detailQuery.data?.lastUpdatedUtc ?? searchQuery.data?.lastUpdatedUtc}
         isRefreshing={refreshing}
         onRefresh={() => {

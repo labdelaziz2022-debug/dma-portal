@@ -1,5 +1,5 @@
+import { DataFreshness } from "./DataFreshness";
 import type { ReactNode } from "react";
-import { formatLastUpdated } from "../lib/time";
 
 const SCREEN_DESCRIPTIONS: Record<string, string> = {
   Overview: "Live routing health, execution flow, and the metrics that need your attention.",
@@ -23,6 +23,7 @@ interface ScreenHeaderProps {
   isRefreshing: boolean;
   onRefresh: () => void;
   children?: ReactNode;
+  error?:boolean;
 }
 
 /** "Last updated · this page" + refresh button, per-screen. Always render
@@ -34,6 +35,7 @@ export function ScreenHeader({
   isRefreshing,
   onRefresh,
   children,
+  error,
 }: ScreenHeaderProps) {
   return (
     <div className="screen-header">
@@ -51,7 +53,7 @@ export function ScreenHeader({
             <span className="screen-header__updated-dot" aria-hidden="true" />
             <span>
               Live snapshot
-              <strong className="mono">{formatLastUpdated(lastUpdatedUtc)}</strong>
+              <DataFreshness screenTitle={title} updatedAtUtc={lastUpdatedUtc} fetching={isRefreshing} error={error}/>
             </span>
           </div>
           <button

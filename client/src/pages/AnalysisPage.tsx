@@ -1,3 +1,4 @@
+import { DataFreshness } from "../components/DataFreshness";
 import { ActiveFilterSummary } from "../components/OperationsWorkspace";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { useMemo, useState } from 'react';
@@ -58,7 +59,7 @@ export function AnalysisPage(){
  }
  let sweep=0;const gradient=markets.filter(m=>(usd.totals[m]??0)>0).map(m=>{const start=sweep;sweep+=(usd.totals[m]/Math.max(total,1))*100;return `${color(m)} ${start}% ${sweep}%`;}).join(',');
  return <div className="trade-analysis ta-workspace">
-  <header className="ta-workspace-header"><div><h1>DMA Trade Analysis</h1><p>Executed turnover · broker concentration · market exposure</p></div><div><span>{query.data?.lastUpdatedUtc?`Updated ${new Date(query.data.lastUpdatedUtc).toLocaleTimeString()}`:'Waiting for data'}</span><button className="btn btn--secondary" type="button" disabled={query.isRefreshing} onClick={query.refresh}>{query.isRefreshing?'Refreshing…':'↻ Refresh'}</button><button className="btn btn--secondary" type="button" disabled={!bundle} onClick={exportMatrix}>Export</button></div></header>
+  <header className="ta-workspace-header"><div><h1>DMA Trade Analysis</h1><p>Executed turnover · broker concentration · market exposure</p></div><div><DataFreshness screenTitle="DMA Trade Analysis" updatedAtUtc={query.data?.lastUpdatedUtc} fetching={query.isRefreshing} error={query.isError}/><button className="btn btn--secondary" type="button" disabled={query.isRefreshing} onClick={query.refresh}>{query.isRefreshing?'Refreshing…':'↻ Refresh'}</button><button className="btn btn--secondary" type="button" disabled={!bundle} onClick={exportMatrix}>Export</button></div></header>
   <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab}/>
   <form className="ta-workspace-filters" onSubmit={e=>{e.preventDefault();setApplied({...draft});setSelection(null);}}>
    <button type="button" className="btn btn--ghost" aria-expanded={filtersOpen} aria-controls="ta-filter-fields" onClick={()=>setFiltersOpen(open=>!open)}>Filters {filtersOpen?'▴':'▾'}{(applied.marketId||applied.broker||applied.side||applied.security)?' · Active':''}</button>

@@ -128,6 +128,7 @@ export function AccessControlPage() {
     <div className="access-page operations-workspace">
       <ScreenHeader
         title="Access Control"
+        error={matrixQuery.isError||groupsQuery.isError}
         lastUpdatedUtc={matrixQuery.data?.lastUpdatedUtc}
         isRefreshing={matrixQuery.isFetching}
         onRefresh={() => {

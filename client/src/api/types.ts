@@ -1071,6 +1071,8 @@ export interface UserSettings {
 }
 
 export interface MonitoringCardSnapshot {
+  lastSuccessfulAtUtc?: string | null;
+  lastAttemptAtUtc?: string | null;
   displayMode?: 'auto' | 'rejection' | 'table';
   rowFirstSeenAtUtc?: string[];
   id: string;

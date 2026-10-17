@@ -60,3 +60,10 @@ body :is(button,input,select,textarea) { font-family:var(--font-body); }
 .app-shell .app-shell__content .filter-chips__options { max-height:180px; overflow:auto; padding:4px; gap:8px; }
 .app-shell .app-shell__content .filter-chip { min-height:34px; font-size:13px; font-weight:500; border-radius:6px; }
 @media(max-width:650px) { .app-shell .app-shell__content :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]) { font-size:16px; } }
+.data-freshness { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; color:#456078; line-height:1.5; }
+.data-freshness>i { width:7px; height:7px; border-radius:50%; background:#8497a9; flex-shrink:0; }
+.data-freshness--good>i { background:#21855d; }
+.data-freshness--warn { color:#855c13; }.data-freshness--warn>i { background:#c38a23; }
+.data-freshness--bad { color:#aa3246; }.data-freshness--bad>i { background:#c33c51; }
+.data-freshness small { font-size:11px; color:inherit; }
+.notification-inbox-item>details { padding:8px 0; font-size:12px; }.notification-inbox-item>details>div { padding:8px 0; border-top:1px solid #e1e8ef; }

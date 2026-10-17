@@ -1,3 +1,4 @@
+import { DataFreshness } from "../components/DataFreshness";
 import { MonitoringColumnEditor, useMonitoringColumns } from "../components/MonitoringViewControls";
 import { useAuth } from "../context/AuthContext";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -1014,7 +1015,7 @@ export function OrdersPage() {
       <header className="orders-workspace-header">
         <h1>DMA Orders</h1>
         <div className="orders-workspace-header__actions">
-          <span className="orders-workspace-updated">{lastPage?.lastUpdatedUtc ? `Updated ${new Date(lastPage.lastUpdatedUtc).toLocaleTimeString()}` : "Waiting for data"}</span>
+          <DataFreshness screenTitle="DMA Orders" updatedAtUtc={lastPage?.lastUpdatedUtc} fetching={listQuery.isFetching||isManualRefreshing} error={listQuery.isError||!!refreshError}/>
           <span className="orders-refresh-status">{refreshConfig.enabled ? `● Auto refresh · ${refreshConfig.intervalMinutes}m` : "Auto refresh off"}</span>
           <button type="button" className="btn btn--secondary" disabled={listQuery.isFetching || isManualRefreshing} aria-busy={listQuery.isFetching || isManualRefreshing} onClick={() => void refreshFromDatabase()}>{listQuery.isFetching || isManualRefreshing ? "Refreshing…" : "↻ Refresh"}</button>
           <MonitoringColumnEditor view={orderColumnView} />

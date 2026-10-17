@@ -8,7 +8,7 @@ const ui=load('client/src/components/OperationsWorkspace.tsx',{'./OperationsWork
 const filters=render(React.createElement(ui.OperationsFilters,{count:3},React.createElement('input',{defaultValue:'Broker A',name:'broker'})));
 assert(filters.includes('<details'));assert(filters.includes(' open=""'));assert(filters.includes('Broker A'));assert(filters.includes('3 shown'));
 const record=render(React.createElement(ui.OperationsRecord,{row:{accountRule:'Account begins with ABC; preserve full long explanation',missing:null,enabled:false}}));assert(record.includes('Account begins with ABC; preserve full long explanation'));assert(record.includes('Not supplied'));assert(record.includes('No'));assert(!record.includes('undefined'));
-const header=render(React.createElement(ui.OperationsHeader,{title:'Routing',lastUpdatedUtc:null,isRefreshing:true,onRefresh(){}}));assert(header.includes('aria-busy="true"'));assert(header.includes('disabled'));assert(header.includes('Waiting for data'));
+const header=render(React.createElement(ui.OperationsHeader,{title:'Routing',lastUpdatedUtc:null,isRefreshing:true,onRefresh(){}}));assert(header.includes('aria-busy="true"'));assert(header.includes('disabled'));assert(header.includes('Loading'));
 // An unavailable execution query must not be rendered as an empty successful fill list.
 const order={orderId:123,orderTime:'2026-10-15T09:00:00Z',quantity:100,executedQuantity:50,price:10,market:'ADX',marketId:3,securityId:'101',bloombergCode:'TEST UH',b2bBroker:'Broker A',account:'ABC',orderStatus:'Partial',fixStatus:'Partial',orderType:'Buy',orderExpiryTerm:'Day'};
 let n=0;

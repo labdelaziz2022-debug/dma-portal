@@ -1,3 +1,4 @@
+import { groupMonitoringEvents, shouldNotifyIssue, type NotificationReceipt } from "../lib/notificationGroups";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,6 +20,7 @@ interface MonitoringAlertsContextValue {
   pendingEvents: MonitoringAlertEvent[];
   isLoading: boolean;
   pollingError: boolean;
+  lastSyncAtUtc:string|null;
   desktopPermission: NotificationPermission | "unsupported";
   requestDesktopPermission: () => Promise<void>;
   acknowledge: (cardId: string, eventId?: string) => Promise<void>;
@@ -53,6 +55,8 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const hasAccess = Boolean(user && canAccessScreen(user.role, "monitoring"));
+  const receipts = useRef(new Map<string,NotificationReceipt>());
+  const lastSound = useRef({at:0,critical:false});
   const seenEvents = useRef(loadSeenEvents());
   const activeNotifications = useRef(new Map<string, Notification>());
   const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | "unsupported">(
@@ -86,43 +90,43 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
   const cards = useMemo(() => loadedCards.map((card) => ({ ...card, pendingAlertCount: pendingEvents.filter((event) => event.cardId === card.id).length })), [loadedCards, pendingEvents]);
 
   useEffect(() => {
-    const pendingIds = new Set(pendingEvents.filter(event=>!event.muted).map((event) => event.id));
-    activeNotifications.current.forEach((notification, id) => {
-      if (!pendingIds.has(id)) { notification.close(); activeNotifications.current.delete(id); }
-    });
-    if (desktopPermission !== "granted") return;
-    const unseen = pendingEvents.filter((event) => !event.muted && !seenEvents.current.has(`${user?.id}:${event.id}`));
-    unseen.forEach((event) => {
-      try {
-      const notification = new Notification(`${event.severity.toUpperCase()} · ${event.cardTitle}`, {
-        body: `${monitoringRejectionLabel(event)} · ${event.newRowCount} new row${event.newRowCount === 1 ? "" : "s"}`,
-        tag: event.id,
-        requireInteraction: event.severity === "critical",
-      });
-      notification.onclick = () => {
-        window.focus();
-        window.location.assign(`/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`);
-        notification.close();
-      };
-      activeNotifications.current.set(event.id, notification);
-      seenEvents.current.add(`${user?.id}:${event.id}`);
-      } catch { /* Keep the in-app alert available if the OS blocks notifications. */ }
-    });
-    if (unseen.length > 0) saveSeenEvents(seenEvents.current);
+    const groups=groupMonitoringEvents(pendingEvents.filter(event=>!event.muted));
+    const pendingIds=new Set(groups.map(group=>`${user?.id}:${group.key}`));
+    activeNotifications.current.forEach((notification,key)=>{if(!pendingIds.has(key)){notification.close();activeNotifications.current.delete(key);}});
+    for(const key of receipts.current.keys())if(!pendingIds.has(key))receipts.current.delete(key);
+    if(desktopPermission!=="granted")return;
+    for(const group of groups){
+      const key=`${user?.id}:${group.key}`;
+      const unseen=group.events.filter(event=>!seenEvents.current.has(`${user?.id}:${event.id}`));
+      if(!unseen.length)continue;
+      if(!shouldNotifyIssue(receipts.current.get(key),group.rows,group.critical,Date.now())){
+        unseen.forEach(event=>seenEvents.current.add(`${user?.id}:${event.id}`));continue;
+      }
+      try{
+        const event=group.latest;
+        const notification=new Notification(`${group.critical?'CRITICAL':event.severity.toUpperCase()} · ${event.cardTitle}`,{body:`${monitoringRejectionLabel(event)} · ${group.rows} new rows across ${group.events.length} pending event(s)`,tag:`dma:${key}`,requireInteraction:group.critical});
+        notification.onclick=()=>{window.focus();window.location.assign(`/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`);notification.close();};
+        activeNotifications.current.get(key)?.close();activeNotifications.current.set(key,notification);
+        receipts.current.set(key,{at:Date.now(),rows:group.rows,critical:group.critical});
+        unseen.forEach(item=>seenEvents.current.add(`${user?.id}:${item.id}`));
+      }catch{/* The bell retains all events when desktop delivery is blocked. */}
+    }
+    saveSeenEvents(seenEvents.current);
   }, [desktopPermission, pendingEvents, user?.id]);
 
   useEffect(() => {
-    const needsBrowserSound = pendingEvents.some((event) => !event.muted && event.alertMode === "sound" && (!event.backgroundSound || event.acknowledgementMode === "individual"));
-    if (!needsBrowserSound) return;
-    const beep = () => playAlertBeep(pendingEvents.some(event => !event.muted && event.priority === 'star') ? 'star' : 'standard');
-    beep();
-    const timer = window.setInterval(beep, 4_000);
-    return () => window.clearInterval(timer);
+    const audible=pendingEvents.filter(event=>!event.muted&&event.alertMode==='sound'&&(!event.backgroundSound||event.acknowledgementMode==='individual'));
+    if(!audible.length){lastSound.current={at:0,critical:false};return;}
+    const critical=audible.some(event=>event.priority==='star'||event.severity==='critical');
+    if(!critical)lastSound.current.critical=false;
+    const beep=()=>{if((critical&&!lastSound.current.critical)||Date.now()-lastSound.current.at>=(critical?15000:60000)){playAlertBeep(critical?'star':'standard');lastSound.current={at:Date.now(),critical};}};
+    beep();const timer=window.setInterval(beep,1000);return()=>window.clearInterval(timer);
   }, [pendingEvents]);
 
   useEffect(() => {
     const notifications = activeNotifications.current;
-    return () => { notifications.forEach(notification=>notification.close());notifications.clear(); };
+    const notificationReceipts=receipts.current;
+    return () => { notifications.forEach(notification=>notification.close());notifications.clear();notificationReceipts.clear();lastSound.current={at:0,critical:false}; };
   }, [user?.id]);
 
   const requestDesktopPermission = useCallback(async () => {
@@ -161,6 +165,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
         pendingEvents,
         isLoading: cardsQuery.isPending || eventsQuery.isPending,
         pollingError: cardsQuery.isError || eventsQuery.isError,
+        lastSyncAtUtc:cardsQuery.dataUpdatedAt&&eventsQuery.dataUpdatedAt?new Date(Math.min(cardsQuery.dataUpdatedAt,eventsQuery.dataUpdatedAt)).toISOString():null,
         desktopPermission,
         requestDesktopPermission,
         acknowledge,

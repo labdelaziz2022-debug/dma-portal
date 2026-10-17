@@ -1,3 +1,4 @@
+import { DataFreshness } from "../components/DataFreshness";
 import { ActiveFilterSummary } from "../components/OperationsWorkspace";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -121,7 +122,7 @@ export function AccountCodesPage() {
 
 
  return <div className="codes-page">
-  <header className="codes-workspace-header"><h1>Clients &amp; Account Codes</h1><div><span>{(tab==='coverage' ? coverageQuery.data : resultQuery.data)?.lastUpdatedUtc ? `Updated ${new Date((tab==='coverage' ? coverageQuery.data : resultQuery.data)!.lastUpdatedUtc!).toLocaleTimeString()}` : 'Waiting for data'}</span><button type="button" className="btn btn--secondary" disabled={tab==='coverage' ? coverageQuery.isFetching : !submitted || resultQuery.isFetching} onClick={()=>void (tab==='coverage' ? coverageQuery.refetch() : resultQuery.refetch())}>{(tab==='coverage' ? coverageQuery.isFetching : resultQuery.isFetching) ? 'Refreshing…' : '↻ Refresh'}</button></div></header>
+  <header className="codes-workspace-header"><h1>Clients &amp; Account Codes</h1><div><DataFreshness updatedAtUtc={(tab==='coverage'?coverageQuery.data:resultQuery.data)?.lastUpdatedUtc} fetching={tab==='coverage'?coverageQuery.isFetching:resultQuery.isFetching} error={tab==='coverage'?coverageQuery.isError:resultQuery.isError}/><button type="button" className="btn btn--secondary" disabled={tab==='coverage' ? coverageQuery.isFetching : !submitted || resultQuery.isFetching} onClick={()=>void (tab==='coverage' ? coverageQuery.refetch() : resultQuery.refetch())}>{(tab==='coverage' ? coverageQuery.isFetching : resultQuery.isFetching) ? 'Refreshing…' : '↻ Refresh'}</button></div></header>
   <div className="codes-workspace-tabs" aria-label="Account workspace views"><button type="button" aria-pressed={tab==='reconcile'&&searchKind==='codes'} className={tab==='reconcile'&&searchKind==='codes'?'is-active':''} onClick={()=>{setTab('reconcile');setSearchKind('codes');}}>Code search<small>Codes → Client IDs</small></button><button type="button" aria-pressed={tab==='reconcile'&&searchKind==='client'} className={tab==='reconcile'&&searchKind==='client'?'is-active':''} onClick={()=>{setTab('reconcile');setSearchKind('client');}}>Client search<small>Client ID → All codes</small></button><button type="button" aria-pressed={tab==='coverage'} className={tab==='coverage'?'is-active':''} onClick={()=>setTab('coverage')}>Coverage<small>Review duplicate code slots</small></button></div>
   {actionError && <ErrorBanner message={actionError} />}
   {exportWarnings.map((warning,index)=><p key={index}>{warning}</p>)}

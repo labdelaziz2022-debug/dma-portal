@@ -1,3 +1,5 @@
+import { DataFreshness } from "../components/DataFreshness";
+import { inUtcWindow } from "../lib/dataFreshness";
 import { MonitoringCardTable } from "../components/MonitoringCardTable";
 import { emptyRejectionFilters, matchesRejection, newestRows, rowTime } from "../lib/monitoringView";
 import { MonitoringColumnEditor, MonitoringRejectionFilters, useMonitoringColumns } from "../components/MonitoringViewControls";
@@ -24,13 +26,6 @@ function severityTone(severity: MonitoringSeverity): BadgeTone {
   return "info";
 }
 
-function relativeTime(value: string | null): string {
-  if (!value) return "Waiting for first run";
-  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(value)) / 1000));
-  if (seconds < 60) return `${seconds}s ago`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  return new Date(value).toLocaleString();
-}
 
 function monitorStatus(card: MonitoringCardSnapshot): string {
   if (!card.monitoringEnabled) return "Monitoring paused";
@@ -211,7 +206,7 @@ export function MonitoringPage() {
                   <span><strong>{card.error ? "Query error" : hasNewAlert ? "New values — acknowledge" : active ? thresholdReached ? "Acknowledged / baseline" : "Below threshold" : "Clear"}</strong><small>{hasNewAlert ? `${cardEvents.length} new alert${cardEvents.length === 1 ? "" : "s"}` : `threshold ${card.threshold}`}</small></span>
                 </span>
                 {card.error ? <p>{card.error}</p> : previewRows.length === 0 ? <p>No rows returned.</p> : <MonitoringCardTable card={card} rows={previewRows} columns={columns} />}
-                <span className="monitor-alert-card__meta"><span>{card.rowCount.toLocaleString()} rows</span><span>{mutedToday ? "Muted today" : relativeTime(card.updatedAtUtc)}</span><b>Open details →</b></span>
+                <span className="monitor-alert-card__meta"><span>{card.rowCount.toLocaleString()} rows</span><span>{mutedToday ? "Muted today" : <DataFreshness updatedAtUtc={card.lastSuccessfulAtUtc===undefined?card.updatedAtUtc:card.lastSuccessfulAtUtc} error={!!card.error||pollingError} enabled={card.monitoringEnabled} intervalMs={card.refreshSeconds*1000} withinWindow={inUtcWindow(card.activeFromUtc,card.activeToUtc)}/>}</span><b>Open details →</b></span>
               </div>
               <footer className="monitor-alert-card__actions">
                   <button type="button" className="btn btn--ghost" disabled={refreshMutation.isPending || cardRefresh.isPending} onClick={() => cardRefresh.mutate(card.id)}>Refresh</button>

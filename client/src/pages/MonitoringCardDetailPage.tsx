@@ -1,3 +1,5 @@
+import { DataFreshness } from "../components/DataFreshness";
+import { inUtcWindow } from "../lib/dataFreshness";
 import "../components/OperationsWorkspace.css";
 import { emptyRejectionFilters, matchesRejection, newestRows } from "../lib/monitoringView";
 import { MonitoringColumnEditor, MonitoringRejectionFilters, useMonitoringColumns } from "../components/MonitoringViewControls";
@@ -150,6 +152,7 @@ export function MonitoringCardDetailPage() {
       </ScreenHeader>
 
       {pollingError && <ErrorBanner message="Automatic alert updates are disconnected. Retrying; displayed alerts may be stale."/>}
+      <DataFreshness updatedAtUtc={card.lastSuccessfulAtUtc===undefined?card.updatedAtUtc:card.lastSuccessfulAtUtc} error={!!card.error||pollingError} enabled={card.monitoringEnabled} intervalMs={card.refreshSeconds*1000} withinWindow={inUtcWindow(card.activeFromUtc,card.activeToUtc)}/>
       <div className="monitor-event-selector"><span>{card.monitoringEnabled?'Monitoring enabled':'Monitoring paused'} · every {card.refreshSeconds}s · Active {card.activeFromUtc}–{card.activeToUtc} UTC · Threshold {card.threshold}</span><label>Alert event<select aria-label="Select alert event" value={event?.id??''} onChange={e=>{const next=new URLSearchParams(searchParams);next.set('event',e.target.value);setSearchParams(next);}}>{!event&&<option value="">No events</option>}{events.filter(candidate=>candidate.cardId===cardId).sort((a,b)=>b.createdAtUtc.localeCompare(a.createdAtUtc)).map(candidate=><option key={candidate.id} value={candidate.id}>{new Date(candidate.createdAtUtc).toLocaleString()} · {candidate.newRowCount} rows · {candidate.acknowledgedAtUtc?'Acknowledged':'Pending'}</option>)}</select></label></div>
       <section className={`monitor-detail-alert${pending ? " monitor-detail-alert--active" : ""}`}>
         <div className="monitor-detail-alert__status"><span>{pending ? "Alert needs action" : "Latest card status"}</span><strong>{pending ? `${cardPendingEvents.length} unacknowledged alert${cardPendingEvents.length === 1 ? "" : "s"}` : "No pending alerts"}</strong><small>{event ? new Date(event.createdAtUtc).toLocaleString() : "No alert event selected"}</small></div>
