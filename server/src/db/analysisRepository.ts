@@ -2,7 +2,7 @@ import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError } from '../lib/errors';
 import { normalizeBrokerLabel } from '../mockData/b2brokers';
-import { dollarRates, marketCodeOf, markets } from '../mockData/reference';
+import { marketCodeOf, markets } from '../mockData/reference';
 import { getSqlPool, ordersDatabase, tradeAnalysisDatabase } from './sqlServer';
 
 export type AnalysisSource = 'today' | 'historical';
@@ -58,13 +58,25 @@ function quotedDatabase(name: string): string {
   return `[${name}]`;
 }
 
+/** Only quoted identifiers may enter the SQL text; values remain bound parameters. */
+function currencyRatesView(): string {
+  const configured = process.env.SQL_CURRENCY_RATES_VIEW?.trim();
+  if (!configured) throw new AppError(503, 'Configure SQL_CURRENCY_RATES_VIEW with the SQL currency-rate view used by Trade Analysis.');
+  const parts = configured.split('.').map(part => part.startsWith('[') && part.endsWith(']') ? part.slice(1, -1) : part);
+  if (parts.length < 2 || parts.length > 4 || parts.some(part => !/^[A-Za-z0-9_-]+$/.test(part))) {
+    throw new AppError(503, 'SQL_CURRENCY_RATES_VIEW must be a two-, three- or four-part SQL view name.');
+  }
+  return parts.map(part => `[${part}]`).join('.');
+}
+
 /**
- * Loads executed turnover from DMA (today) or Arch_dma (historical).
+ * Loads cumulative executed turnover and SQL-converted USD from DMA (today) or Arch_dma (historical).
  * The archive contains transactional rows but not every current lookup, so
  * broker/security/side reference values are resolved from the live DMA DB on
  * the same read-only availability-group listener.
  */
 export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promise<SqlAnalysisRow[]> {
+  const ratesView = currencyRatesView();
   const pool = await getSqlPool(tradeAnalysisDatabase(filters.source));
   const liveReferenceDb = quotedDatabase(ordersDatabase());
   const request = pool
@@ -73,9 +85,8 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
     .input('ToUtc', sql.VarChar(33), filters.toUtc.toISOString());
 
   const predicates = [
-    'e.OperationDate >= CONVERT(datetime2, @FromUtc, 127)',
-    'e.OperationDate < CONVERT(datetime2, @ToUtc, 127)',
-    'ISNULL(e.LastShares, 0) > 0'
+    'o.OrderDateTime >= CONVERT(datetime2, @FromUtc, 127)',
+    'o.OrderDateTime < CONVERT(datetime2, @ToUtc, 127)'
   ];
 
   if (filters.rawCode) {
@@ -106,15 +117,25 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
       s.MarketID AS marketId,
       side.NameE AS direction,
       codes.bloomberg AS bloomberg,
-      SUM(CONVERT(bigint, e.LastShares)) AS quantity,
-      SUM(CONVERT(decimal(38, 6), e.LastShares) * CONVERT(decimal(38, 10), e.Price)) AS totalAmountLocalCurrency
-    FROM DMA.Executions e
-    INNER JOIN DMA.Orders o ON o.OrderID = e.OrderID
+      c.ISOCode AS currencyCode,
+      cr.DollarRate AS dollarRate,
+      cr.rateCount AS rateCount,
+      SUM(CONVERT(decimal(38, 6), eq.CummulativeQuantity)) AS quantity,
+      SUM(CONVERT(decimal(38, 6), eq.CummulativeAmount)) AS totalAmountLocalCurrency,
+      SUM(CONVERT(decimal(38, 6), eq.CummulativeAmount) / NULLIF(cr.DollarRate, 0)) AS totalAmountUSD
+    FROM DMA.ExecutedQuantities eq
+    INNER JOIN DMA.Orders o ON o.OrderID = eq.OrderID
     INNER JOIN ${liveReferenceDb}.DMA.Securities s ON s.SecurityID = o.SecurityID
     INNER JOIN ${liveReferenceDb}.DMA.Markets enabledMarket
       ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1
     INNER JOIN ${liveReferenceDb}.DMA.B2BBrokers b ON b.B2BBrokerID = o.B2BBrokerID
     INNER JOIN ${liveReferenceDb}.DMA._OrderSide side ON side._OrderSideID = o.OrderSideID
+    INNER JOIN ${liveReferenceDb}.DMA.Currencies c ON c.CurrencyID = o.CurrencyID
+    OUTER APPLY (
+      SELECT COUNT_BIG(*) AS rateCount, MIN(CONVERT(decimal(28, 12), rates.DollarRate)) AS DollarRate
+      FROM ${ratesView} rates
+      WHERE rates.shortnamee = c.ISOCode COLLATE Arabic_CI_AI
+    ) cr
     OUTER APPLY (
       SELECT MAX(sc.Value) AS bloomberg
       FROM ${liveReferenceDb}.DMA.SecurityCodes sc
@@ -123,15 +144,19 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
     ) codes
     WHERE ${predicates.join('\n      AND ')}
     GROUP BY
-      b.Code, b.B2BBrokerID, s.SecurityID, s.MarketID, side.NameE, codes.bloomberg
+      b.Code, b.B2BBrokerID, s.SecurityID, s.MarketID, side.NameE, codes.bloomberg, c.ISOCode, cr.DollarRate, cr.rateCount
+    HAVING SUM(eq.CummulativeAmount) > 0
     OPTION (RECOMPILE)
   `);
 
   let rows = result.recordset.map((row): SqlAnalysisRow => {
     const marketId = numberValue(row.marketId);
     const market = markets.find((item) => item.marketId === marketId);
-    const currencyCode = market?.currencyCode ?? 'USD';
-    const dollarRate = dollarRates[currencyCode] ?? 1;
+    const currencyCode = textValue(row.currencyCode);
+    const dollarRate = numberValue(row.dollarRate);
+    if (numberValue(row.rateCount) !== 1 || dollarRate <= 0 || row.totalAmountUSD == null || !Number.isFinite(Number(row.totalAmountUSD))) {
+      throw new AppError(503, 'Trade Analysis SQL currency rates are missing, duplicated or invalid for the selected turnover.');
+    }
     const totalAmountLocalCurrency = numberValue(row.totalAmountLocalCurrency);
     const rawB2BrokerCode = textValue(row.rawB2BrokerCode, '—');
     return {
@@ -151,7 +176,7 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
       currencyCode,
       dollarRate,
       totalAmountLocalCurrency,
-      totalAmountUSD: dollarRate > 0 ? totalAmountLocalCurrency / dollarRate : 0,
+      totalAmountUSD: numberValue(row.totalAmountUSD),
       quantity: numberValue(row.quantity)
     };
   });
@@ -177,6 +202,7 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
 }
 
 export function asTradeAnalysisDatabaseError(error: unknown): AppError {
+  if (error instanceof AppError) return error;
   logOperationalError('Trade Analysis SQL Server query failed:', error);
   return new AppError(503, 'The live Trade Analysis database is temporarily unavailable.');
 }

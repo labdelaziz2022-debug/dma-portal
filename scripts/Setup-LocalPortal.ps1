@@ -64,6 +64,9 @@ try {
         if ($settings.PortalDatabase) {
             $settings.PortalServer = Ask-Optional 'Portal database SQL server (blank = same as Orders SQL server)' $portalServer
         }
+        # Persist the local SQL view identifier without publishing company infrastructure in source.
+        $settings.SqlCurrencyRatesView = $env:SQL_CURRENCY_RATES_VIEW
+        if (-not $settings.SqlCurrencyRatesView -and $old.SqlCurrencyRatesView) { $settings.SqlCurrencyRatesView = $old.SqlCurrencyRatesView }
         # A login pasted by mistake must not become the configured NetBIOS domain.
         $settings.AdDomain = ($settings.AdDomain -split '\\')[0]
         $settings.AdServer = $settings.AdServer -replace '^\\\\',''
@@ -100,6 +103,7 @@ try {
         $env:Authentication__Ldap__CertificateFolder = $settings.CertificateFolder
         $env:SQL_SERVER = $settings.SqlServer
         $env:SQL_DATABASE = $settings.SqlDatabase
+        if (-not $env:SQL_CURRENCY_RATES_VIEW -and $settings.SqlCurrencyRatesView) { $env:SQL_CURRENCY_RATES_VIEW = $settings.SqlCurrencyRatesView }
         $fxFile = Join-Path $env:LOCALAPPDATA 'DMA-Portal\usd-rates.json'
         if (-not $env:MARKET_USD_RATES_FILE -and (Test-Path -LiteralPath $fxFile)) { $env:MARKET_USD_RATES_FILE = $fxFile }
         $env:SQL_DRIVER = 'ODBC Driver 18 for SQL Server'

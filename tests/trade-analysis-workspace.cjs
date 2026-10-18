@@ -10,19 +10,19 @@ function page(available){
 const html=page(true);assert(html.includes('Market concentration'));assert(html.includes('Top 3 share'));assert(html.includes('40.0%'));assert(html.includes('60.0%'));assert(html.includes('100.0%'));assert(html.includes('aria-controls="ta-filter-fields"'));assert(html.includes('Broker / client list'));assert(!html.includes('undefined'));
 const unavailable=page(false);assert(unavailable.includes('USD totals and concentration are hidden'));assert(unavailable.includes('Cross-currency totals and shares are omitted'));assert(!unavailable.includes('60.0%'));assert(unavailable.includes('3,000'));assert(unavailable.includes('EGP'));
 (async()=>{
- let rates={EGP:50,AED:3.7};
+
  const router=load('server/src/routes/analysis.ts',{
  '../db':{db:{}},'../middleware/requireScreen':{requireScreen:()=>()=>{}},
  '../lib/entitlements':{requireAuthenticatedUser:()=>({role:'admin',entitlements:{desks:['saudi']}}),describeScope:()=>({}),applySaudiWall:rows=>rows},
  '../lib/cache':{REPORTING_TTL_MS:0,cache:{getOrSet:(_key,_ttl,fn)=>fn()},TtlCache:{hashFilters:()=>''}},
  '../db/sqlServer':{tradeAnalysisUseSqlServer:()=>true},
  '../db/analysisRepository':{asTradeAnalysisDatabaseError:e=>e,findTradeAnalysisRows:async()=>[{broker:'A',rawB2BrokerCode:'A',b2bBrokerId:1,accountsBrokerId:1,accountsAdviserId:null,bloomberg:'TEST',securityId:1,direction:'Buy',marketName:'EGX',marketId:1,currencyCode:'EGP',totalAmountLocalCurrency:500,totalAmountUSD:999,dollarRate:1,quantity:20}]},
- '../db/marketMetricsRepository':{approvedRates:async()=>rates,usdValue:(amount,ccy,r)=>ccy==='USD'?amount:typeof r[ccy]==='number'&&r[ccy]>0?amount/r[ccy]:null},
+ '../db/marketMetricsRepository':{approvedRates:async()=>{throw new Error('Trade analysis must not read external FX rates');}},
  '../mockData/securities':{findSecurity:()=>undefined}
  }).analysisRouter;
  const layer=router.stack.find(layer=>layer.route?.path==='/analysis'),handler=layer.route.stack.at(-1).handle;
  async function request(){let value;await handler({query:{}},{json:body=>{value=body}},e=>{throw e});return value.data[0];}
- let result=await request();assert.equal(result.usdAvailable,true);assert.equal(result.overview.grandTotalUsd,10);assert.equal(result.base[0].totalAmountUSD,10);
- rates={};result=await request();assert.equal(result.usdAvailable,false);assert.equal(result.turnoverMatrixLocal[0].totalTurnover,500);assert.equal(result.overview.grandTotalUsd,0);
- console.log('Passed: advanced trade summaries, currency-safe local table, missing FX suppression, approved live USD conversion and full local turnover retention.');
+ let result=await request();assert.equal(result.usdAvailable,true);assert.equal(result.overview.grandTotalUsd,999);assert.equal(result.base[0].totalAmountUSD,999);assert.equal(result.fxBasis,'sql-query');
+ result=await request();assert.equal(result.usdAvailable,true);assert.equal(result.turnoverMatrixLocal[0].totalTurnover,500);assert.equal(result.overview.grandTotalUsd,999);
+ console.log('Passed: advanced trade summaries, currency-safe local table, missing USD suppression, SQL-provided USD preservation and full local turnover retention.');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,0 +1,36 @@
+const assert = require('node:assert/strict');
+const load = require('./helpers/load-ts.cjs');
+(async () => {
+ const previous = process.env.SQL_CURRENCY_RATES_VIEW;
+ process.env.SQL_CURRENCY_RATES_VIEW = '[TEST-LINK].[Rates-Db].dbo.LatestRates';
+ let query, bindings = {}, records = [{rawB2BrokerCode:'JPMO1', b2bBrokerId:1, securityId:2, marketId:1, direction:'Buy', bloomberg:'TEST EY', currencyCode:'EGP', dollarRate:50, rateCount:1, quantity:100, totalAmountLocalCurrency:5000, totalAmountUSD:123.45}];
+ const request = {input(key, type, value){bindings[key]=value;return this;}, async query(sql){query=sql;return {recordset:records};}};
+ const {findTradeAnalysisRows} = load('server/src/db/analysisRepository.ts', {
+  './sqlServer':{getSqlPool:async()=>({request:()=>request}), ordersDatabase:()=> 'DMA', tradeAnalysisDatabase:s=>s==='historical'?'Arch_dma':'DMA'}
+ });
+ try {
+ const filters={source:'historical', fromUtc:new Date('2026-10-01T00:00:00Z'), toUtc:new Date('2026-10-02T00:00:00Z'), rawCode:'JPMO1', marketId:1, direction:'Buy', securitySearch:'TEST',excludeSaudiMarket:true};
+ const [row]=await findTradeAnalysisRows(filters);
+ assert.equal(row.totalAmountUSD,123.45); // Must not recalculate 5000 / 50 = 100.
+ assert.equal(row.currencyCode,'EGP'); assert.equal(row.dollarRate,50); assert.equal(row.quantity,100);
+ assert(query.includes('FROM DMA.ExecutedQuantities eq'));
+ assert(query.includes('eq.CummulativeAmount) / NULLIF(cr.DollarRate, 0)'));
+ assert(query.includes('eq.CummulativeQuantity'));
+ assert(query.includes('o.OrderDateTime >= CONVERT(datetime2, @FromUtc, 127)'));
+ assert(query.includes('FROM [TEST-LINK].[Rates-Db].[dbo].[LatestRates] rates'));
+ assert(query.includes('rates.shortnamee = c.ISOCode COLLATE Arabic_CI_AI'));
+ assert(query.includes('c.CurrencyID = o.CurrencyID'));
+ assert(query.includes('b.Code = @RawCode')&&query.includes('s.MarketID <> 14'));
+ assert.equal(bindings.FromUtc, filters.fromUtc.toISOString()); assert.equal(bindings.RawCode,'JPMO1');
+ assert(!/DROP|INTO\s+\[|DMA\.Executions\b/.test(query));
+ for(const patch of [{rateCount:2},{rateCount:0},{dollarRate:0},{totalAmountUSD:null}]){
+  records=[{...records[0],rateCount:1,dollarRate:50,totalAmountUSD:123.45,...patch}];
+  await assert.rejects(()=>findTradeAnalysisRows(filters),/rates are missing, duplicated or invalid/);
+ }
+ process.env.SQL_CURRENCY_RATES_VIEW='dbo.Rates;DROP TABLE Orders';
+ await assert.rejects(()=>findTradeAnalysisRows(filters),/SQL view name/);
+ delete process.env.SQL_CURRENCY_RATES_VIEW;
+ await assert.rejects(()=>findTradeAnalysisRows(filters),/Configure SQL_CURRENCY_RATES_VIEW/);
+ console.log('Passed: cumulative SQL turnover, query USD preservation, rate validation, parameterized filters and safe configurable view.');
+ } finally { if(previous===undefined) delete process.env.SQL_CURRENCY_RATES_VIEW;else process.env.SQL_CURRENCY_RATES_VIEW=previous; }
+})().catch(error=>{console.error(error);process.exitCode=1;});

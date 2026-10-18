@@ -569,7 +569,7 @@ export interface BrokerGroupingEntry {
 
 export interface AnalysisBundle {
   usdAvailable?: boolean;
-  fxBasis?: 'approved-snapshot'|'demo';
+  fxBasis?: 'approved-snapshot'|'sql-query'|'demo';
   /** Echoes which source this bundle was actually computed from — "today" (`dma`) or
    * "historical" (`arch_dma`). */
   source: "today" | "historical";

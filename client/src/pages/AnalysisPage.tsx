@@ -74,10 +74,10 @@ export function AnalysisPage(){
    </div>
   </form>
   <ActiveFilterSummary filters={describeActiveFilters({...applied,market:MARKETS.find(m=>String(m.id)===applied.marketId)?.name},{market:'Market',broker:'Broker',side:'Side',security:'Bloomberg'})} onReset={()=>{const next=defaults();setDraft(next);setApplied(next);setSelection(null);}}/>
-  <p className="ta-basis">Gross executed value · buys + sells · {applied.source==='today'?'Today (UTC)':'Historical (UTC)'}{applied.source==='historical'?` · ${applied.fromDate} – ${applied.toDate}`:''} · {usdAvailable?'USD equivalent':'Local currency view'}{bundle?.fxBasis==='demo'?' · Demo data':bundle?.fxBasis==='approved-snapshot'?' · USD uses the current approved FX snapshot':''}</p>
+  <p className="ta-basis">Gross executed value · buys + sells · {applied.source==='today'?'Today (UTC)':'Historical (UTC)'}{applied.source==='historical'?` · ${applied.fromDate} – ${applied.toDate}`:''} · {usdAvailable?'USD equivalent':'Local currency view'}{bundle?.fxBasis==='demo'?' · Demo data':bundle?.fxBasis==='sql-query'?' · USD supplied by the SQL query':''}</p>
   {query.isError&&<ErrorBanner message={query.error instanceof Error?query.error.message:'Trade analysis unavailable.'} onRetry={query.refresh}/>}
   {query.isPending&&<LoadingSkeleton variant="block"/>}
-  {bundle&&!usdAvailable&&<ErrorBanner message="Approved USD rates are missing or older than 48 hours for part of this selection. USD totals and concentration are hidden; local-currency turnover remains available."/>}
+  {bundle&&!usdAvailable&&<ErrorBanner message="USD values are unavailable for part of this selection. USD totals and concentration are hidden; local-currency turnover remains available."/>}
   {bundle&&<div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
    <section className="ta-workspace-kpis" aria-label="Executed turnover summary">
     <article className="ta-turnover-hero"><span>Executed turnover · USD</span><strong>{usdAvailable?formatUsdCompact(total):'—'}</strong><small>Buy {usdAvailable?formatUsdCompact(buy):'—'} · Sell {usdAvailable?formatUsdCompact(sell):'—'}</small>{usdAvailable&&total>0&&<div className="ta-side-bar"><span style={{width:`${buy/total*100}%`}}>Buy {share(buy)}</span><span style={{width:`${sell/total*100}%`}}>Sell {share(sell)}</span></div>}</article>

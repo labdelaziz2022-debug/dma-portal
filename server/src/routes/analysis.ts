@@ -7,7 +7,6 @@
  * don't refetch per tab, compute in one handler and return a bundle").
  * `nin-report` mirrors `05-security-nin-report.sql`.
  */
-import { approvedRates, usdValue } from '../db/marketMetricsRepository';
 import { Router } from 'express';
 import { db } from '../db';
 import { requireScreen } from '../middleware/requireScreen';
@@ -387,18 +386,9 @@ analysisRouter.get('/analysis', requireScreen('analysis'), async (req, res, next
     const cacheKey = `analysis:bundle:${user.role}:${user.entitlements.desks.join(',')}:${TtlCache.hashFilters(req.query as Record<string, unknown>)}`;
     const bundle = await cache.getOrSet(cacheKey, REPORTING_TTL_MS, async () => {
       const loaded = await loadBaseRows(req.query as AnalysisFilters, user);
-      let rows = loaded.rows;
-      let usdAvailable = true;
-      if (tradeAnalysisUseSqlServer()) {
-        const rates = await approvedRates();
-        rows = rows.map(row => {
-          const usd = usdValue(row.totalAmountLocalCurrency, row.currencyCode, rates);
-          if (usd === null) usdAvailable = false;
-          return {...row, totalAmountUSD:usd ?? 0};
-        });
-      }
+      const rows = loaded.rows;
       const derived = buildBundle(rows);
-      return { ...derived, base: rows, source:loaded.source, range:loaded.range, usdAvailable, fxBasis:tradeAnalysisUseSqlServer()?'approved-snapshot':'demo' };
+      return { ...derived, base: rows, source:loaded.source, range:loaded.range, usdAvailable:true, fxBasis:tradeAnalysisUseSqlServer()?'sql-query':'demo' };
     });
     const { range, ...rest } = bundle;
     res.json(
