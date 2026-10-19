@@ -60,8 +60,10 @@ function quotedDatabase(name: string): string {
 
 /** Only quoted identifiers may enter the SQL text; values remain bound parameters. */
 function currencyRatesView(): string {
-  const configured = process.env.SQL_CURRENCY_RATES_VIEW?.trim();
-  if (!configured) throw new AppError(503, 'Configure SQL_CURRENCY_RATES_VIEW with the SQL currency-rate view used by Trade Analysis.');
+  // Same live SQL source as the established Trade Analysis report. Overrides
+  // support other deployments without making this existing source opt-in.
+  const configured = process.env.SQL_CURRENCY_RATES_VIEW?.trim()
+    || '[EGY-BROKDBN3].[Brok-H].dbo.VW_BS_LatestCurrencyRates';
   const parts = configured.split('.').map(part => part.startsWith('[') && part.endsWith(']') ? part.slice(1, -1) : part);
   if (parts.length < 2 || parts.length > 4 || parts.some(part => !/^[A-Za-z0-9_-]+$/.test(part))) {
     throw new AppError(503, 'SQL_CURRENCY_RATES_VIEW must be a two-, three- or four-part SQL view name.');
