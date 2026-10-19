@@ -93,7 +93,7 @@ export function RouterPage() {
         }}
       />
 
-      <div className="operations-result-actions"><OperationsExport rows={mappings} filename="dma-router.csv" /></div>
+      <div className="operations-result-actions routing-page-links"><Link className="btn btn--secondary" to="/router/rules">Routing Rules</Link><Link className="btn btn--secondary" to="/router/brokers">B2B Brokers</Link><OperationsExport rows={mappings} filename="dma-router.csv" /></div>
       <section className="ops-kpi-grid" aria-label="Inbound routing summary">
         <article className="ops-kpi ops-kpi--accent">
           <span>Route mappings</span>

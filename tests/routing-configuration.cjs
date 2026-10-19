@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
+(async()=>{
+ let queries=[],params={},fail=false,committed=0,rolledBack=0;
+ const sourceSets=[[{brokerCode:'ABC',securityIdentifierTypeId:8,marketIdentifierTypeId:4,hubId:9}],[{excludeSaudi:1}],[{marketId:1,marketCode:'EG'},{marketId:14,marketCode:'SA'}]];
+ const request=()=>({input(name,_type,value){params[name]=value;return this},async query(query){queries.push(query);if(query.includes('SELECT DISTINCT Code AS brokerCode'))return{recordsets:sourceSets};if(fail)throw Object.assign(new Error('stale'),{number:50010});return{recordset:[{changed:1,inserted:2}]}}});
+ const transaction={begin:async level=>assert.equal(typeof level,'number'),request,commit:async()=>committed++,rollback:async()=>rolledBack++};
+ const repository=load('server/src/db/routingRulesRepository.ts',{'./sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request,transaction:()=>transaction})}});
+ const previousFlag=process.env.ROUTING_WRITES_ENABLED;delete process.env.ROUTING_WRITES_ENABLED;
+ assert.equal(repository.routingWritesEnabled(),true);process.env.ROUTING_WRITES_ENABLED='false';assert.equal(repository.routingWritesEnabled(),false);process.env.ROUTING_WRITES_ENABLED='true';assert.equal(repository.routingWritesEnabled(),true);
+ if(previousFlag===undefined)delete process.env.ROUTING_WRITES_ENABLED;else process.env.ROUTING_WRITES_ENABLED=previousFlag;
+ assert.equal(repository.routerForHub(4010),'RorIn');assert.equal(repository.routerForHub(9),'BlpIn');assert.equal(repository.routerForHub(10),'FdsIn');assert.throws(()=>repository.routerForHub(999));assert.throws(()=>repository.routerDatabase('RorIn; DROP TABLE x'));
+ const rule={brokerCode:'ABC',marketCode:'EG',securityCode:'-1',accountCode:'-1',targetSystemId:3,handleInstruction:2};
+ assert.throws(()=>repository.validateRoutingRecord('rules',{...rule,targetSystemId:9}));
+ assert.throws(()=>repository.validateRoutingRecord('brokers',{brokerId:-1}));
+ await repository.editRoutingRecord('BlpIn','rules',rule,{...rule,targetSystemId:2});
+ assert.equal(committed,1);assert.equal(params.new_targetSystemId,2);assert.ok(queries.at(-1).includes('WITH (UPDLOCK,HOLDLOCK)'));assert.ok(queries.at(-1).includes('COUNT_BIG(*)'));assert.ok(!queries.at(-1).includes("'ABC'"),'Values must be parameters');
+ fail=true;await assert.rejects(repository.editRoutingRecord('BlpIn','rules',rule,rule),e=>e.status===409);assert.equal(rolledBack,1);fail=false;
+ const expectedSource=await repository.routingBrokerSource(102472);
+ await assert.rejects(repository.createRoutingRules({brokerId:102472,targetSystemId:3,marketIds:[1],expectedSource:{}}),e=>e.status===409);
+ const created=await repository.createRoutingRules({brokerId:102472,targetSystemId:3,marketIds:[1,14],expectedSource});
+ assert.equal(created.router,'BlpIn');assert.equal(created.inserted,2);assert.equal(params.Code0,'EG');assert.equal(params.Code1,undefined,'Saudi must be excluded');assert.ok(queries.at(-1).includes('NOT EXISTS'));assert.ok(queries.at(-1).includes('TargetSystemID<>@Target'));
+ console.log('Passed: router allowlist, validation, parameterized transaction edits, stale-write rollback, source-change rejection, Saudi exclusion and duplicate/conflict guards.');
+})().catch(e=>{console.error(e);process.exitCode=1});

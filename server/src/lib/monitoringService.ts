@@ -770,7 +770,9 @@ function schedulerTick(): void {
     if (!card.monitoringEnabled || !isWithinWindow(card)) continue;
     const runtime = runtimeFor(card.id);
     const lastRun = runtime.lastRunAtUtc ? Date.parse(runtime.lastRunAtUtc) : 0;
-    if (!inFlight.has(card.id) && now - lastRun >= card.refreshSeconds * 1000) {
+    // Results are memory-only; a persisted timestamp cannot make an empty
+    // post-restart cache fresh. Also recover if the host clock moved backwards.
+    if (!inFlight.has(card.id) && (!resultCache.has(card.id) || !Number.isFinite(lastRun) || lastRun > now || now - lastRun >= card.refreshSeconds * 1000)) {
       void refreshMonitoringCard(card.id, false).catch(() => undefined);
     }
   }

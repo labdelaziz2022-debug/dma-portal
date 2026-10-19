@@ -54,6 +54,7 @@ export function MultiSelectChecklist({
         {optionSearch}
         {search && <small>{visibleOptions.length} matching · existing selections kept</small>}
         <div className="filter-chips__options">
+          {search && visibleOptions.length===0 && <span className="workspace-no-options" role="status">No matching options. Your selections are unchanged.</span>}
           <button
             type="button"
             className={`filter-chip filter-chip--all${allSelected ? " filter-chip--active" : ""}`}
@@ -91,6 +92,7 @@ export function MultiSelectChecklist({
       {optionSearch}
       {search && <small>{visibleOptions.length} matching · existing selections kept</small>}
       <div className="multiselect__list" style={{ maxHeight }}>
+        {search && visibleOptions.length===0 && <span className="workspace-no-options" role="status">No matching options. Your selections are unchanged.</span>}
         <label className="multiselect__option multiselect__option--all">
           <input type="checkbox" checked={allSelected} ref={(el) => { if (el) el.indeterminate = !allSelected && !noneSelected; }} onChange={toggleAll} />
           Select all

@@ -54,6 +54,15 @@ export function MonitoringPage() {
   const [search, setSearch] = useState("");
   const [severity, setSeverity] = useState<MonitoringSeverity | "all">("all");
   const [stateFilter, setStateFilter] = useState<CardStateFilter>("all");
+  const [compact, setCompact] = useState(() => {
+    try { return localStorage.getItem("dma-portal.monitoring.layout") !== "expanded"; }
+    catch { return true; }
+  });
+  const changeLayout = (next: boolean) => {
+    setCompact(next);
+    try { localStorage.setItem("dma-portal.monitoring.layout", next ? "compact" : "expanded"); }
+    catch { /* Layout preferences are optional. */ }
+  };
   const settingsReadyRef = useRef(false);
   const savedResultFiltersRef = useRef<Awaited<ReturnType<typeof fetchUserSettings>>["data"][number]["monitoringView"]["resultFilters"]>([]);
   const isAdmin = user?.role === "admin";
@@ -162,6 +171,7 @@ export function MonitoringPage() {
         <label className="field monitor-inbox-toolbar__search"><span className="field__label">Find card</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title or card ID" /></label>
         <label className="field"><span className="field__label">Priority</span><select value={severity} onChange={(event) => setSeverity(event.target.value as MonitoringSeverity | "all")}><option value="all">All priorities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option></select></label>
         <label className="field"><span className="field__label">Show</span><select value={stateFilter} onChange={(event) => setStateFilter(event.target.value as CardStateFilter)}><option value="all">All cards</option><option value="alerting">Alerts only</option><option value="healthy">Clear only</option><option value="muted">Muted</option><option value="error">Query errors</option></select></label>
+        <button type="button" className="btn btn--ghost" disabled={!search && severity === "all" && stateFilter === "all"} onClick={() => { setSearch(""); setSeverity("all"); setStateFilter("all"); }}>Reset card filters</button>
 
         {isAdmin && <button type="button" className="btn btn--secondary" onClick={() => navigate("/access-control?section=monitoring")}>Manage notification rules</button>}
       </section>
@@ -176,7 +186,8 @@ export function MonitoringPage() {
       {!isLoading && cards.length === 0 && <EmptyState message="No monitoring cards are visible. An administrator can import cards from Access Control." />}
       {cards.length > 0 && filteredCards.length === 0 && <EmptyState message="No cards match these alert filters." />}
 
-      <section className="monitor-alert-grid" aria-label="Monitoring cards">
+      <div className="monitor-layout-toolbar"><span>{filteredCards.length} of {cards.length} cards</span><div className="monitor-layout-switch" role="group" aria-label="Card layout"><button type="button" aria-pressed={compact} onClick={() => changeLayout(true)}>Compact</button><button type="button" aria-pressed={!compact} onClick={() => changeLayout(false)}>Expanded</button></div></div>
+      <section className={`monitor-alert-grid${compact ? " monitor-alert-grid--compact" : ""}`} aria-label="Monitoring cards">
         {filteredCards.map((card) => {
           const cardEvents = eventsByCard.get(card.id) ?? [];
           const event = newestEvent(cardEvents);
@@ -205,7 +216,7 @@ export function MonitoringPage() {
                   <b className="monitor-alert-card__count">{card.error ? "!" : card.effectiveRowCount.toLocaleString()}</b>
                   <span><strong>{card.error ? "Query error" : hasNewAlert ? "New values — acknowledge" : active ? thresholdReached ? "Acknowledged / baseline" : "Below threshold" : "Clear"}</strong><small>{hasNewAlert ? `${cardEvents.length} new alert${cardEvents.length === 1 ? "" : "s"}` : `threshold ${card.threshold}`}</small></span>
                 </span>
-                {card.error ? <p>{card.error}</p> : previewRows.length === 0 ? <p>No rows returned.</p> : <MonitoringCardTable card={card} rows={previewRows} columns={columns} />}
+                {card.error ? <p>{card.error}</p> : previewRows.length === 0 ? <p>No rows returned.</p> : <MonitoringCardTable card={card} rows={previewRows} columns={columns} previewLimit={compact ? 3 : undefined} />}
                 <span className="monitor-alert-card__meta"><span>{card.rowCount.toLocaleString()} rows</span><span>{mutedToday ? "Muted today" : <DataFreshness updatedAtUtc={card.lastSuccessfulAtUtc===undefined?card.updatedAtUtc:card.lastSuccessfulAtUtc} error={!!card.error||pollingError} enabled={card.monitoringEnabled} intervalMs={card.refreshSeconds*1000} withinWindow={inUtcWindow(card.activeFromUtc,card.activeToUtc)}/>}</span><b>Open details →</b></span>
               </div>
               <footer className="monitor-alert-card__actions">

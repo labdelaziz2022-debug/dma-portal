@@ -69,8 +69,8 @@ export function Sidebar({ isOpen, onNavigate, collapsed = false }: SidebarProps)
         <div className="sidebar__secure-state">
           <span className="sidebar__live-dot" aria-hidden="true" />
           <div>
-            <strong>Secure connection</strong>
-            <span>Monitoring active</span>
+            <strong>{user?'Signed in':'Workspace'}</strong>
+            <span>DMA operations</span>
           </div>
         </div>
         <div className="sidebar__user">

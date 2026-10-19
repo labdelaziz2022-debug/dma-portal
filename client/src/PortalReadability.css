@@ -67,3 +67,91 @@ body :is(button,input,select,textarea) { font-family:var(--font-body); }
 .data-freshness--bad { color:#aa3246; }.data-freshness--bad>i { background:#c33c51; }
 .data-freshness small { font-size:11px; color:inherit; }
 .notification-inbox-item>details { padding:8px 0; font-size:12px; }.notification-inbox-item>details>div { padding:8px 0; border-top:1px solid #e1e8ef; }
+
+/* Keep labels outside controls so text scaling cannot make them overlap. */
+.app-shell .app-shell__content .orders-filter-field {
+  display:flex; flex-direction:column; gap:6px; min-width:0;
+}
+.app-shell .app-shell__content .orders-filter-field > span {
+  position:static; display:block; pointer-events:auto; line-height:1.4;
+  white-space:normal; overflow-wrap:anywhere;
+}
+.app-shell .app-shell__content :is(.orders-filter-field input,.orders-filter-field select) {
+  height:auto; min-height:42px; padding:9px 12px;
+}
+.app-shell .app-shell__content :is(.orders-filter-field select,.field select) { padding-right:32px; }
+.app-shell .app-shell__content :is(.orders-filter-panel__main,.orders-filter-panel__advanced,.ops-filter-panel,.local-brokers-filters,.monitor-inbox-toolbar,.codes-search-filters,.performance-filter-panel__controls) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));
+  gap:14px 16px; align-items:end; min-width:0;
+}
+.app-shell .app-shell__content :is(.orders-filter-panel__main,.orders-filter-panel__advanced,.ops-filter-panel,.local-brokers-filters,.monitor-inbox-toolbar,.codes-search-filters,.performance-filter-panel__controls) > * {
+  min-width:0; max-width:100%;
+}
+.app-shell .app-shell__content :is(.orders-filter-search,.monitor-inbox-toolbar__search) { grid-column:auto; }
+.app-shell .app-shell__content .orders-filter-search input { min-height:42px; height:auto; padding:9px 12px 9px 38px; }
+.app-shell .app-shell__content :is(.field,.performance-filter-group,.filter-chips,.multiselect) { min-width:0; }
+.app-shell .app-shell__content :is(.field__label,.multiselect__label,.filter-chips legend) {
+  white-space:normal; overflow-wrap:anywhere; line-height:1.4;
+}
+.app-shell .app-shell__content :is(.filter-chips legend,.multiselect__label) { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; }
+.app-shell .app-shell__content :is(.filter-chips__options,.ops-filter-panel__actions,.performance-filter-panel__actions,.orders-filter-panel__heading-actions) { display:flex; flex-wrap:wrap; gap:8px; }
+.app-shell .app-shell__content :is(.filter-chip,.multiselect__option) {
+  height:auto; white-space:normal; overflow-wrap:anywhere; line-height:1.45; text-align:left;
+}
+.app-shell .app-shell__content .multiselect__option { display:flex; align-items:flex-start; gap:8px; padding:8px; }
+.app-shell .app-shell__content .multiselect__option input { margin-top:2px; }
+.app-shell .app-shell__content .filter-chip__check { flex-shrink:0; }
+.app-shell .app-shell__content :is(.orders-filter-panel__heading,.performance-filter-panel__header) { flex-wrap:wrap; gap:12px; }
+.app-shell .app-shell__content .data-table__filter-row th { min-width:160px; }
+.app-shell .app-shell__content .order-column-filter { min-height:36px; height:auto; padding:7px 10px; line-height:1.4; }
+.app-shell .app-shell__content select.order-column-filter { padding-right:28px; }
+.app-shell .app-shell__content .operations-filters > summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.app-shell .app-shell__content .monitor-filter-disclosure > summary { max-width:100%; white-space:normal; background:#f1f5fa; color:#304b69; border:1px solid var(--portal-line); box-shadow:none; }
+.app-shell .app-shell__content .monitor-filter-disclosure[open] > summary { margin-bottom:12px; }
+.monitor-inbox-toolbar__title { display:none; }
+
+/* Compact cards retain alert state and actions; full results live in details. */
+.monitor-layout-toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin:12px 0; color:var(--portal-muted); font-size:13px; }
+.routing-page-links { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:14px 0; }
+.routing-page-links [aria-current=page] { background:#e0f2eb; border-color:#78baa4; color:#105c45; }
+.routing-notice { padding:12px 16px; border:1px solid #dfd4b5; border-radius:7px; background:#fff8e8; color:#705824; font-size:13px; }
+.routing-create,.routing-preview { padding:20px; margin-top:18px; border:1px solid var(--portal-line); border-radius:10px; background:white; }
+.routing-markets { display:flex; flex-wrap:wrap; gap:10px; padding:14px; margin:16px 0; border:1px solid var(--portal-line); border-radius:7px; }
+.routing-markets label { display:flex; align-items:center; gap:8px; padding:6px; font-size:13px; }
+.routing-editor::backdrop { background:#11263a80; }
+.routing-editor { width:min(760px,90vw); max-height:85vh; overflow:auto; padding:24px; background:white; color:var(--portal-text); border:1px solid var(--portal-line); border-radius:12px; box-shadow:0 20px 80px #11263a40; }
+.routing-editor-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.local-broker-manage { display:flex; flex-wrap:wrap; gap:6px; min-width:220px; }
+.app-shell .app-shell__content .local-broker-manage .btn { min-height:32px; padding:6px 9px; font-size:12px; }
+.local-broker-default-toggle { display:flex; flex-direction:row; align-items:center; gap:9px; grid-column:1/-1; padding:12px 0; }
+.local-broker-success { padding:12px 16px; border:1px solid #afd5c3; border-radius:7px; background:#e9f7ef; color:#245e45; }
+.local-broker-help { color:var(--portal-muted); font-size:13px; line-height:1.6; }
+.local-broker-unassigned small { display:block; color:var(--portal-muted); font-size:11px; }
+.local-brokers-market-strip .local-broker-default-conflict { border-color:#d1a24f; background:#fff7e8; }
+.local-brokers-filters__heading { display:none; }
+.app-shell .app-shell__content .local-brokers-filters > label { display:flex; flex-direction:column; gap:6px; min-width:0; font-size:13px; }
+.monitor-layout-switch { display:inline-flex; padding:3px; border:1px solid var(--portal-line); border-radius:8px; background:#edf2f7; }
+.monitor-layout-switch button { min-height:36px; padding:7px 14px; border:0; border-radius:5px; background:transparent; color:var(--portal-muted); cursor:pointer; font-size:13px; }
+.monitor-layout-switch button[aria-pressed=true] { background:#fff; color:var(--portal-text); box-shadow:0 1px 3px #21334b1a; font-weight:600; }
+.app-shell .app-shell__content .monitor-alert-grid--compact {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:12px; align-items:start;
+}
+.monitor-alert-grid--compact .monitor-alert-card { min-width:0; border-radius:9px; }
+.monitor-alert-grid--compact .monitor-alert-card__open { padding:12px 12px 10px 16px; }
+.monitor-alert-grid--compact .monitor-alert-card__title { font-size:15px; line-height:1.4; margin:6px 0; }
+.monitor-alert-grid--compact .monitor-card-schedule { display:block; font-size:11px; overflow-wrap:anywhere; }
+.monitor-alert-grid--compact .monitor-alert-card__state { margin:8px 0; padding:7px 8px; }
+.monitor-alert-grid--compact .monitor-alert-card__state > span > strong { font-size:13px; }
+.monitor-alert-grid--compact .monitor-alert-card__count { font-size:24px; }
+.app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card__preview { max-height:180px; margin:8px 0; overflow:auto; border:1px solid var(--portal-line); border-radius:6px; }
+.app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card__preview :is(th,td) { padding:6px 8px; font-size:12px !important; line-height:1.4; white-space:nowrap; }
+.monitor-alert-grid--compact .monitor-alert-card__preview :is(th,td):last-child { min-width:140px; }
+.monitor-preview-count { display:block; color:var(--portal-muted); font-size:11px; line-height:1.5; }
+.monitor-alert-grid--compact .monitor-alert-card__meta { flex-wrap:wrap; font-size:11px; gap:6px 10px; }
+.monitor-alert-grid--compact .monitor-alert-card__meta b { font-size:12px; }
+.monitor-alert-grid--compact .monitor-alert-card__actions { padding:8px; gap:4px; }
+.app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card__actions .btn { min-height:34px; padding:6px 8px; font-size:12px; }
+@media(max-width:650px) {
+  .app-shell .app-shell__content :is(.orders-filter-panel__main,.orders-filter-panel__advanced,.ops-filter-panel,.local-brokers-filters,.monitor-inbox-toolbar,.codes-search-filters,.performance-filter-panel__controls) { grid-template-columns:minmax(0,1fr); }
+  .app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card__actions .btn { min-height:44px; }
+}
