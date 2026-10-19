@@ -1,15 +1,34 @@
 import { Router } from 'express';
 import {
   asLocalBrokersDatabaseError,
-  findLocalBrokerMarkets
+  findLocalBrokerMarkets, localBrokerReferences, changeLocalBrokerAssignment, type LocalBrokerOperation
 } from '../db/localBrokersRepository';
 import { ordersUseSqlServer } from '../db/sqlServer';
 import { requireScreen } from '../middleware/requireScreen';
 import { cache, REFERENCE_TTL_MS } from '../lib/cache';
 import { buildEnvelope } from '../lib/envelope';
 import { requireAuthenticatedUser, describeScope } from '../lib/entitlements';
+import { AppError, forbidden, badRequest } from '../lib/errors';
+import { routingWritesEnabled } from '../db/routingRulesRepository';
 
 export const localBrokersRouter = Router();
+
+localBrokersRouter.get('/local-brokers/reference', requireScreen('local-brokers'), async (_req, res, next) => {
+  try { res.json({data:[await localBrokerReferences()]}); } catch (error) { next(asLocalBrokersDatabaseError(error)); }
+});
+localBrokersRouter.post('/local-brokers/manage/:operation', requireScreen('local-brokers'), requireScreen('access-control'), async (req, res, next) => {
+  try {
+    const user = requireAuthenticatedUser(req);
+    if (user.role !== 'admin' && !user.isSuperAdmin) throw forbidden('Administrator access is required.');
+    if (!routingWritesEnabled()) throw forbidden('Database writes are disabled on the compatibility service.');
+    if (!ordersUseSqlServer()) throw badRequest('Local broker changes require a live DMA SQL connection.');
+    if (!['create','update','default','delete'].includes(req.params.operation)) throw badRequest('Unknown local broker operation.');
+    const result = await changeLocalBrokerAssignment(req.params.operation as LocalBrokerOperation, req.body);
+    cache.delete('local-brokers:lookup');
+    console.info(JSON.stringify({event:'local_broker_changed',actor:user.userId,...result,atUtc:new Date().toISOString()}));
+    res.status(204).end();
+  } catch (error) { next(error instanceof AppError ? error : asLocalBrokersDatabaseError(error)); }
+});
 
 localBrokersRouter.get('/local-brokers', requireScreen('local-brokers'), async (req, res, next) => {
   try {

@@ -10,6 +10,7 @@ const SCREEN_DESCRIPTIONS: Record<string, string> = {
   "DMA Trade Analysis": "Understand broker flow, market concentration, and turnover at a glance.",
   "DMA Performance": "Monitor throughput and round-trip latency across every connected service.",
   "Card Monitor": "Watch imported DMA checks, investigate new rows, and acknowledge operational alerts.",
+  "Monitoring cards": "Track active checks, investigate changing values, and act on new alerts.",
   "Inbound Router": "Track incoming messages, routing decisions, and mapping health in real time.",
   "B2Broker Workspace": "Explore broker profiles, routing rules, limits, and market configuration.",
   "DMA Securities": "Search the standalone production security master with Bloomberg-first identifiers.",
@@ -50,11 +51,7 @@ export function ScreenHeader({
         </div>
         <div className="screen-header__actions">
           <div className="screen-header__updated">
-            <span className="screen-header__updated-dot" aria-hidden="true" />
-            <span>
-              Live snapshot
-              <DataFreshness screenTitle={title} updatedAtUtc={lastUpdatedUtc} fetching={isRefreshing} error={error}/>
-            </span>
+            <DataFreshness screenTitle={title} updatedAtUtc={lastUpdatedUtc} fetching={isRefreshing} error={error}/>
           </div>
           <button
             type="button"

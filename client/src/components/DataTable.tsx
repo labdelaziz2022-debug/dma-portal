@@ -82,7 +82,9 @@ export function DataTable<T>({
   if (rows.length === 0 && !hasColumnFilters) return null;
 
   return (
-    <div className="data-table-scroll">
+    <div className="workspace-table-panel">
+      <div className="workspace-table-toolbar"><strong>{caption??'Results'}</strong><div><span>{rows.length.toLocaleString()} rows shown</span>{sortKey&&<span>Sorted by {columns.find(column=>column.key===sortKey)?.label??sortKey} · {sortDir==='asc'?'ascending':'descending'}</span>}{selectable&&<span>{rows.filter(row=>selectedIds?.has(getRowId(row))).length} selected</span>}</div></div>
+    <div className="data-table-scroll" role="region" aria-label={caption??'Results table'} tabIndex={0}>
       <table className="data-table">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
@@ -191,6 +193,7 @@ export function DataTable<T>({
           })}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }

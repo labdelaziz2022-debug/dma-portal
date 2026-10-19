@@ -1,6 +1,7 @@
 import { groupMonitoringEvents, shouldNotifyIssue, type NotificationReceipt } from "../lib/notificationGroups";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import {
   acknowledgeMonitoringCard as acknowledgeMonitoringCardRequest,
   fetchMonitoringCards,
@@ -52,6 +53,7 @@ function currentNotificationPermission(): NotificationPermission | "unsupported"
 }
 
 export function MonitoringAlertsProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const hasAccess = Boolean(user && canAccessScreen(user.role, "monitoring"));
@@ -105,14 +107,14 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
       try{
         const event=group.latest;
         const notification=new Notification(`${group.critical?'CRITICAL':event.severity.toUpperCase()} · ${event.cardTitle}`,{body:`${monitoringRejectionLabel(event)} · ${group.rows} new rows across ${group.events.length} pending event(s)`,tag:`dma:${key}`,requireInteraction:group.critical});
-        notification.onclick=()=>{window.focus();window.location.assign(`/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`);notification.close();};
+        notification.onclick=()=>{window.focus();navigate(`/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`);notification.close();};
         activeNotifications.current.get(key)?.close();activeNotifications.current.set(key,notification);
         receipts.current.set(key,{at:Date.now(),rows:group.rows,critical:group.critical});
         unseen.forEach(item=>seenEvents.current.add(`${user?.id}:${item.id}`));
       }catch{/* The bell retains all events when desktop delivery is blocked. */}
     }
     saveSeenEvents(seenEvents.current);
-  }, [desktopPermission, pendingEvents, user?.id]);
+  }, [desktopPermission, pendingEvents, user?.id, navigate]);
 
   useEffect(() => {
     const audible=pendingEvents.filter(event=>!event.muted&&event.alertMode==='sound'&&(!event.backgroundSound||event.acknowledgementMode==='individual'));

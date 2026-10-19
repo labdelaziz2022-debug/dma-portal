@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { fetchAccountCodeDuplicateAlert } from "../api/screens/accountCodes";
 import { queryKeys } from "../api/queryKeys";
 import type { AccountCodeDuplicateAlert } from "../api/types";
@@ -34,6 +35,7 @@ function writeStorage(key: string, value: string) {
 }
 
 export function AccountCodeAlertsProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const hasAccess = Boolean(user && canAccessScreen(user.role, "codes"));
   const [ackedFingerprint, setAckedFingerprint] = useState("");
@@ -65,11 +67,11 @@ export function AccountCodeAlertsProvider({ children }: { children: ReactNode })
     });
     notification.onclick = () => {
       window.focus();
-      window.location.assign("/codes?tab=coverage&issue=duplicate");
+      navigate("/codes?tab=coverage&issue=duplicate");
       notification.close();
     };
     writeStorage(key, alert.fingerprint);
-  }, [alert, desktopPermission, pending, user]);
+  }, [alert, desktopPermission, pending, user, navigate]);
 
   const acknowledge = useCallback(() => {
     if (!user || !alert) return;

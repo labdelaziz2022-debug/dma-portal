@@ -50,6 +50,7 @@ export function AppShell() {
   const currentRoute = ROUTE_DEFS.find((route) =>
     location.pathname === route.path || (route.path !== "/" && location.pathname.startsWith(route.path)),
   );
+  const currentTitle=location.pathname==='/router/rules'?'Routing Rules':location.pathname==='/router/brokers'?'B2B Brokers':currentRoute?.label??'Control center';
 
   return (
     <div className={`app-shell${collapsed ? " app-shell--sidebar-collapsed" : ""}`}>
@@ -89,7 +90,7 @@ export function AppShell() {
           </button>
           <div className="app-shell__context">
             <span className="app-shell__context-eyebrow">DMA Portal</span>
-            <span className="app-shell__context-page">{currentRoute?.label ?? "Control center"}</span>
+            <span className="app-shell__context-page">{currentTitle}</span>
           </div>
           <div className="app-shell__topbar-spacer" />
           <div className="app-shell__market-state">

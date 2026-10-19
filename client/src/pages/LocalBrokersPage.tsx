@@ -4,7 +4,9 @@ import "../components/OperationsWorkspace.css";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchLocalBrokerMarkets } from "../api/screens/localBrokers";
+import { fetchLocalBrokerMarkets, fetchLocalBrokerReference, type LocalBrokerAction } from "../api/screens/localBrokers";
+import { LocalBrokerEditor } from '../components/LocalBrokerEditor';
+import { useAuth } from '../context/AuthContext';
 import { queryKeys } from "../api/queryKeys";
 import type { LocalBrokerMarketRow } from "../api/types";
 import { Badge } from "../components/Badge";
@@ -18,6 +20,14 @@ import { formatNumber } from "../lib/format";
 type DefaultFilter = "all" | "default" | "non-default";
 
 export function LocalBrokersPage() {
+  const {user} = useAuth();
+  const isAdmin = user?.role==='admin';
+  const referenceQuery = useQuery({queryKey:['local-broker-reference'],queryFn:({signal})=>fetchLocalBrokerReference(signal),enabled:isAdmin});
+  const reference=referenceQuery.data?.data[0];
+  const canEdit = isAdmin&&!!reference?.writesEnabled;
+  const [editor,setEditor] = useState<{action:LocalBrokerAction;row?:LocalBrokerMarketRow}|null>(null);
+  const [notice,setNotice] = useState('');
+  const [search,setSearch] = useState('');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const [expandedMapping, setExpandedMapping] = useState<string | null>(null);
@@ -54,7 +64,8 @@ export function LocalBrokersPage() {
     && (!localBrokerId || row.localBrokerId === localBrokerId)
     && (!b2bBrokerId || (b2bBrokerId === "unassigned" ? !row.b2bBrokerId : row.b2bBrokerId === b2bBrokerId))
     && (defaultFilter === "all" || row.isDefault === (defaultFilter === "default"))
-  ), [b2bBrokerId, defaultFilter, localBrokerId, marketId, rows]);
+    && (!search||`${row.market} ${row.marketName} ${row.localBrokerCode} ${row.localBrokerId} ${row.b2bBroker??''} ${row.b2bBrokerId??''}`.toLowerCase().includes(search.toLowerCase()))
+  ), [b2bBrokerId, defaultFilter, localBrokerId, marketId, rows,search]);
 
   const marketSummary = useMemo(() => markets.map((market) => {
     const assignments = rows.filter((row) => row.marketId === market.id);
@@ -83,7 +94,7 @@ export function LocalBrokersPage() {
       label: "B2B broker",
       render: (row) => row.b2bBroker
         ? <div className="local-broker-cell"><strong className="mono">{row.b2bBroker}</strong><span>ID {row.b2bBrokerId}</span></div>
-        : <span className="local-broker-unassigned">All / not assigned</span>,
+        : <span className="local-broker-unassigned">Market-wide rule <small>Protected · no B2B broker</small></span>,
       sortAccessor: (row) => row.b2bBroker ?? "",
     },
     {
@@ -122,6 +133,7 @@ export function LocalBrokersPage() {
       ),
     },
   ], []);
+  const tableColumns:ColumnDef<LocalBrokerMarketRow>[] = [...columns.filter(column=>!['routing','codeTypes'].includes(column.key)),...isAdmin?[{key:'actions',label:'Manage',render:(row:LocalBrokerMarketRow)=><div className="local-broker-manage" onClick={event=>event.stopPropagation()} onKeyDown={event=>event.stopPropagation()}><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'default',row})}>{row.isDefault?'Remove default':'Set default'}</button>{row.b2bBrokerId&&Number(row.b2bBrokerId)>0?<><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'update',row})}>Edit assignment</button><button type="button" className="btn btn--ghost" disabled={!canEdit} onClick={()=>setEditor({action:'delete',row})}>Delete</button></>:<Badge tone="neutral">Protected rule</Badge>}</div>}]:[]];
 
   async function refreshFromDatabase() {
     setIsRefreshing(true);
@@ -129,6 +141,7 @@ export function LocalBrokersPage() {
     try {
       const response = await fetchLocalBrokerMarkets(Date.now());
       queryClient.setQueryData(queryKeys.localBrokers(), response);
+      if(isAdmin)void referenceQuery.refetch();
     } catch {
       setRefreshError("The latest Local Brokers lookup could not be read from DMA.");
     } finally {
@@ -141,6 +154,7 @@ export function LocalBrokersPage() {
     setLocalBrokerId("");
     setB2bBrokerId("");
     setDefaultFilter("all");
+    setSearch('');
   }
 
   return (
@@ -153,7 +167,11 @@ export function LocalBrokersPage() {
         onRefresh={() => void refreshFromDatabase()}
       />
 
-      <div className="operations-result-actions"><OperationsExport rows={filteredRows} filename="dma-localbrokers.csv" /></div>
+      <div className="operations-result-actions routing-page-links"><OperationsExport rows={filteredRows} filename="dma-localbrokers.csv" />{isAdmin&&<button className="btn btn--primary" disabled={!canEdit} onClick={()=>setEditor({action:'create'})}>Add B2B assignment</button>}</div>
+      {notice&&<p role="status" className="local-broker-success">{notice}</p>}
+      {referenceQuery.error&&<ErrorBanner message="Broker choices could not be loaded. Database changes are unavailable." onRetry={()=>void referenceQuery.refetch()}/>}
+      {isAdmin&&reference&&!reference.writesEnabled&&<p className="routing-notice">Database writes are disabled on the compatibility service.</p>}
+      <p className="local-broker-help">Manage B2B-specific routing by market. Market-wide rules without a B2B broker are protected from deletion. Changing a default clears the other defaults in the same market. Click a row to inspect code types and hub details.</p>
       <section className="local-brokers-summary" aria-label="Local broker summary">
         <article><span>Market mappings</span><strong>{formatNumber(rows.length)}</strong><small>DMA.LocalBrokerMarkets</small></article>
         <article><span>Markets</span><strong>{formatNumber(markets.length)}</strong><small>with local routing</small></article>
@@ -163,6 +181,7 @@ export function LocalBrokersPage() {
 
 <OperationsFilters count={filteredRows.length} active={describeActiveFilters({market:markets.find(item=>String(item.id)===marketId)?.code,local:localBrokers.find(item=>String(item.id)===localBrokerId)?.code,broker:b2bBrokerId==="unassigned"?"Not assigned":b2bBrokers.find(item=>String(item.id)===b2bBrokerId)?.code,default:defaultFilter},{market:"Market",local:"Local broker",broker:"B2B broker",default:"DMA default"})} onReset={resetFilters}>
       <form className="local-brokers-filters" onSubmit={(event) => event.preventDefault()}>
+        <label className="field"><span className="field__label">Search brokers or markets</span><input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Code, name or broker ID"/></label>
         <div className="local-brokers-filters__heading"><span>Lookup filters</span><strong>{filteredRows.length} mappings shown</strong></div>
         <label><span>Market</span><select value={marketId} onChange={(event) => setMarketId(event.target.value)}><option value="">All markets</option>{markets.map((market) => <option key={market.id} value={market.id}>{market.code} · {market.name}</option>)}</select></label>
         <label><span>Local broker</span><select value={localBrokerId} onChange={(event) => setLocalBrokerId(event.target.value)}><option value="">All local brokers</option>{localBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.code}</option>)}</select></label>
@@ -178,13 +197,14 @@ export function LocalBrokersPage() {
 
       {!lookupQuery.isPending && rows.length > 0 && (
         <section className="local-brokers-market-strip" aria-label="Mappings per market">
-          {marketSummary.map((market) => <button type="button" key={market.id} className={String(market.id) === marketId ? "is-active" : ""} onClick={() => setMarketId(String(market.id) === marketId ? "" : String(market.id))}><strong>{market.code}</strong><span>{market.assignments} mappings · {market.defaults} default</span></button>)}
+          {marketSummary.map((market) => <button type="button" key={market.id} className={`${String(market.id) === marketId ? "is-active" : ""}${market.defaults>1?' local-broker-default-conflict':''}`} onClick={() => setMarketId(String(market.id) === marketId ? "" : String(market.id))}><strong>{market.code}</strong><span>{market.assignments} mappings · {market.defaults} default{market.defaults>1?' · Review duplicates':''}</span></button>)}
         </section>
       )}
 
       {!lookupQuery.isPending && rows.length === 0 && <EmptyState message="No local broker mappings were returned from DMA." />}
       {!lookupQuery.isPending && rows.length > 0 && filteredRows.length === 0 && <EmptyState message="No local broker mappings match these filters." />}
-      {filteredRows.length > 0 && <DataTable onRowClick={row=>setExpandedMapping(current=>current===String(row.localBrokerMarketId)?null:String(row.localBrokerMarketId))} expandedRowId={expandedMapping} renderExpandedRow={row=><><OperationsRecord row={row} title="Local broker mapping and code IDs"/>{row.b2bBrokerId && <Link className="btn btn--secondary" to={`/b2broker?b2bBrokerId=${encodeURIComponent(row.b2bBrokerId)}`}>View broker profile ↗</Link>}</>} columns={columns} rows={filteredRows} getRowId={(row) => String(row.localBrokerMarketId)} caption="DMA local broker mappings by market" />}
+      {filteredRows.length > 0 && <DataTable onRowClick={row=>setExpandedMapping(current=>current===String(row.localBrokerMarketId)?null:String(row.localBrokerMarketId))} expandedRowId={expandedMapping} renderExpandedRow={row=><><OperationsRecord row={row} title="Local broker mapping and code IDs"/>{row.b2bBrokerId && <Link className="btn btn--secondary" to={`/b2broker?b2bBrokerId=${encodeURIComponent(row.b2bBrokerId)}`}>View broker profile ↗</Link>}</>} columns={tableColumns} rows={filteredRows} getRowId={(row) => String(row.localBrokerMarketId)} caption="DMA local broker mappings by market" />}
+      {editor&&reference&&<LocalBrokerEditor key={`${editor.action}:${editor.row?.localBrokerMarketId??'new'}`} {...editor} reference={reference} onClose={()=>setEditor(null)} onSaved={()=>{setEditor(null);setNotice('Local broker assignment saved.');void refreshFromDatabase();}}/>}
     </div>
   );
 }

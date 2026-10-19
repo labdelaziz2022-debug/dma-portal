@@ -10,6 +10,7 @@ const MonitoringPage = lazy(() => import("./pages/MonitoringPage").then(module =
 const MonitoringCardDetailPage = lazy(() => import("./pages/MonitoringCardDetailPage").then(module => ({ default: module.MonitoringCardDetailPage })));
 const FixParserPage = lazy(() => import("./pages/FixParserPage").then(module => ({ default: module.FixParserPage })));
 const RouterPage = lazy(() => import("./pages/RouterPage").then(module => ({ default: module.RouterPage })));
+const RoutingRulesPage = lazy(() => import("./pages/RoutingRulesPage").then(module => ({ default: module.RoutingRulesPage })));
 const B2BrokerPage = lazy(() => import("./pages/B2BrokerPage").then(module => ({ default: module.B2BrokerPage })));
 const SecuritiesPage = lazy(() => import("./pages/SecuritiesPage").then(module => ({ default: module.SecuritiesPage })));
 const AccessControlPage = lazy(() => import("./pages/AccessControlPage").then(module => ({ default: module.AccessControlPage })));
@@ -24,6 +25,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
+        <Route path="/router/rules" element={<ProtectedRoute screen="router"><RoutingRulesPage key="rules" kind="rules" /></ProtectedRoute>} />
+        <Route path="/router/brokers" element={<ProtectedRoute screen="router"><RoutingRulesPage key="brokers" kind="brokers" /></ProtectedRoute>} />
         <Route path="/clients" element={<ProtectedRoute screen="codes"><AccountCodesPage /></ProtectedRoute>} />
         <Route
           path="/"

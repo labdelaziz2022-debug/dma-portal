@@ -16,6 +16,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('nod
  const React=require('../client/node_modules/react'),{renderToStaticMarkup}=require('../client/node_modules/react-dom/server');
  global.window={};let suppressed=true,calls=0,captured;
  const {MonitoringAlertsProvider,useMonitoringAlerts}=load('client/src/context/MonitoringAlertsContext.tsx',{
+  'react-router-dom':{useNavigate:()=>()=>{}},
   '@tanstack/react-query':{useQueryClient:()=>({}),useQuery:()=>({isPending:false,data:{data:calls++%2===0?[{id:'1'}]:[{id:'event',cardId:'1',acknowledgedAtUtc:null,thresholdSuppressed:suppressed}]}})},
   '../api/screens/monitoring':{},'../lib/alerts':{},'../lib/permissions':{canAccessScreen:()=>true},'../lib/monitoringEvent':{},'./AuthContext':{useAuth:()=>({user:{id:'admin',role:'admin'}})}
  });

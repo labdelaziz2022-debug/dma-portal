@@ -3,6 +3,8 @@ import { Router } from 'express';
 import { requireScreen } from '../middleware/requireScreen';
 import { requireAuthenticatedUser, describeScope } from '../lib/entitlements';
 import { buildEnvelope, resolvePageSize } from '../lib/envelope';
+import { routingLookups, routingBrokerSource, routingRecords, editRoutingRecord, createRoutingRules, routingWritesEnabled } from '../db/routingRulesRepository';
+import { badRequest, forbidden, AppError } from '../lib/errors';
 import {
   asDmaReferenceDatabaseError,
   findInboundActivity,
@@ -11,6 +13,45 @@ import {
 } from '../db/dmaReferenceRepository';
 
 export const routerRouter = Router();
+
+routerRouter.get('/router/configuration/reference', requireScreen('router'), async (_req, res, next) => {
+  try { res.json({ data: [await routingLookups()] }); } catch (error) { next(asDmaReferenceDatabaseError(error)); }
+});
+routerRouter.get('/router/configuration/broker/:id', requireScreen('router'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) throw badRequest('Choose a valid broker ID.');
+    res.json({ data: [await routingBrokerSource(id)] });
+  } catch (error) { next(error instanceof AppError ? error : asDmaReferenceDatabaseError(error)); }
+});
+routerRouter.get('/router/configuration/:kind', requireScreen('router'), async (req, res, next) => {
+  try {
+    if (req.params.kind !== 'rules' && req.params.kind !== 'brokers') throw badRequest('Unknown routing record type.');
+    const result = await routingRecords(req.query.router, req.params.kind, stringQuery(req.query.code));
+    res.json({ data: result.rows, hasMore: result.truncated });
+  } catch (error) { next(error instanceof AppError ? error : asDmaReferenceDatabaseError(error)); }
+});
+routerRouter.put('/router/configuration/:kind', requireScreen('router'), requireScreen('access-control'), async (req, res, next) => {
+  try {
+    const user = requireAuthenticatedUser(req);
+    if (user.role !== 'admin' && !user.isSuperAdmin) throw forbidden('Administrator access is required.');
+    if (!routingWritesEnabled()) throw forbidden('Database writes are disabled. Set ROUTING_WRITES_ENABLED=true on the compatibility service to re-enable them.');
+    if (req.params.kind !== 'rules' && req.params.kind !== 'brokers') throw badRequest('Unknown routing record type.');
+    await editRoutingRecord(req.body?.router, req.params.kind, req.body?.before, req.body?.after);
+    console.info(JSON.stringify({ event: 'routing_record_edited', actor: user.userId, router: req.body.router, kind: req.params.kind, atUtc: new Date().toISOString() }));
+    res.status(204).end();
+  } catch (error) { next(error instanceof AppError ? error : asDmaReferenceDatabaseError(error)); }
+});
+routerRouter.post('/router/configuration/create', requireScreen('router'), requireScreen('access-control'), async (req, res, next) => {
+  try {
+    const user = requireAuthenticatedUser(req);
+    if (user.role !== 'admin' && !user.isSuperAdmin) throw forbidden('Administrator access is required.');
+    if (!routingWritesEnabled()) throw forbidden('Database writes are disabled on the compatibility service.');
+    const result = await createRoutingRules(req.body);
+    console.info(JSON.stringify({ event: 'routing_rules_created', actor: user.userId, ...result, atUtc: new Date().toISOString() }));
+    res.json(result);
+  } catch (error) { next(error instanceof AppError ? error : asDmaReferenceDatabaseError(error)); }
+});
 
 function stringQuery(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
