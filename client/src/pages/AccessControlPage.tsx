@@ -257,7 +257,7 @@ export function AccessControlPage() {
                       type="button"
                       className="btn btn--ghost"
                       disabled={deleteGroupMutation.isPending}
-                      onClick={() => { if(window.confirm(`Delete group “${g.name}”?`)) deleteGroupMutation.mutate(g.id); }}
+                      onClick={() => { deleteGroupMutation.mutate(g.id); }}
                     >
                       Delete
                     </button>

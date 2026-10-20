@@ -4,6 +4,7 @@ interface ErrorBannerProps {
 }
 
 export function ErrorBanner({ message, onRetry }: ErrorBannerProps) {
+  if(message==='Change cancelled. No request was sent.')return <p className="portal-change-cancelled" role="status">Change cancelled. No changes were sent.</p>;
   return (
     <div className="error-banner" role="alert">
       <span className="error-banner__icon" aria-hidden="true">

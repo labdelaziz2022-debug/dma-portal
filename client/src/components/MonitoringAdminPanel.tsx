@@ -228,7 +228,7 @@ export function MonitoringAdminPanel() {
                 <button type="button" className="btn btn--ghost" onClick={() => { setNotificationCardId(notificationCardId === card.id ? null : card.id); setWhitelistCardId(null); }}>Notification filters ({draft.notificationRules?.length ?? 0})</button>
                 <span className="monitor-admin-card__source">Source schedule: {card.sourceFrequencySeconds ?? "manual"}s</span>
                 <button type="button" className="btn btn--primary" disabled={!dirty || updateMutation.isPending} onClick={() => updateMutation.mutate({ id: card.id, update: draft })}>{updateMutation.isPending ? "Saving…" : "Save card"}</button>
-                <button type="button" className="btn btn--ghost" disabled={removeMutation.isPending} onClick={() => { if (window.confirm(`Remove ${card.title} from the monitoring dashboard? You can import it again later.`)) removeMutation.mutate(card.id); }}>Remove</button>
+                <button type="button" className="btn btn--ghost" disabled={removeMutation.isPending} onClick={() => { removeMutation.mutate(card.id); }}>Remove</button>
               </div>
               {whitelistCardId === card.id && <WhitelistEditor cardId={card.id} rules={draft.whitelist ?? []} onChange={(whitelist) => setDraft(card.id, { whitelist })} />}
               {notificationCardId === card.id && <NotificationRuleEditor cardId={card.id} rules={draft.notificationRules ?? []} onChange={(notificationRules) => setDraft(card.id, { notificationRules })} />}

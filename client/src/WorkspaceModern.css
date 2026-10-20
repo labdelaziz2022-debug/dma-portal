@@ -163,3 +163,20 @@
 @media(max-width:1100px) { .app-shell .app-shell__content { padding:22px; } .app-shell .operations-header__refresh { padding:5px 7px 5px 10px; } }
 @media(max-width:950px) { .app-shell .app-shell__content .performance-filter-panel__controls { grid-template-columns:minmax(0,1fr); } }
 @media(prefers-reduced-motion:reduce) { .app-shell * { transition:none !important; } }
+.portal-change-review { width:min(680px,90vw); max-height:85vh; overflow:auto; border:1px solid #d8e3ec; border-radius:13px; padding:28px; color:#20394e; background:white; box-shadow:0 24px 90px #132b4560; }
+.portal-change-review::backdrop { background:#102a4380; backdrop-filter:blur(4px); }
+.portal-change-review__eyebrow { color:#137f77; font-size:10px; font-weight:700; letter-spacing:.12em; }
+.portal-change-review h2 { margin:8px 0; font-size:23px; }
+.portal-change-review__subtitle { color:#5b7388; font-size:14px; }
+.portal-change-review__record { padding:10px 12px; border:1px solid #dfe8ef; border-radius:6px; background:#f5f8fb; font-size:12px; overflow-wrap:anywhere; }
+.portal-change-review dl { margin:18px 0; }
+.portal-change-review dl>div { display:grid; grid-template-columns:minmax(130px,.7fr) minmax(0,1.3fr); gap:14px; border-bottom:1px solid #e5edf3; padding:10px 0; }
+.portal-change-review dt { color:#6a8093; font-size:12px; text-transform:capitalize; }
+.portal-change-review dd { margin:0; font-size:13px; color:#28465c; white-space:pre-wrap; overflow-wrap:anywhere; }
+.portal-change-review__notice { padding:12px; border-radius:6px; background:#fff6e4; color:#765b24; font-size:12px; }
+.portal-change-review__actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; margin-top:22px; }
+.portal-change-review__actions button { min-height:40px; border:1px solid #ccdce7; border-radius:7px; padding:9px 16px; font:600 13px 'Segoe UI',Arial,sans-serif; background:#fff; color:#37566b; cursor:pointer; }
+.portal-change-review__actions .is-primary { background:#087f78; border-color:#087f78; color:#fff; }
+.portal-change-review__actions .is-danger { background:#b13846; border-color:#b13846; color:#fff; }
+.portal-change-review__actions button:focus-visible { outline:3px solid #187f9b; outline-offset:3px; }
+.portal-change-cancelled { color:#607789; font-size:13px; padding:10px 0; }
