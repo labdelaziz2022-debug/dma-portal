@@ -30,7 +30,13 @@ const load = require('./helpers/load-ts.cjs');
  process.env.SQL_CURRENCY_RATES_VIEW='dbo.Rates;DROP TABLE Orders';
  await assert.rejects(()=>findTradeAnalysisRows(filters),/SQL view name/);
  delete process.env.SQL_CURRENCY_RATES_VIEW;
- await assert.rejects(()=>findTradeAnalysisRows(filters),/Configure SQL_CURRENCY_RATES_VIEW/);
- console.log('Passed: cumulative SQL turnover, query USD preservation, rate validation, parameterized filters and safe configurable view.');
+ records=[{...records[0],rateCount:1,dollarRate:50,totalAmountUSD:123.45}];
+ const [restored]=await findTradeAnalysisRows(filters);
+ assert.equal(restored.totalAmountUSD,123.45);
+ assert(query.includes('FROM [EGY-BROKDBN3].[Brok-H].[dbo].[VW_BS_LatestCurrencyRates] rates'));
+ process.env.SQL_CURRENCY_RATES_VIEW='   ';
+ await findTradeAnalysisRows(filters);
+ assert(query.includes('FROM [EGY-BROKDBN3].[Brok-H].[dbo].[VW_BS_LatestCurrencyRates] rates'));
+ console.log('Passed: original SQL rates view works without configuration, explicit override, cumulative turnover, query USD preservation, invalid-rate rejection and safe parameterization.');
  } finally { if(previous===undefined) delete process.env.SQL_CURRENCY_RATES_VIEW;else process.env.SQL_CURRENCY_RATES_VIEW=previous; }
 })().catch(error=>{console.error(error);process.exitCode=1;});

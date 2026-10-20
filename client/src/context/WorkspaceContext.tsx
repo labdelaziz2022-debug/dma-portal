@@ -81,6 +81,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (loadFailed.current) return;
     const version = ++writeVersion.current;
     const ownerToken = getStoredToken();
+    const previous = settingsRef.current;
     settingsRef.current = next;setSettings(next);
     const operation = saveQueue.current.catch(() => undefined).then(async () => {
       if (ownerToken !== getStoredToken()) return;
@@ -90,8 +91,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           settingsRef.current=response.data[0];setSettings(response.data[0]);setSaveError(null);
           queryClient.setQueryData(queryKeys.userSettings(user?.id),response);
         }
-      } catch {
-        if (version===writeVersion.current && ownerToken===getStoredToken()) setSaveError('Workspace changes could not be saved. They remain available in this session; your next edit will retry.');
+      } catch (error) {
+        if (version===writeVersion.current && ownerToken===getStoredToken()) {
+          if(error instanceof Error && error.message==='Change cancelled. No request was sent.') {
+            settingsRef.current=previous;setSettings(previous);setSaveError(null);
+          } else setSaveError('Workspace changes could not be saved. They remain available in this session; your next edit will retry.');
+        }
       }
     });
     saveQueue.current=operation;

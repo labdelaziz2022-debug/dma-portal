@@ -121,6 +121,37 @@ export async function editRoutingRecord(router: unknown, kind: 'rules' | 'broker
   }
 }
 
+export async function deleteRoutingRules(router: unknown, raw: unknown) {
+  const database = routerDatabase(router);
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 200) throw badRequest('Select 1–200 routing rules.');
+  const rules = raw.map(row => validateRoutingRecord('rules', row) as RoutingRule);
+  if (new Set(rules.map(row => JSON.stringify(row))).size !== rules.length) throw badRequest('Duplicate routing selections are not allowed.');
+  const pool = await getSqlPool(ordersDatabase()), transaction = pool.transaction();
+  await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+  try {
+    for (const rule of rules) {
+      const request = transaction.request();
+      const columns = { brokerCode:'B2BBrokerCode', marketCode:'MarketCode', securityCode:'SecurityCode', handleInstruction:'HandleInstruction', targetSystemId:'TargetSystemID', accountCode:'AccountCode' };
+      for (const [key, value] of Object.entries(rule)) request.input(key, typeof value === 'number' ? sql.Int : sql.VarChar(50), value);
+      const predicate = Object.entries(columns).map(([key,column]) => `${column}=@${key}`).join(' AND ');
+      const result = await request.query(`
+        SET XACT_ABORT ON;
+        IF (SELECT COUNT_BIG(*) FROM ${database}.OrderRouter.RoutingConfigurations WITH (UPDLOCK,HOLDLOCK) WHERE ${predicate}) <> 1
+          THROW 50010, 'A selected rule changed or is ambiguous. Refresh and select again.', 1;
+        DELETE FROM ${database}.OrderRouter.RoutingConfigurations WHERE ${predicate};
+        SELECT @@ROWCOUNT AS changed;
+      `);
+      if (result.recordset[0]?.changed !== 1) throw new AppError(409, 'A selected rule changed. No rules were deleted.');
+    }
+    await transaction.commit();
+    return { deleted: rules.length };
+  } catch (error) {
+    await transaction.rollback().catch(() => undefined);
+    if ((error as {number?:number}).number === 50010) throw new AppError(409, 'A selected rule changed or is ambiguous. No rules were deleted. Refresh and select again.');
+    throw error;
+  }
+}
+
 export async function createRoutingRules(raw: unknown) {
   const input = raw as { brokerId?: unknown; targetSystemId?: unknown; marketIds?: unknown; expectedSource?: unknown } | null;
   const brokerId = integer(input?.brokerId), target = integer(input?.targetSystemId);
@@ -144,6 +175,9 @@ export async function createRoutingRules(raw: unknown) {
     const values = codes.map((code, i) => { request.input(`Code${i}`, sql.VarChar(50), text(code)); return `(@Code${i})`; }).join(',');
     const result = await request.query(`
       SET XACT_ABORT ON;
+      DECLARE @Instructions TABLE (Instruction int NOT NULL);
+      IF @Target=2 INSERT INTO @Instructions VALUES (1);
+      ELSE INSERT INTO @Instructions VALUES (2),(3);
       IF EXISTS (SELECT 1 FROM ${database}.OrderRouter.B2BBrokers WITH (UPDLOCK,HOLDLOCK)
         WHERE (BrokerID = @Broker OR BrokerCode = @Code) AND
           (BrokerID <> @Broker OR BrokerCode <> @Code OR MatchingMarketCodeTypeID <> @MarketType OR MatchingSecurityCodeTypeID <> @SecurityType
@@ -153,13 +187,13 @@ export async function createRoutingRules(raw: unknown) {
       IF EXISTS (SELECT 1 FROM ${database}.OrderRouter.RoutingConfigurations r WITH (UPDLOCK,HOLDLOCK)
         INNER JOIN (VALUES ${values}) c(MarketCode) ON r.MarketCode=c.MarketCode
         WHERE r.B2BBrokerCode=@Code AND r.SecurityCode=-1 AND r.AccountCode=-1
-          AND r.HandleInstruction IN (2,3) AND (r.TargetSystemID<>@Target OR r.TargetSystemID IS NULL))
+          AND r.HandleInstruction IN (SELECT Instruction FROM @Instructions) AND (r.TargetSystemID<>@Target OR r.TargetSystemID IS NULL))
         THROW 50012, 'Existing routing target conflicts with proposed rules.', 1;
       INSERT INTO ${database}.OrderRouter.RoutingConfigurations
         (B2BBrokerCode,MarketCode,SecurityCode,HandleInstruction,TargetSystemID,AccountCode)
         OUTPUT inserted.MarketCode INTO @Inserted
       SELECT @Code,c.MarketCode,-1,h.Instruction,@Target,-1
-      FROM (VALUES ${values}) c(MarketCode) CROSS JOIN (VALUES (2),(3)) h(Instruction)
+      FROM (VALUES ${values}) c(MarketCode) CROSS JOIN @Instructions h
       WHERE NOT EXISTS (SELECT 1 FROM ${database}.OrderRouter.RoutingConfigurations r WITH (UPDLOCK,HOLDLOCK)
         WHERE r.B2BBrokerCode=@Code AND r.MarketCode=c.MarketCode AND r.SecurityCode=-1
           AND r.HandleInstruction=h.Instruction AND r.TargetSystemID=@Target AND r.AccountCode=-1);
