@@ -121,6 +121,37 @@ export async function editRoutingRecord(router: unknown, kind: 'rules' | 'broker
   }
 }
 
+export async function deleteRoutingRules(router: unknown, raw: unknown) {
+  const database = routerDatabase(router);
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 200) throw badRequest('Select 1–200 routing rules.');
+  const rules = raw.map(row => validateRoutingRecord('rules', row) as RoutingRule);
+  if (new Set(rules.map(row => JSON.stringify(row))).size !== rules.length) throw badRequest('Duplicate routing selections are not allowed.');
+  const pool = await getSqlPool(ordersDatabase()), transaction = pool.transaction();
+  await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+  try {
+    for (const rule of rules) {
+      const request = transaction.request();
+      const columns = { brokerCode:'B2BBrokerCode', marketCode:'MarketCode', securityCode:'SecurityCode', handleInstruction:'HandleInstruction', targetSystemId:'TargetSystemID', accountCode:'AccountCode' };
+      for (const [key, value] of Object.entries(rule)) request.input(key, typeof value === 'number' ? sql.Int : sql.VarChar(50), value);
+      const predicate = Object.entries(columns).map(([key,column]) => `${column}=@${key}`).join(' AND ');
+      const result = await request.query(`
+        SET XACT_ABORT ON;
+        IF (SELECT COUNT_BIG(*) FROM ${database}.OrderRouter.RoutingConfigurations WITH (UPDLOCK,HOLDLOCK) WHERE ${predicate}) <> 1
+          THROW 50010, 'A selected rule changed or is ambiguous. Refresh and select again.', 1;
+        DELETE FROM ${database}.OrderRouter.RoutingConfigurations WHERE ${predicate};
+        SELECT @@ROWCOUNT AS changed;
+      `);
+      if (result.recordset[0]?.changed !== 1) throw new AppError(409, 'A selected rule changed. No rules were deleted.');
+    }
+    await transaction.commit();
+    return { deleted: rules.length };
+  } catch (error) {
+    await transaction.rollback().catch(() => undefined);
+    if ((error as {number?:number}).number === 50010) throw new AppError(409, 'A selected rule changed or is ambiguous. No rules were deleted. Refresh and select again.');
+    throw error;
+  }
+}
+
 export async function createRoutingRules(raw: unknown) {
   const input = raw as { brokerId?: unknown; targetSystemId?: unknown; marketIds?: unknown; expectedSource?: unknown } | null;
   const brokerId = integer(input?.brokerId), target = integer(input?.targetSystemId);

@@ -15,6 +15,16 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  await repository.editRoutingRecord('BlpIn','rules',rule,{...rule,targetSystemId:2});
  assert.equal(committed,1);assert.equal(params.new_targetSystemId,2);assert.ok(queries.at(-1).includes('WITH (UPDLOCK,HOLDLOCK)'));assert.ok(queries.at(-1).includes('COUNT_BIG(*)'));assert.ok(!queries.at(-1).includes("'ABC'"),'Values must be parameters');
  fail=true;await assert.rejects(repository.editRoutingRecord('BlpIn','rules',rule,rule),e=>e.status===409);assert.equal(rolledBack,1);fail=false;
+ const commitsBeforeDelete=committed,rollbacksBeforeDelete=rolledBack;
+ const batch=await repository.deleteRoutingRules('BlpIn',[rule,{...rule,marketCode:'US'}]);
+ assert.equal(batch.deleted,2);assert.equal(committed,commitsBeforeDelete+1);
+ assert.ok(queries.at(-1).includes('DELETE FROM OrderRouter_BlpIn.OrderRouter.RoutingConfigurations'));
+ assert.ok(queries.at(-1).includes('COUNT_BIG(*)'));assert.ok(!queries.at(-1).includes("'ABC'"));
+ await assert.rejects(repository.deleteRoutingRules('BlpIn',[]));
+ await assert.rejects(repository.deleteRoutingRules('BlpIn',[rule,rule]));
+ await assert.rejects(repository.deleteRoutingRules('BlpIn',Array(201).fill(rule)));
+ fail=true;await assert.rejects(repository.deleteRoutingRules('BlpIn',[rule]),e=>e.status===409);fail=false;
+ assert.equal(rolledBack,rollbacksBeforeDelete+1);assert.equal(committed,commitsBeforeDelete+1);
  const expectedSource=await repository.routingBrokerSource(102472);
  await assert.rejects(repository.createRoutingRules({brokerId:102472,targetSystemId:3,marketIds:[1],expectedSource:{}}),e=>e.status===409);
  const created=await repository.createRoutingRules({brokerId:102472,targetSystemId:3,marketIds:[1,14],expectedSource});

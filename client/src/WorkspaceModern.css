@@ -180,3 +180,53 @@
 .portal-change-review__actions .is-danger { background:#b13846; border-color:#b13846; color:#fff; }
 .portal-change-review__actions button:focus-visible { outline:3px solid #187f9b; outline-offset:3px; }
 .portal-change-cancelled { color:#607789; font-size:13px; padding:10px 0; }
+
+/* Dense desktop monitoring wall and routing maintenance. */
+.app-shell .app-shell__content .monitor-alert-grid--compact{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+.monitor-page--compact .monitor-inbox-summary{display:flex;gap:20px;padding:8px 12px;margin-bottom:8px}
+.monitor-page--compact .monitor-inbox-summary>div{display:flex;align-items:baseline;gap:6px;padding:0}
+.monitor-page--compact .monitor-inbox-summary strong{font-size:18px}
+.monitor-page--compact .monitor-filter-disclosure{margin-bottom:6px}
+.monitor-page--compact .monitor-live-status{font-size:11px;margin:5px 0}
+.monitor-page--compact .monitor-alert-card__open{padding:10px;min-width:0}
+.monitor-page--compact .monitor-alert-card__title{font-size:14px;line-height:1.3}
+.monitor-page--compact .monitor-alert-card__top small,.monitor-page--compact .monitor-card-schedule{font-size:10px}
+.monitor-page--compact .monitor-alert-card__state{padding:6px 0;gap:8px}
+.monitor-page--compact .monitor-alert-card__count{font-size:26px}
+.monitor-page--compact .monitor-alert-card__state strong,.monitor-page--compact .monitor-alert-card__state small{font-size:10px}
+.monitor-page--compact .monitor-alert-card__preview{max-height:300px;overflow:auto}
+.monitor-page--compact .monitor-alert-card__preview table{width:100%;table-layout:fixed;min-width:0}
+.monitor-page--compact .monitor-alert-card__preview th,.monitor-page--compact .monitor-alert-card__preview td{min-width:0!important;width:auto;padding:6px 4px;font-size:11px;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.monitor-page--compact .monitor-alert-card__preview th.monitor-rejection-age{width:13%}
+.monitor-page--compact .monitor-alert-card__meta{font-size:10px;gap:4px;flex-wrap:wrap}
+.monitor-page--compact .monitor-alert-card__actions{padding:5px;gap:2px;flex-wrap:wrap}
+.monitor-page--compact .monitor-alert-card__actions .btn{font-size:10px;min-height:26px;padding:4px 6px}
+.compact-column-control{position:relative;margin:4px 0}
+.compact-column-control .monitor-column-editor{padding:0;margin:0;max-width:100%}
+.compact-column-control .monitor-column-editor>summary{font-size:10px;padding:3px 6px;min-height:24px}
+.compact-column-control .monitor-column-editor[open]{position:relative;background:white;border:1px solid #b9cbd9;padding:8px;z-index:3;border-radius:8px}
+.compact-column-control .monitor-column-editor__row{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
+.compact-column-control .monitor-column-editor__row input:not([type=checkbox]){width:90px;min-width:0}
+.monitor-card-arrange,.routing-bulk-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;background:#edf4fa}
+.monitor-card-arrange span{cursor:grab;margin-right:auto}
+.monitor-layout-toolbar{gap:8px;flex-wrap:wrap}
+.routing-market-picker{margin:12px 0;max-width:600px}
+.routing-market-picker__panel{border:1px solid #cbd8e4;border-radius:8px;padding:12px;background:white;margin-top:6px}
+.routing-market-picker .routing-markets{max-height:220px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:1100px){.app-shell .app-shell__content .monitor-alert-grid--compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card__preview{max-height:300px}
+.app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card__preview :is(th,td){padding:6px 4px;font-size:11px!important;white-space:normal;overflow-wrap:anywhere;min-width:0!important;line-height:1.35}
+.app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card__actions .btn{min-height:26px;padding:4px 6px;font-size:10px}
+.app-shell .app-shell__content .monitor-page--compact .screen-header{padding-bottom:6px;margin-bottom:6px}
+.monitor-page--compact .screen-header__eyebrow,.monitor-page--compact .screen-header__description{display:none}
+.monitor-page--compact .screen-title{font-size:25px;margin:0}
+.monitor-page--compact .screen-header:after{display:none}
+.monitor-page--compact .monitor-header-actions{display:flex;gap:12px;align-items:center;margin-top:4px}
+.app-shell .app-shell__content .monitor-layout-toolbar{position:relative;display:flex;justify-content:flex-start;align-items:center;gap:10px;margin:8px 0}
+.monitor-layout-toolbar .monitor-layout-switch{margin-left:auto}
+.monitor-quick-search{max-width:220px;min-height:32px;border:1px solid #d7e3ec;border-radius:6px;padding:6px 10px;background:#fff}
+.app-shell .app-shell__content .monitor-layout-toolbar>.monitor-filter-disclosure{margin:0;padding:3px 10px}
+.app-shell .app-shell__content .monitor-layout-toolbar>.monitor-filter-disclosure[open]{flex-basis:100%;order:10}
+.app-shell .app-shell__content .compact-column-control .monitor-column-editor:not([open]){padding:0;border:0;background:transparent;display:inline-block}
+.app-shell .app-shell__content .compact-column-control .monitor-column-editor:not([open])>summary{min-height:22px;padding:2px 6px;font-size:10px}
+.app-shell .app-shell__content .compact-column-control .monitor-column-editor[open]{padding:8px;max-width:100%}

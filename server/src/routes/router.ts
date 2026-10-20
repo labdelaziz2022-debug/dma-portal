@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { requireScreen } from '../middleware/requireScreen';
 import { requireAuthenticatedUser, describeScope } from '../lib/entitlements';
 import { buildEnvelope, resolvePageSize } from '../lib/envelope';
-import { routingLookups, routingBrokerSource, routingRecords, editRoutingRecord, createRoutingRules, routingWritesEnabled } from '../db/routingRulesRepository';
+import { routingLookups, routingBrokerSource, routingRecords, editRoutingRecord, deleteRoutingRules, createRoutingRules, routingWritesEnabled } from '../db/routingRulesRepository';
 import { badRequest, forbidden, AppError } from '../lib/errors';
 import {
   asDmaReferenceDatabaseError,
@@ -40,6 +40,16 @@ routerRouter.put('/router/configuration/:kind', requireScreen('router'), require
     await editRoutingRecord(req.body?.router, req.params.kind, req.body?.before, req.body?.after);
     console.info(JSON.stringify({ event: 'routing_record_edited', actor: user.userId, router: req.body.router, kind: req.params.kind, atUtc: new Date().toISOString() }));
     res.status(204).end();
+  } catch (error) { next(error instanceof AppError ? error : asDmaReferenceDatabaseError(error)); }
+});
+routerRouter.delete('/router/configuration/rules', requireScreen('router'), requireScreen('access-control'), async (req, res, next) => {
+  try {
+    const user = requireAuthenticatedUser(req);
+    if (user.role !== 'admin' && !user.isSuperAdmin) throw forbidden('Administrator access is required.');
+    if (!routingWritesEnabled()) throw forbidden('Database writes are disabled on the compatibility service.');
+    const result = await deleteRoutingRules(req.body?.router, req.body?.rules);
+    console.info(JSON.stringify({ event:'routing_rules_deleted', actor:user.userId, router:req.body.router, ...result, atUtc:new Date().toISOString() }));
+    res.json(result);
   } catch (error) { next(error instanceof AppError ? error : asDmaReferenceDatabaseError(error)); }
 });
 routerRouter.post('/router/configuration/create', requireScreen('router'), requireScreen('access-control'), async (req, res, next) => {
