@@ -8,6 +8,7 @@ import { OperationsHeader, OperationsFilters } from '../components/OperationsWor
 import { ErrorBanner } from '../components/ErrorBanner';
 import { DataTable, type ColumnDef } from '../components/DataTable';
 import '../components/OperationsWorkspace.css';
+import { routingInstructions } from '../lib/routingInstructions';
 
 const targets = ['Brokerage', 'DMA', 'Care', 'SSNC Adaptor'];
 const defaultMarkets = [1,3,4,14,6,7,10,11];
@@ -47,7 +48,7 @@ export function RoutingRulesPage({kind}: {kind: RecordKind}) {
     if (!details || !candidate || !selectedRouter) return;
     const codes=[...new Set(details.marketCodes.filter(m=>markets.includes(m.marketId)&&(!details.excludeSaudi||m.marketId!==14)).map(m=>m.marketCode))].sort();
     if(!codes.length){setNotice('No matching market codes. Change the selection.');return;}
-    setPreview({router:selectedRouter,brokerId:Number(broker),target,markets:[...markets],expectedSource:details,rows:codes.flatMap(marketCode=>[2,3].map(handleInstruction=>({brokerCode:candidate.brokerCode,marketCode,securityCode:'-1',handleInstruction,targetSystemId:target,accountCode:'-1'})))});
+    setPreview({router:selectedRouter,brokerId:Number(broker),target,markets:[...markets],expectedSource:details,rows:codes.flatMap(marketCode=>routingInstructions(target).map(handleInstruction=>({brokerCode:candidate.brokerCode,marketCode,securityCode:'-1',handleInstruction,targetSystemId:target,accountCode:'-1'})))});
   }
   return <div className="operations-workspace routing-workspace">
     <OperationsHeader title={kind==='rules'?'Routing Rules':'B2B Brokers'} lastUpdatedUtc={records.dataUpdatedAt?new Date(records.dataUpdatedAt).toISOString():null} isRefreshing={records.isFetching} onRefresh={()=>{void records.refetch();void reference.refetch();if(broker)void source.refetch();setPreview(null);}}/>
@@ -72,7 +73,7 @@ export function RoutingRulesPage({kind}: {kind: RecordKind}) {
       <label className="field"><span className="field__label">Security identifier type ID</span><input readOnly value={candidate?.securityIdentifierTypeId??''}/></label>
     </div>{details&&details.candidates.length>1&&<ErrorBanner message="The source view has conflicting broker details. Resolve them before creating rules; no arbitrary TOP (1) is used."/>}
     <fieldset className="routing-markets"><legend>Markets · all database markets</legend>{lookup?.markets.map(m=><label key={m.id}><input type="checkbox" checked={markets.includes(Number(m.id))} disabled={details?.excludeSaudi&&Number(m.id)===14} onChange={e=>{setMarkets(current=>e.target.checked?[...current,Number(m.id)]:current.filter(id=>id!==Number(m.id)));setPreview(null);}}/>{m.name} · {m.id}{Number(m.id)===14&&details?.excludeSaudi?' · Excluded by source policy':''}</label>)}</fieldset>
-    <p>Instructions 2 and 3 are generated for each distinct eligible market code. Security and account codes are −1. {details?.excludeSaudi?'Saudi is excluded by the broker’s RoutingHub / CompanyCode policy.':''}</p>
+    <p>{target===2?'Instruction 1 only is generated for each distinct eligible market code (DMA).':'Instructions 2 and 3 are generated for each distinct eligible market code.'} Security and account codes are −1. {details?.excludeSaudi?'Saudi is excluded by the broker’s RoutingHub / CompanyCode policy.':''}</p>
     <button className="btn btn--primary" type="button" disabled={!candidate||!selectedRouter||!markets.length||source.isFetching} onClick={generate}>Preview proposed rules</button>
     {preview&&<section className="routing-preview"><h3>{preview.router} · {preview.rows.length} proposed rules + broker registration</h3><DataTable columns={columns.filter(c=>c.key!=='edit')} rows={preview.rows} getRowId={row=>`${row.marketCode}:${row.handleInstruction}`}/><p>On save, current source values are rechecked. Exact existing rules are skipped; conflicting broker registration blocks the transaction.</p><button className="btn btn--primary" disabled={!canSave||create.isPending||source.isFetching} onClick={()=>create.mutate()}>{create.isPending?'Saving…':'Save proposed rules to database'}</button></section>}
     </section>}

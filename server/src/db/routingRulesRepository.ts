@@ -144,6 +144,9 @@ export async function createRoutingRules(raw: unknown) {
     const values = codes.map((code, i) => { request.input(`Code${i}`, sql.VarChar(50), text(code)); return `(@Code${i})`; }).join(',');
     const result = await request.query(`
       SET XACT_ABORT ON;
+      DECLARE @Instructions TABLE (Instruction int NOT NULL);
+      IF @Target=2 INSERT INTO @Instructions VALUES (1);
+      ELSE INSERT INTO @Instructions VALUES (2),(3);
       IF EXISTS (SELECT 1 FROM ${database}.OrderRouter.B2BBrokers WITH (UPDLOCK,HOLDLOCK)
         WHERE (BrokerID = @Broker OR BrokerCode = @Code) AND
           (BrokerID <> @Broker OR BrokerCode <> @Code OR MatchingMarketCodeTypeID <> @MarketType OR MatchingSecurityCodeTypeID <> @SecurityType
@@ -153,13 +156,13 @@ export async function createRoutingRules(raw: unknown) {
       IF EXISTS (SELECT 1 FROM ${database}.OrderRouter.RoutingConfigurations r WITH (UPDLOCK,HOLDLOCK)
         INNER JOIN (VALUES ${values}) c(MarketCode) ON r.MarketCode=c.MarketCode
         WHERE r.B2BBrokerCode=@Code AND r.SecurityCode=-1 AND r.AccountCode=-1
-          AND r.HandleInstruction IN (2,3) AND (r.TargetSystemID<>@Target OR r.TargetSystemID IS NULL))
+          AND r.HandleInstruction IN (SELECT Instruction FROM @Instructions) AND (r.TargetSystemID<>@Target OR r.TargetSystemID IS NULL))
         THROW 50012, 'Existing routing target conflicts with proposed rules.', 1;
       INSERT INTO ${database}.OrderRouter.RoutingConfigurations
         (B2BBrokerCode,MarketCode,SecurityCode,HandleInstruction,TargetSystemID,AccountCode)
         OUTPUT inserted.MarketCode INTO @Inserted
       SELECT @Code,c.MarketCode,-1,h.Instruction,@Target,-1
-      FROM (VALUES ${values}) c(MarketCode) CROSS JOIN (VALUES (2),(3)) h(Instruction)
+      FROM (VALUES ${values}) c(MarketCode) CROSS JOIN @Instructions h
       WHERE NOT EXISTS (SELECT 1 FROM ${database}.OrderRouter.RoutingConfigurations r WITH (UPDLOCK,HOLDLOCK)
         WHERE r.B2BBrokerCode=@Code AND r.MarketCode=c.MarketCode AND r.SecurityCode=-1
           AND r.HandleInstruction=h.Instruction AND r.TargetSystemID=@Target AND r.AccountCode=-1);

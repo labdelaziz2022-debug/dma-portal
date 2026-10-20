@@ -19,5 +19,14 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  await assert.rejects(repository.createRoutingRules({brokerId:102472,targetSystemId:3,marketIds:[1],expectedSource:{}}),e=>e.status===409);
  const created=await repository.createRoutingRules({brokerId:102472,targetSystemId:3,marketIds:[1,14],expectedSource});
  assert.equal(created.router,'BlpIn');assert.equal(created.inserted,2);assert.equal(params.Code0,'EG');assert.equal(params.Code1,undefined,'Saudi must be excluded');assert.ok(queries.at(-1).includes('NOT EXISTS'));assert.ok(queries.at(-1).includes('TargetSystemID<>@Target'));
- console.log('Passed: router allowlist, validation, parameterized transaction edits, stale-write rollback, source-change rejection, Saudi exclusion and duplicate/conflict guards.');
+ const {routingInstructions}=load('client/src/lib/routingInstructions.ts');
+ assert.deepEqual(routingInstructions(2),[1]);
+ for(const target of [1,3,4])assert.deepEqual(routingInstructions(target),[2,3]);
+ await repository.createRoutingRules({brokerId:102472,targetSystemId:2,marketIds:[1,14],expectedSource});
+ assert.equal(params.Target,2);
+ assert.ok(queries.at(-1).includes('IF @Target=2 INSERT INTO @Instructions VALUES (1);'));
+ assert.ok(queries.at(-1).includes('ELSE INSERT INTO @Instructions VALUES (2),(3);'));
+ assert.ok(queries.at(-1).includes('CROSS JOIN @Instructions h'));
+ assert.ok(queries.at(-1).includes('r.HandleInstruction IN (SELECT Instruction FROM @Instructions)'));
+ console.log('Passed: target-specific instructions, router allowlist, validation, parameterized edits, rollback, source-change rejection, Saudi exclusion and duplicate/conflict guards.');
 })().catch(e=>{console.error(e);process.exitCode=1});
