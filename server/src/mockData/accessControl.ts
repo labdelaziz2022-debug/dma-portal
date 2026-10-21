@@ -15,6 +15,7 @@ export type ScreenKey =
   | 'overview'
   | 'orders'
   | 'analysis'
+  | 'broker-client-analysis'
   | 'performance'
   | 'monitoring'
   | 'tasks'
@@ -32,6 +33,7 @@ export const SCREEN_KEYS: ScreenKey[] = [
   'overview',
   'orders',
   'analysis',
+  'broker-client-analysis',
   'performance',
   'monitoring',
   'tasks',
@@ -55,6 +57,7 @@ export function defaultRoleMatrix(): RoleMatrix {
       overview: true,
       orders: true,
       analysis: true,
+      'broker-client-analysis': true,
       performance: true,
       monitoring: true,
       tasks: true,
@@ -72,6 +75,7 @@ export function defaultRoleMatrix(): RoleMatrix {
       overview: true,
       orders: true,
       analysis: true,
+      'broker-client-analysis': true,
       performance: true,
       monitoring: true,
       tasks: true,
@@ -89,6 +93,7 @@ export function defaultRoleMatrix(): RoleMatrix {
       overview: true,
       orders: false,
       analysis: true,
+      'broker-client-analysis': true,
       performance: true,
       monitoring: true,
       tasks: true,

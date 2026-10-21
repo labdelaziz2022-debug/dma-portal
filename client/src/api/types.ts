@@ -17,6 +17,7 @@ export type ScreenKey =
   | "overview"
   | "orders"
   | "analysis"
+  | "broker-client-analysis"
   | "performance"
   | "monitoring"
   | "tasks"

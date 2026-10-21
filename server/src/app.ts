@@ -14,6 +14,7 @@ import { authRouter } from './routes/auth';
 import { marketMetricsRouter } from './routes/marketMetrics';
 import { overviewRouter } from './routes/overview';
 import { ordersRouter } from './routes/orders';
+import { brokerClientAnalysisRouter } from './routes/brokerClientAnalysis';
 import { analysisRouter } from './routes/analysis';
 import { performanceRouter } from './routes/performance';
 import { routerRouter } from './routes/router';
@@ -52,6 +53,7 @@ export function createApp() {
   app.use('/api/screens', marketMetricsRouter);
   app.use('/api/screens', ordersRouter);
   app.use('/api/screens', analysisRouter);
+  app.use('/api/screens', brokerClientAnalysisRouter);
   app.use('/api/screens', performanceRouter);
   app.use('/api/screens', routerRouter);
   app.use('/api/screens', b2brokerRouter);
