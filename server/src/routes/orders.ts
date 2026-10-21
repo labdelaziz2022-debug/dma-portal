@@ -1,3 +1,4 @@
+import {escapeCsvCell as csvEscape} from '../lib/csv';
 import { Router } from 'express';
 import { db } from '../db';
 import {
@@ -705,10 +706,6 @@ ordersRouter.get('/orders/export.csv', requireScreen('orders'), async (req, res,
       if(!requested.length||requested.length>headers.length||requested.some(key=>!headers.includes(key as keyof SqlOrderRow))||new Set(requested).size!==requested.length)throw badRequest('Choose valid export columns.');
       headers=requested as (keyof SqlOrderRow)[];
     }
-    const csvEscape = (value: unknown): string => {
-      const text = String(value ?? '');
-      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
     const lines = [
       headers.join(','),
       ...exportRows.map((row) => headers.map((header) => csvEscape(row[header])).join(','))

@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import {useDebouncedValue} from "../lib/useDebouncedValue";
+import { useEffect,useMemo,useRef,useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fetchOrders } from "../api/screens/orders";
@@ -13,8 +14,8 @@ import { useMonitoringAlerts } from "../context/MonitoringAlertsContext";
 import { useWorkspace } from "../context/WorkspaceContext";
 import "./WorkspaceTools.css";
 
-function todayRange(): { fromUtc: string; toUtc: string } {
-  const now = new Date();
+function todayRange(day:string): { fromUtc: string; toUtc: string } {
+  const now = new Date(`${day}T00:00:00Z`);
   const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const to = new Date(from);
   to.setUTCDate(to.getUTCDate() + 1);
@@ -36,34 +37,38 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
   const { user } = useAuth();
   const { cards } = useMonitoringAlerts();
   const { pinItem } = useWorkspace();
-  const normalized = search.trim().toLowerCase();
-  const enabled = open && normalized.length >= 2;
-  const range = useMemo(todayRange, [open]);
+  const typed=search.trim().toLowerCase(),normalized=useDebouncedValue(typed),pendingSearch=typed!==normalized;
+  const enabled=open&&!pendingSearch&&normalized.length>=2;
+  const day=new Date().toISOString().slice(0,10);
+  const range=useMemo(()=>todayRange(day),[day]);
+  const identityScope=[user?.id,user?.role,user?.desks??[]];
+  const dialog=useRef<HTMLDialogElement>(null),searchInput=useRef<HTMLInputElement>(null);
+  useEffect(()=>{const node=dialog.current;if(!node)return;if(open&&!node.open){node.showModal();searchInput.current?.focus();}else if(!open&&node.open)node.close();},[open]);
   const orderAccess = Boolean(user && canAccessScreen(user.role, "orders"));
   const brokerAccess = Boolean(user && canAccessScreen(user.role, "b2broker"));
   const securityAccess = Boolean(user && canAccessScreen(user.role, "securities"));
   const localBrokerAccess = Boolean(user && canAccessScreen(user.role, "local-brokers"));
 
   const orders = useQuery({
-    queryKey: ["global-search", "orders", normalized],
+    queryKey: ["global-search", "orders",identityScope, normalized,range],
     queryFn: ({ signal }) => fetchOrders({ source: "today", ...range, search: normalized, page: 1, pageSize: 5 }, signal),
     enabled: enabled && orderAccess,
     staleTime: 20_000,
   });
   const brokers = useQuery({
-    queryKey: ["global-search", "brokers", normalized],
+    queryKey: ["global-search", "brokers",identityScope, normalized],
     queryFn: ({ signal }) => searchB2Brokers({ query: normalized }, signal),
     enabled: enabled && brokerAccess,
     staleTime: 60_000,
   });
   const securities = useQuery({
-    queryKey: ["global-search", "securities", normalized],
+    queryKey: ["global-search", "securities",identityScope, normalized],
     queryFn: ({ signal }) => searchSecurities({ query: normalized, page: 1, pageSize: 5 }, signal),
     enabled: enabled && securityAccess,
     staleTime: 60_000,
   });
   const localBrokers = useQuery({
-    queryKey: ["global-search", "local-brokers"],
+    queryKey: ["global-search", "local-brokers",identityScope],
     queryFn: ({ signal }) => fetchLocalBrokerMarkets(undefined, signal),
     enabled: enabled && localBrokerAccess,
     staleTime: 60_000,
@@ -71,10 +76,10 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
 
   const results = useMemo<SearchResult[]>(() => {
     const screenResults = ROUTE_DEFS
-      .filter((route) => user && canAccessScreen(user.role, route.screen) && route.label.toLowerCase().includes(normalized))
+      .filter((route) => user && canAccessScreen(user.role, route.screen) && route.label.toLowerCase().includes(typed))
       .slice(0, 4)
       .map((route) => ({ id: `screen-${route.screen}`, category: "Screen", title: route.label, subtitle: "Open workspace", path: route.path, kind: "screen" as const }));
-    if (!enabled) return normalized ? screenResults : ROUTE_DEFS.slice(0, 6).map((route) => ({ id: `screen-${route.screen}`, category: "Screen", title: route.label, subtitle: "Open workspace", path: route.path, kind: "screen" as const }));
+    if (!enabled) return typed ? screenResults : ROUTE_DEFS.filter(route=>user&&canAccessScreen(user.role,route.screen)).slice(0, 6).map((route) => ({ id: `screen-${route.screen}`, category: "Screen", title: route.label, subtitle: "Open workspace", path: route.path, kind: "screen" as const }));
     const orderResults = (orders.data?.data ?? []).map((order: OrderRow) => ({
       id: `order-${order.orderId}`,
       category: "Order",
@@ -122,7 +127,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
       kind: "monitor" as const,
     }));
     return [...screenResults, ...orderResults, ...brokerResults, ...securityResults, ...localResults, ...monitorResults];
-  }, [normalized, enabled, orders.data, brokers.data, securities.data, localBrokers.data, cards, user]);
+  }, [normalized,typed, enabled, orders.data, brokers.data, securities.data, localBrokers.data, cards, user]);
 
   function go(path: string) {
     navigate(path);
@@ -130,15 +135,15 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
     onClose();
   }
 
-  if (!open) return null;
-  const loading = orders.isFetching || brokers.isFetching || securities.isFetching || localBrokers.isFetching;
+  const loading = (pendingSearch&&typed.length>=2) || (enabled&&(orders.isFetching || brokers.isFetching || securities.isFetching || localBrokers.isFetching));
   return (
-    <div className="quick-search workspace-search" role="presentation" onMouseDown={onClose}>
-      <div className="quick-search__dialog workspace-search__dialog" role="dialog" aria-modal="true" aria-label="Search the DMA portal" onMouseDown={(event) => event.stopPropagation()}>
+    <dialog ref={dialog} className="quick-search workspace-search portal-global-search" aria-label="Search the DMA portal" onCancel={event=>{event.preventDefault();onClose();}} onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
+      <div className="quick-search__dialog workspace-search__dialog" onMouseDown={(event) => event.stopPropagation()}>
         <div className="quick-search__input-wrap">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>
-          <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && results[0]) go(results[0].path); }} placeholder="Search order ID, Bloomberg, broker, security or screen…" aria-label="Search all portal data" />
-          <kbd>ESC</kbd>
+          <input ref={searchInput} type="search" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && results[0]) go(results[0].path); }} placeholder="Search order ID, Bloomberg, broker, security or screen…" aria-label="Search all portal data" />
+          {search&&<button type="button" className="portal-global-search__clear" aria-label="Clear global search" onClick={()=>{setSearch('');searchInput.current?.focus();}}>Clear</button>}
+          <button type="button" className="portal-global-search__clear" aria-label="Close search" onClick={onClose}>×</button><kbd>ESC</kbd>
         </div>
         <div className="workspace-search__hint"><span>Global search</span><small>Enter opens the first result · minimum 2 characters for live data</small></div>
         <div className="quick-search__results workspace-search__results">
@@ -153,10 +158,11 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
             </div>
           ))}
           {loading && <p className="quick-search__empty">Searching live portal data…</p>}
-          {!loading && results.length === 0 && <p className="quick-search__empty">No matching orders, brokers, securities, monitors or screens.</p>}
+          {enabled&&(orders.isError||brokers.isError||securities.isError||localBrokers.isError)&&<p className="quick-search__empty" role="status">Some search sources are unavailable. Available matches are still shown; try Refresh on the relevant screen.</p>}
+          {!loading && results.length === 0 && <p className="quick-search__empty" role="status">No matches. Try a shorter order ID, broker code or Bloomberg identifier, or clear the search above.</p>}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 

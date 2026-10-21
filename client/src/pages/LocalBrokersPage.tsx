@@ -1,3 +1,4 @@
+import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters, OperationsExport, OperationsRecord } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
@@ -181,7 +182,7 @@ export function LocalBrokersPage() {
 
 <OperationsFilters count={filteredRows.length} active={describeActiveFilters({market:markets.find(item=>String(item.id)===marketId)?.code,local:localBrokers.find(item=>String(item.id)===localBrokerId)?.code,broker:b2bBrokerId==="unassigned"?"Not assigned":b2bBrokers.find(item=>String(item.id)===b2bBrokerId)?.code,default:defaultFilter},{market:"Market",local:"Local broker",broker:"B2B broker",default:"DMA default"})} onReset={resetFilters}>
       <form className="local-brokers-filters" onSubmit={(event) => event.preventDefault()}>
-        <label className="field"><span className="field__label">Search brokers or markets</span><input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Code, name or broker ID"/></label>
+        <label className="field"><span className="field__label">Search brokers or markets</span><SearchField label="Search brokers or markets" value={search} onChange={setSearch} placeholder="Code, name or broker ID"/></label>
         <div className="local-brokers-filters__heading"><span>Lookup filters</span><strong>{filteredRows.length} mappings shown</strong></div>
         <label><span>Market</span><select value={marketId} onChange={(event) => setMarketId(event.target.value)}><option value="">All markets</option>{markets.map((market) => <option key={market.id} value={market.id}>{market.code} · {market.name}</option>)}</select></label>
         <label><span>Local broker</span><select value={localBrokerId} onChange={(event) => setLocalBrokerId(event.target.value)}><option value="">All local brokers</option>{localBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.code}</option>)}</select></label>
@@ -202,7 +203,7 @@ export function LocalBrokersPage() {
       )}
 
       {!lookupQuery.isPending && rows.length === 0 && <EmptyState message="No local broker mappings were returned from DMA." />}
-      {!lookupQuery.isPending && rows.length > 0 && filteredRows.length === 0 && <EmptyState message="No local broker mappings match these filters." />}
+      {!lookupQuery.isPending && rows.length > 0 && filteredRows.length === 0 && <EmptyState title="No matching mappings" message="Try a different broker or market, or clear the filters above." actionLabel="Clear filters" onAction={resetFilters}/> }
       {filteredRows.length > 0 && <DataTable onRowClick={row=>setExpandedMapping(current=>current===String(row.localBrokerMarketId)?null:String(row.localBrokerMarketId))} expandedRowId={expandedMapping} renderExpandedRow={row=><><OperationsRecord row={row} title="Local broker mapping and code IDs"/>{row.b2bBrokerId && <Link className="btn btn--secondary" to={`/b2broker?b2bBrokerId=${encodeURIComponent(row.b2bBrokerId)}`}>View broker profile ↗</Link>}</>} columns={tableColumns} rows={filteredRows} getRowId={(row) => String(row.localBrokerMarketId)} caption="DMA local broker mappings by market" />}
       {editor&&reference&&<LocalBrokerEditor key={`${editor.action}:${editor.row?.localBrokerMarketId??'new'}`} {...editor} reference={reference} assignments={rows} onClose={()=>setEditor(null)} onSaved={()=>{setEditor(null);setNotice('Local broker assignment saved.');void refreshFromDatabase();}}/>}
     </div>

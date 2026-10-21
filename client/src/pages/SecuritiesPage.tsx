@@ -1,3 +1,4 @@
+import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { OperationsFilters, OperationsExport } from "../components/OperationsWorkspace";
@@ -192,11 +193,7 @@ export function SecuritiesPage() {
           </div>
           <label className="field ops-filter--wide">
             <span className="field__label">Identifier search</span>
-            <input
-              value={draft.query ?? ""}
-              onChange={(event) => setDraft((current) => ({ ...current, query: event.target.value || undefined }))}
-              placeholder="Bloomberg, Security ID, ISIN, SEDOL, RIC, exchange symbol…"
-            />
+            <SearchField label="Identifier search" value={draft.query??''} onChange={value=>setDraft(current=>({...current,query:value||undefined}))} placeholder="Bloomberg, Security ID, ISIN, SEDOL, RIC, exchange symbol…" hint="Search runs across matching securities before pagination."/>
           </label>
           <label className="field">
             <span className="field__label">Market</span>
@@ -273,13 +270,15 @@ export function SecuritiesPage() {
           />
         )}
         {searchQuery.isPending && <LoadingSkeleton rows={8} />}
-        {searchQuery.data && rows.length === 0 && <EmptyState message="No securities match these filters." />}
+        {searchQuery.data && rows.length === 0 && <EmptyState title="No matching securities" message="Try another identifier or clear the filters. Your search is still available above." actionLabel="Clear filters" onAction={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);setExpandedId(null);}} />}
         {rows.length > 0 && (
           <>
             <DataTable
               columns={columns}
               rows={rows}
               getRowId={(row) => row.securityId}
+              sorting={{key:filters.sortKey??'securityId',direction:filters.sortDirection??'asc'}}
+              onSortChange={(sortKey,sortDirection)=>{setExpandedId(null);setFilters(current=>({...current,sortKey,sortDirection,page:1}));setDraft(current=>({...current,sortKey,sortDirection}));}}
               onRowClick={(row) => setExpandedId((current) => current === row.securityId ? null : row.securityId)}
               expandedRowId={expandedId}
               renderExpandedRow={(row) => (

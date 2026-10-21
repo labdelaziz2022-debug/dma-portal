@@ -1,3 +1,4 @@
+import {escapeCsvCell} from "../lib/csv";
 import { sumLastShares } from "../lib/fixMessageTotals";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters } from "../components/OperationsWorkspace";
@@ -55,7 +56,7 @@ function unique(messages: readonly FixMessage[], value: (message: FixMessage) =>
 function downloadCsv(rows: readonly FixMessage[]) {
   const headers = ["File", "Line", "Direction", "LogTime", "MsgType", "MsgTypeName", "SenderCompID", "TargetCompID", "MsgSeqNum", "ClOrdID", "OrigClOrdID", "Account", "Symbol", "OrderID", "OrdStatus", "Text", "Raw"];
   const values = rows.map((message) => [message.fileName, message.lineNumber, message.direction, message.logTime, message.messageType, message.messageTypeName, message.senderCompId, message.targetCompId, message.sequenceNumber, message.clOrdId, message.origClOrdId, message.account, message.symbol, message.orderId, message.orderStatus, message.text, formatRawFix(message.raw)]);
-  const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+  const escape = (value: unknown) => escapeCsvCell(value,true);
   const blob = new Blob([[headers, ...values].map((row) => row.map(escape).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

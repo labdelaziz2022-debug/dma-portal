@@ -1,3 +1,4 @@
+import {logOperationalError} from '../lib/logging';
 import 'dotenv/config';
 import {
   describeSqlConnection,
@@ -34,7 +35,7 @@ async function main(): Promise<void> {
     const connection = await describeSqlConnection(check.database);
     await (await getSqlPool(check.database)).request().query(check.probe);
     identities.add(connection.windowsIdentity);
-    console.log(`OK  ${connection.database}  ${connection.windowsIdentity}`);
+    console.log(`OK  ${connection.database}  Windows-integrated identity verified`);
   }
 
   if (identities.size !== 1) {
@@ -77,6 +78,6 @@ async function main(): Promise<void> {
 void main()
   .then(() => process.exit(0))
   .catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
+    logOperationalError('database_access_check_failed',error);
     process.exit(1);
   });

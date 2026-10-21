@@ -24,6 +24,9 @@ try{await demoOrders.Export(CsvQuery("orderId,totalCount"),tokens.Verify(token)!
 var latePage=System.Text.Json.JsonSerializer.SerializeToNode(await demoOrders.Page(new QueryCollection(new Dictionary<string,Microsoft.Extensions.Primitives.StringValues>{{"page","999"}}),tokens.Verify(token)!,CancellationToken.None))!;
 Check(latePage["data"]!.AsArray().Count==0 && latePage["summary"]!["matchingOrders"]!.GetValue<int>()==240 && latePage["summary"]!["orderedQuantity"]!.GetValue<long>()>0,"native empty later page keeps all-match totals");
 Console.WriteLine("Passed: native selected CSV fields, internal column rejection and full-match totals on empty later pages.");
+Check(ResponseProtection.ErrorCategory(new Exception("private diagnostic details"))=="INTERNAL_ERROR","exception classification omits raw message");
+var responseContext=new DefaultHttpContext();responseContext.Request.Path="/api/screens/orders";ResponseProtection.Apply(responseContext);
+Check(responseContext.Response.Headers["X-Content-Type-Options"]=="nosniff" && responseContext.Response.Headers.CacheControl=="no-store" && responseContext.Response.Headers["Referrer-Policy"]=="no-referrer","native response protections");
 var defaults=Responses.SettingsDefaults();var valid=SettingsStore.Merge(defaults,JsonNode.Parse("{\"savedViews\":[{\"path\":\"/orders\"}]}")!.AsObject());Check(valid["savedViews"]!.AsArray().Count==1,"internal saved view");
 Reject(()=>SettingsStore.Merge(Responses.SettingsDefaults(),JsonNode.Parse("{\"savedViews\":[{\"path\":\"//evil.test\"}]}")!.AsObject()));
 Reject(()=>SettingsStore.Merge(Responses.SettingsDefaults(),JsonNode.Parse("{\"savedViews\":[{\"path\":\"/\\\\evil.test\"}]}")!.AsObject()));

@@ -5,13 +5,21 @@ command=[os.environ.get('DOTNET_COMMAND','dotnet'),str(root/'backend/DmaPortal.A
 env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http://127.0.0.1:4400',Authentication__DemoSecret='http-test-secret-abcdefghijklmnopqrstuvwxyz',Legacy__Enabled='false',Reporting__DataSource='Demo',Authentication__SuperAdmin__InitialPassword='HTTP-test-only-long-password!')
 process=subprocess.Popen(command,cwd=root/"backend/DmaPortal.Api",env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 base='http://127.0.0.1:4400'
+def protected_headers(headers):
+ assert headers.get('X-Content-Type-Options')=='nosniff'
+ assert headers.get('X-Frame-Options')=='DENY'
+ assert headers.get('Referrer-Policy')=='no-referrer'
+ assert headers.get('Cache-Control')=='no-store'
 def request(path,method='GET',body=None,token=None):
  headers={'Content-Type':'application/json'}
  if token: headers['Authorization']='Bearer '+token
  req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),method=method,headers=headers)
  try:
-  with urllib.request.urlopen(req,timeout=10) as response: return response.status,json.loads(response.read()) if response.status!=204 else {}
+  with urllib.request.urlopen(req,timeout=10) as response:
+   protected_headers(response.headers)
+   return response.status,json.loads(response.read()) if response.status!=204 else {}
  except urllib.error.HTTPError as error:
+  protected_headers(error.headers)
   raw=error.read()
   try: parsed=json.loads(raw) if raw else {}
   except ValueError: raise RuntimeError(raw.decode(errors="replace"))

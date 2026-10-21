@@ -1,3 +1,4 @@
+import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
@@ -225,7 +226,7 @@ export function TasksPage() {
 <OperationsFilters label="Task filters" count={filtered.length} active={describeActiveFilters({search,assignee:assigneeFilter,priority:priorityFilter,view},{search:"Search",assignee:"Owner",priority:"Priority",view:"View"})} onReset={()=>{setSearch("");setAssigneeFilter("all");setPriorityFilter("all");setView("all");}}>
     <section className="tasks-toolbar">
       <div className="tasks-view-tabs" role="tablist">{(["all", "mine", "todo", "in-progress", "blocked", "done"] as TaskView[]).map((item) => <button key={item} type="button" className={view === item ? "is-active" : ""} onClick={() => setView(item)}>{viewLabel(item)}</button>)}</div>
-      <label className="tasks-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, details or owner" /></label>
+      <label className="tasks-search"><SearchField label="Search tasks" value={search} onChange={setSearch} placeholder="Search title, details or owner"/></label>
       <select aria-label="Filter by assignee" value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)}><option value="all">All assignees</option>{suggestedAssignees.map((name) => <option key={name} value={name}>{name}</option>)}</select>
       <select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value as "all" | TeamTaskPriority)}><option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select>
     </section>

@@ -5,12 +5,18 @@
  * SPEC.md's "Roles" section.
  */
 import { Router } from 'express';
-import { badRequest, unauthorized } from '../lib/errors';
+import { badRequest, unauthorized,forbidden } from '../lib/errors';
 import { issueToken } from '../middleware/auth';
 import { findUserById, findUserByEmail, users } from '../mockData/users';
 import { describeScope, requireAuthenticatedUser } from '../lib/entitlements';
 
 export const authRouter = Router();
+// The production compatibility service authenticates through the configured gateway.
+// Keep isolated demos and local role switching, but do not expose a token mint there.
+authRouter.use(['/users','/dev-login'],(_req,_res,next)=>{
+  if(process.env.NODE_ENV==='production'&&process.env.GATEWAY_SIGNING_SECRET?.trim())return next(forbidden('Development sign-in is disabled on the production compatibility gateway. Use portal sign-in.'));
+  next();
+});
 
 // Shape matches client's SessionUser exactly (client/src/api/types.ts):
 // { id, email, role, desks, canRevealNin }. displayName/full entitlements are kept in a
