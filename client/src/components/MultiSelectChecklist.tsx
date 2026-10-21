@@ -46,7 +46,7 @@ export function MultiSelectChecklist({
 
   if (variant === "chips") {
     return (
-      <fieldset className="filter-chips">
+      <details className="smart-multiselect"><summary><strong>{label}</strong><span>{allSelected?"All":`${selected.length} selected`}</span><span aria-hidden="true">⌄</span></summary><fieldset className="filter-chips">
         <legend>
           <span>{label}</span>
           <small>{selected.length} of {options.length}</small>
@@ -79,7 +79,7 @@ export function MultiSelectChecklist({
             );
           })}
         </div>
-      </fieldset>
+      </fieldset></details>
     );
   }
 

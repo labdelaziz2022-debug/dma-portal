@@ -3,6 +3,7 @@ import sql from 'mssql';
 import {getSqlPool,ordersDatabase} from './sqlServer';
 import {findPerformanceFacts} from './performanceRepository';
 import {markets} from '../mockData/reference';
+import {currencyRatesView} from './analysisRepository';
 export interface MarketMetricRange {marketId:number;fromUtc:string;toUtc:string}
 export interface MarketMetric {marketId:number;value:number|null;reason?:string;samples?:number}
 export type MetricKind='orders'|'amount'|'latency';
@@ -16,7 +17,11 @@ export function usdValue(local:number,currency:string,rates:Record<string,unknow
 }
 export async function approvedRates():Promise<Record<string,unknown>> {
   const file=process.env.MARKET_USD_RATES_FILE;
-  if(!file)return {};
+  if(!file){
+    const pool=await getSqlPool(ordersDatabase());
+    const result=await pool.request().query<{currency:string;rate:number|string;rateCount:number}>(`SELECT shortnamee AS currency, MIN(CONVERT(decimal(28,12),DollarRate)) AS rate, COUNT_BIG(*) AS rateCount FROM ${currencyRatesView()} GROUP BY shortnamee;`);
+    return Object.fromEntries(result.recordset.filter(row=>typeof row.currency==='string'&&row.currency.trim()&&Number(row.rateCount)===1&&Number.isFinite(Number(row.rate))&&Number(row.rate)>0).map(row=>[row.currency.trim().toUpperCase(),Number(row.rate)]));
+  }
   try{
     const stat=await fs.stat(file);if(stat.size>16384)return {};
     const input=JSON.parse((await fs.readFile(file,'utf8')).replace(/^\uFEFF/,'')) as {asOfUtc?:string;rates?:Record<string,unknown>};
@@ -64,6 +69,6 @@ export async function readMarketMetrics(kind:MetricKind,ranges:MarketMetricRange
   return result.recordset.map(row=>{
     const local=Number(row.value),currency=markets.find(m=>m.marketId===Number(row.marketId))?.currencyCode;
     const value=amount?(currency?usdValue(local,currency,rates):null):(Number.isFinite(local)?local:null);
-    return {marketId:Number(row.marketId),value,reason:value===null?'Approved USD conversion rate missing or older than 48 hours':undefined};
+    return {marketId:Number(row.marketId),value,reason:value===null?'USD conversion rate missing or invalid; check the SQL currency view or configured rates file':undefined};
   });
 }

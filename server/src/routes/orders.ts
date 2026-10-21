@@ -25,7 +25,7 @@ import {
 import { buildEnvelope, resolvePageSize } from '../lib/envelope';
 import { inRange, resolveDateRange, ResolvedRange } from '../lib/dateRange';
 import { cache, TtlCache, REPORTING_TTL_MS, REFERENCE_TTL_MS } from '../lib/cache';
-import { AppError, notFound } from '../lib/errors';
+import { AppError, badRequest, notFound } from '../lib/errors';
 import { Order } from '../mockData/orders';
 import { hubs, markets, orderSides, orderStatuses } from '../mockData/reference';
 import { b2brokers } from '../mockData/b2brokers';
@@ -677,7 +677,7 @@ ordersRouter.get('/orders/export.csv', requireScreen('orders'), async (req, res,
 
     const truncated = rows.length > EXPORT_CAP;
     const exportRows = rows.slice(0, EXPORT_CAP);
-    const headers: (keyof SqlOrderRow)[] = [
+    let headers: (keyof SqlOrderRow)[] = [
       'orderId',
       'marketId',
       'securityId',
@@ -698,8 +698,13 @@ ordersRouter.get('/orders/export.csv', requireScreen('orders'), async (req, res,
       'expiryDate',
       'executionTerm',
       'orderTime',
-      'bloombergCode'
+      'bloombergCode', 'reutersId', 'sedol', 'isin', 'exchangeSymbol', 'rejectReason'
     ];
+    if(req.query.columns!==undefined) {
+      const requested=typeof req.query.columns==='string'?req.query.columns.split(','):[];
+      if(!requested.length||requested.length>headers.length||requested.some(key=>!headers.includes(key as keyof SqlOrderRow))||new Set(requested).size!==requested.length)throw badRequest('Choose valid export columns.');
+      headers=requested as (keyof SqlOrderRow)[];
+    }
     const csvEscape = (value: unknown): string => {
       const text = String(value ?? '');
       return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;

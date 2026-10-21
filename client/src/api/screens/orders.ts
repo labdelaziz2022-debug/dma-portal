@@ -37,7 +37,7 @@ export function fetchOrderExecutions(
 
 // Mirrors GET /api/screens/orders/export.csv — capped at 5000 rows server-side.
 export function exportOrdersCsv(
-  params: OrdersQueryParams,
+  params: OrdersQueryParams & {columns?:string},
   signal?: AbortSignal,
 ): Promise<{ csv: string; warnings: string[] }> {
   return apiRequestCsv("/api/screens/orders/export.csv", toApiParams(params), signal);

@@ -21,8 +21,10 @@ const unavailable=page(false);assert(unavailable.includes('USD totals and concen
  '../mockData/securities':{findSecurity:()=>undefined}
  }).analysisRouter;
  const layer=router.stack.find(layer=>layer.route?.path==='/analysis'),handler=layer.route.stack.at(-1).handle;
- async function request(){let value;await handler({query:{}},{json:body=>{value=body}},e=>{throw e});return value.data[0];}
+ async function request(query={}){let value;await handler({query},{json:body=>{value=body}},e=>{throw e});return value.data[0];}
  let result=await request();assert.equal(result.usdAvailable,true);assert.equal(result.overview.grandTotalUsd,999);assert.equal(result.base[0].totalAmountUSD,999);assert.equal(result.fxBasis,'sql-query');
  result=await request();assert.equal(result.usdAvailable,true);assert.equal(result.turnoverMatrixLocal[0].totalTurnover,500);assert.equal(result.overview.grandTotalUsd,999);
+ result=await request({source:'historical',fromDate:'2026-01-01',toDate:'2026-06-30'});assert.equal(result.overview.grandTotalUsd,999);
+ await assert.rejects(request({source:'historical',fromDate:'2024-01-01',toDate:'2026-06-30'}),/366 days/);
  console.log('Passed: advanced trade summaries, currency-safe local table, missing USD suppression, SQL-provided USD preservation and full local turnover retention.');
 })().catch(e=>{console.error(e);process.exitCode=1});

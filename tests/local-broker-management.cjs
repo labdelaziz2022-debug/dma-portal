@@ -25,6 +25,13 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  assert.equal(queries.at(-1).parameters.Local,45);assert.equal(queries.at(-1).parameters.B2B,78);
  assert.ok(queries.some(q=>q.query.includes('B2BBrokerID=@B2B AND (@Id IS NULL OR LocalBrokerMarketID<>@Id)')));
  duplicate=true;await assert.rejects(repo.changeLocalBrokerAssignment('create',{marketId:1,localBrokerId:45,b2bBrokerId:78,isDefault:false}),e=>e.status===409);duplicate=false;
- queries=[];await repo.changeLocalBrokerAssignment('delete',{before:before()});assert.ok(queries.at(-1).query.includes('B2BBrokerID>0'));
+ queries=[];await repo.changeLocalBrokerAssignment('delete',{before:before()});assert.ok(queries.some(q=>q.query.includes('B2BBrokerID>0')));
+ current={...current,isDefault:true};
+ await assert.rejects(repo.changeLocalBrokerAssignment('default',{before:before(),isDefault:false}));
+ await assert.rejects(repo.changeLocalBrokerAssignment('delete',{before:before()}));
+ await assert.rejects(repo.changeLocalBrokerAssignment('delete',{before:before(),replacementId:12}));
+ queries=[];await repo.changeLocalBrokerAssignment('delete',{before:before(),replacementId:13});
+ assert.ok(queries.some(q=>q.query.includes('LocalBrokerMarketID=@Replacement')&&q.query.includes('MarketID=@Market')));
+ assert.ok(queries.at(-1).query.includes('COUNT_BIG(*)'));assert.ok(queries.at(-1).query.includes('<> 1'));
  console.log('Passed: protected market-wide rules, forged/stale rejection, market-scoped clear-before-set, rollback after default failure, assignment updates, duplicate rejection and B2B-only deletion.');
 })().catch(error=>{console.error(error);process.exitCode=1});

@@ -133,7 +133,7 @@ export function LocalBrokersPage() {
       ),
     },
   ], []);
-  const tableColumns:ColumnDef<LocalBrokerMarketRow>[] = [...columns.filter(column=>!['routing','codeTypes'].includes(column.key)),...isAdmin?[{key:'actions',label:'Manage',render:(row:LocalBrokerMarketRow)=><div className="local-broker-manage" onClick={event=>event.stopPropagation()} onKeyDown={event=>event.stopPropagation()}><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'default',row})}>{row.isDefault?'Remove default':'Set default'}</button>{row.b2bBrokerId&&Number(row.b2bBrokerId)>0?<><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'update',row})}>Edit assignment</button><button type="button" className="btn btn--ghost" disabled={!canEdit} onClick={()=>setEditor({action:'delete',row})}>Delete</button></>:<Badge tone="neutral">Protected rule</Badge>}</div>}]:[]];
+  const tableColumns:ColumnDef<LocalBrokerMarketRow>[] = [...columns.filter(column=>!['routing','codeTypes'].includes(column.key)),...isAdmin?[{key:'actions',label:'Manage',render:(row:LocalBrokerMarketRow)=><div className="local-broker-manage" onClick={event=>event.stopPropagation()} onKeyDown={event=>event.stopPropagation()}><details><summary className="btn btn--secondary">Manage rule ▾</summary><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'default',row})}>{row.isDefault?'Replace default':'Set as market default'}</button><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'create',row})}>Insert B2B mapping</button>{row.b2bBrokerId&&Number(row.b2bBrokerId)>0?<><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'update',row})}>Edit mapping</button><button type="button" className="btn btn--ghost" disabled={!canEdit} onClick={()=>setEditor({action:'delete',row})}>Delete mapping</button></>:<Badge tone="neutral">Protected market-wide rule</Badge>}</details></div>}]:[]];
 
   async function refreshFromDatabase() {
     setIsRefreshing(true);
@@ -171,7 +171,7 @@ export function LocalBrokersPage() {
       {notice&&<p role="status" className="local-broker-success">{notice}</p>}
       {referenceQuery.error&&<ErrorBanner message="Broker choices could not be loaded. Database changes are unavailable." onRetry={()=>void referenceQuery.refetch()}/>}
       {isAdmin&&reference&&!reference.writesEnabled&&<p className="routing-notice">Database writes are disabled on the compatibility service.</p>}
-      <p className="local-broker-help">Manage B2B-specific routing by market. Market-wide rules without a B2B broker are protected from deletion. Changing a default clears the other defaults in the same market. Click a row to inspect code types and hub details.</p>
+      <p className="local-broker-help">Manage B2B-specific routing by market. Market-wide rules without a B2B broker are protected from deletion. Choose exactly one default per market. Removing or deleting the default requires a replacement. Click a row to inspect code types and hub details.</p>
       <section className="local-brokers-summary" aria-label="Local broker summary">
         <article><span>Market mappings</span><strong>{formatNumber(rows.length)}</strong><small>DMA.LocalBrokerMarkets</small></article>
         <article><span>Markets</span><strong>{formatNumber(markets.length)}</strong><small>with local routing</small></article>
@@ -204,7 +204,7 @@ export function LocalBrokersPage() {
       {!lookupQuery.isPending && rows.length === 0 && <EmptyState message="No local broker mappings were returned from DMA." />}
       {!lookupQuery.isPending && rows.length > 0 && filteredRows.length === 0 && <EmptyState message="No local broker mappings match these filters." />}
       {filteredRows.length > 0 && <DataTable onRowClick={row=>setExpandedMapping(current=>current===String(row.localBrokerMarketId)?null:String(row.localBrokerMarketId))} expandedRowId={expandedMapping} renderExpandedRow={row=><><OperationsRecord row={row} title="Local broker mapping and code IDs"/>{row.b2bBrokerId && <Link className="btn btn--secondary" to={`/b2broker?b2bBrokerId=${encodeURIComponent(row.b2bBrokerId)}`}>View broker profile ↗</Link>}</>} columns={tableColumns} rows={filteredRows} getRowId={(row) => String(row.localBrokerMarketId)} caption="DMA local broker mappings by market" />}
-      {editor&&reference&&<LocalBrokerEditor key={`${editor.action}:${editor.row?.localBrokerMarketId??'new'}`} {...editor} reference={reference} onClose={()=>setEditor(null)} onSaved={()=>{setEditor(null);setNotice('Local broker assignment saved.');void refreshFromDatabase();}}/>}
+      {editor&&reference&&<LocalBrokerEditor key={`${editor.action}:${editor.row?.localBrokerMarketId??'new'}`} {...editor} reference={reference} assignments={rows} onClose={()=>setEditor(null)} onSaved={()=>{setEditor(null);setNotice('Local broker assignment saved.');void refreshFromDatabase();}}/>}
     </div>
   );
 }

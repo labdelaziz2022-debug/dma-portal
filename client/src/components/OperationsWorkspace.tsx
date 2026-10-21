@@ -32,5 +32,8 @@ export function OperationsRecord({row,title='Selected details'}:{row:object;titl
  return <section className="operations-record" aria-label={title}><h3>{title}</h3><dl>{Object.entries(row).map(([key,value])=><div key={key}><dt>{key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ')}</dt><dd>{value===null||value===undefined||value===''?'Not supplied':typeof value==='boolean'?value?'Yes':'No':typeof value==='object'?JSON.stringify(value):String(value)}</dd></div>)}</dl></section>;
 }
 export function OperationsExport({rows,filename,label='Export loaded results'}:{rows:readonly object[];filename:string;label?:string}){
- return <button type="button" className="btn btn--secondary" disabled={!rows.length} onClick={()=>exportWorkspaceRows(filename,rows)}>{label}</button>;
+ const [excluded,setExcluded]=useState<string[]>([]);
+ const columns=[...new Set(rows.flatMap(row=>Object.keys(row)))];
+ const selected=columns.filter(key=>!excluded.includes(key));
+ return <div className="workspace-export-options"><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {selected.length}</summary><fieldset><legend>Choose CSV columns</legend>{columns.map(key=><label key={key}><input type="checkbox" checked={!excluded.includes(key)} onChange={event=>setExcluded(current=>event.target.checked?current.filter(item=>item!==key):[...current,key])}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button className="btn btn--ghost" onClick={()=>setExcluded([])}>Select all</button></fieldset></details><button type="button" className="btn btn--secondary" disabled={!rows.length||!selected.length} onClick={()=>exportWorkspaceRows(filename,rows,selected)}>{label}</button></div>;
 }

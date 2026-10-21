@@ -145,6 +145,19 @@ export async function changeLocalBrokerAssignment(operation: LocalBrokerOperatio
     }
     const marketId = operation === 'create' ? validId(input.marketId) : validId(current!.marketId);
     const request = transaction.request().input('Id', sql.Int, id).input('Market', sql.Int, marketId);
+    // Serialize the market-wide default decision, including currently non-default rows.
+    await request.query('SELECT LocalBrokerMarketID FROM DMA.LocalBrokerMarkets WITH (UPDLOCK,HOLDLOCK) WHERE MarketID=@Market;');
+    const replacing = Boolean(current?.isDefault) && (operation === 'delete' || input.isDefault === false);
+    if(replacing) {
+      const replacement = validId(input.replacementId);
+      if(replacement===id)throw badRequest('Choose a different default assignment in this market.');
+      request.input('Replacement',sql.Int,replacement);
+      await request.query(`
+        IF NOT EXISTS (SELECT 1 FROM DMA.LocalBrokerMarkets WITH (UPDLOCK,HOLDLOCK) WHERE MarketID=@Market AND LocalBrokerMarketID=@Replacement)
+          THROW 50022, 'Choose a replacement default in the same market.', 1;
+        UPDATE DMA.LocalBrokerMarkets SET DefaultForDMA=CASE WHEN LocalBrokerMarketID=@Replacement THEN 1 ELSE 0 END WHERE MarketID=@Market;
+      `);
+    }
     if (operation === 'delete') {
       const result = await request.query(`DELETE FROM DMA.LocalBrokerMarkets WHERE LocalBrokerMarketID=@Id AND B2BBrokerID IS NOT NULL AND B2BBrokerID>0; SELECT @@ROWCOUNT AS changed;`);
       if (result.recordset[0]?.changed !== 1) throw new AppError(409, 'Assignment was not deleted. Refresh and retry.');
@@ -174,6 +187,8 @@ export async function changeLocalBrokerAssignment(operation: LocalBrokerOperatio
       ` : `UPDATE DMA.LocalBrokerMarkets SET DefaultForDMA=@Default WHERE LocalBrokerMarketID=@Id; SELECT @@ROWCOUNT AS changed;`);
       if (result.recordset[0]?.changed !== 1) throw new AppError(409, 'Assignment changed. Refresh and retry.');
     }
+    await request.query(`IF (SELECT COUNT_BIG(*) FROM DMA.LocalBrokerMarkets WITH (UPDLOCK,HOLDLOCK) WHERE MarketID=@Market AND DefaultForDMA=1) <> 1
+      THROW 50022, 'Each market must have exactly one default. Select a default assignment.', 1;`);
     await transaction.commit();
     return { operation, marketId, assignmentId: id };
   } catch (error) {
@@ -181,6 +196,7 @@ export async function changeLocalBrokerAssignment(operation: LocalBrokerOperatio
     const number = (error as {number?:number}).number;
     if (number === 50020) throw badRequest('Selected market or broker no longer exists. Refresh the lookup.');
     if (number === 50021) throw new AppError(409, 'This B2B broker already has an assignment in this market. Edit that assignment instead.');
+    if (number === 50022) throw new AppError(409, 'Choose exactly one default assignment in this market. A default cannot be removed without a replacement.');
     throw error;
   }
 }
