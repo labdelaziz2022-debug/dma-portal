@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
+const {parseFixText}=load('client/src/lib/fixParser.ts'),{sumLastShares}=load('client/src/lib/fixMessageTotals.ts');
+const messages=parseFixText('fills.log',Array.from({length:151},(_,i)=>`8=FIX.4.2|35=8|49=A|56=B|115=${i<120?'CLIENT-A':'CLIENT-B'}|32=${i<120?'10':'0.1'}|10=000|`).join('\n')).messages;
+const a=messages.filter(message=>/115=CLIENT-A\|/.test(message.raw));
+assert.equal(a.length,120);assert.equal(sumLastShares(a).total,'1200');assert.equal(sumLastShares(a.slice(0,100)).total,'1000');
+assert.equal(sumLastShares(messages).total,'1203.1');assert.equal(sumLastShares(messages).formatted,'1,203.1');
+const rows=parseFixText('decimals.log',['0.1','0.2','-0.05','0','bad','1e2',''].map(value=>`8=FIX.4.2|35=8|32=${value}|10=000|`).join('\n')).messages;
+assert.deepEqual(sumLastShares(rows),{total:'0.25',formatted:'0.25',count:4,invalid:2});assert.equal(sumLastShares([]).total,'0');
+const huge=parseFixText('large.log','8=FIX.4.2|35=8|32=9007199254740993|10=000|').messages;assert.equal(sumLastShares(huge).total,'9007199254740993');
+console.log('Passed: filtered LastShares spans all pages, decimal sums remain exact, large quantities preserve precision, missing values are ignored and invalid values are counted.');
