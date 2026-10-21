@@ -151,6 +151,25 @@ export function MonitoringCardDetailPage() {
         </div>
       </ScreenHeader>
 
+      <MonitoringRejectionFilters rows={rows} filters={rejectionFilters} onChange={setRejectionFilters} />
+      <MonitoringColumnEditor view={columnView} />
+      <p>{visibleRows.length} of {rows.length} rejections</p>
+      <p>Open matching orders to compare all current statuses for the same broker, security and side. Check exchange responses and timestamps to confirm recovery.</p>
+      {detailsQuery.isPending && <LoadingSkeleton rows={7} />}
+      {detailsQuery.isError && <ErrorBanner message={detailsQuery.error instanceof ApiError ? detailsQuery.error.message : "The detailed query could not be loaded."} onRetry={() => void detailsQuery.refetch()} />}
+      {result && visibleRows.length === 0 && <EmptyState message="No rejections match these filters." />}
+      {result && visibleRows.length > 0 && (
+        <section className="monitor-detail-result">
+          <div className="monitor-detail-result__heading"><div><span>Detailed query</span><h2>Complete alert data</h2></div><p>{visibleRows.length.toLocaleString()} rows · {columns.length.toLocaleString()} columns{result.truncated ? " · first 200 rows" : ""}</p></div>
+          <div className="monitor-card__data-scroll">
+            <table className="data-table monitor-card__data-table">
+              <thead><tr><th>Related orders</th>{columns.map((column) => <th key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }}>{column.label || column.key}</th>)}</tr></thead>
+              <tbody>{visibleRows.map((row, index) => <tr key={`${card.id}-${index}`} className={isNewRow(row) ? "monitor-rejection--unacknowledged" : undefined}><td>{ordersPath(row) ? <Link className="btn btn--secondary" to={ordersPath(row)!}>View matching orders</Link> : <span title="The query must return B2B broker, security and side. Buy/Sell, B/S and FIX side values 1/2 are supported.">Missing broker, security or side</span>}</td>{columns.map((column) => <td key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }} title={formatCell(row[column.key])}>{formatCell(row[column.key])}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {pollingError && <ErrorBanner message="Automatic alert updates are disconnected. Retrying; displayed alerts may be stale."/>}
       <DataFreshness updatedAtUtc={card.lastSuccessfulAtUtc===undefined?card.updatedAtUtc:card.lastSuccessfulAtUtc} error={!!card.error||pollingError} enabled={card.monitoringEnabled} intervalMs={card.refreshSeconds*1000} withinWindow={inUtcWindow(card.activeFromUtc,card.activeToUtc)}/>
       <div className="monitor-event-selector"><span>{card.monitoringEnabled?'Monitoring enabled':'Monitoring paused'} · every {card.refreshSeconds}s · Active {card.activeFromUtc}–{card.activeToUtc} UTC · Threshold {card.threshold}</span><label>Alert event<select aria-label="Select alert event" value={event?.id??''} onChange={e=>{const next=new URLSearchParams(searchParams);next.set('event',e.target.value);setSearchParams(next);}}>{!event&&<option value="">No events</option>}{events.filter(candidate=>candidate.cardId===cardId).sort((a,b)=>b.createdAtUtc.localeCompare(a.createdAtUtc)).map(candidate=><option key={candidate.id} value={candidate.id}>{new Date(candidate.createdAtUtc).toLocaleString()} · {candidate.newRowCount} rows · {candidate.acknowledgedAtUtc?'Acknowledged':'Pending'}</option>)}</select></label></div>
@@ -175,25 +194,6 @@ export function MonitoringCardDetailPage() {
         <button type="button" className="btn btn--ghost" onClick={() => void mute(card.id, mutedToday ? "unmute" : "today")}>{mutedToday ? "Unmute" : "Mute today"}</button>
         {user?.role === "admin" && <button type="button" className="btn btn--ghost" onClick={() => navigate(`/access-control?monitorCardId=${encodeURIComponent(card.id)}`)}>Manage rules</button>}
       </section>
-
-      <MonitoringRejectionFilters rows={rows} filters={rejectionFilters} onChange={setRejectionFilters} />
-      <MonitoringColumnEditor view={columnView} />
-      <p>{visibleRows.length} of {rows.length} rejections</p>
-      <p>Open matching orders to compare all current statuses for the same broker, security and side. Check exchange responses and timestamps to confirm recovery.</p>
-      {detailsQuery.isPending && <LoadingSkeleton rows={7} />}
-      {detailsQuery.isError && <ErrorBanner message={detailsQuery.error instanceof ApiError ? detailsQuery.error.message : "The detailed query could not be loaded."} onRetry={() => void detailsQuery.refetch()} />}
-      {result && visibleRows.length === 0 && <EmptyState message="No rejections match these filters." />}
-      {result && visibleRows.length > 0 && (
-        <section className="monitor-detail-result">
-          <div className="monitor-detail-result__heading"><div><span>Detailed query</span><h2>Complete alert data</h2></div><p>{visibleRows.length.toLocaleString()} rows · {columns.length.toLocaleString()} columns{result.truncated ? " · first 200 rows" : ""}</p></div>
-          <div className="monitor-card__data-scroll">
-            <table className="data-table monitor-card__data-table">
-              <thead><tr><th>Related orders</th>{columns.map((column) => <th key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }}>{column.label || column.key}</th>)}</tr></thead>
-              <tbody>{visibleRows.map((row, index) => <tr key={`${card.id}-${index}`} className={isNewRow(row) ? "monitor-rejection--unacknowledged" : undefined}><td>{ordersPath(row) ? <Link className="btn btn--secondary" to={ordersPath(row)!}>View matching orders</Link> : <span title="The query must return B2B broker, security and side. Buy/Sell, B/S and FIX side values 1/2 are supported.">Missing broker, security or side</span>}</td>{columns.map((column) => <td key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }} title={formatCell(row[column.key])}>{formatCell(row[column.key])}</td>)}</tr>)}</tbody>
-            </table>
-          </div>
-        </section>
-      )}
 
       <details className="monitor-detail-query">
         <summary>Full SQL queries</summary>
