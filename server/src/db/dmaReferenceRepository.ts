@@ -1,7 +1,7 @@
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
-import { AppError } from '../lib/errors';
-import { marketCodeOf } from '../mockData/reference';
+import { AppError,badRequest } from '../lib/errors';
+import { marketCodeOf,markets } from '../mockData/reference';
 import { getSqlPool, ordersDatabase } from './sqlServer';
 
 interface UnknownRow {
@@ -598,9 +598,25 @@ export interface SecurityFilters {
   sellMode?: 'standard' | 'sell-only' | 'short-enabled';
   page: number;
   pageSize: number;
+  sortKey?:string;
+  sortDirection?:'asc'|'desc';
 }
 
-export async function findSecurities(filters: SecurityFilters) {
+const securitySortColumns:Record<string,string>={securityId:'s.SecurityID',bloomberg:'codes.bloombergCode',market:`CASE s.MarketID ${markets.map(m=>`WHEN ${m.marketId} THEN '${m.code.replace(/'/g,"''")}'`).join(' ')} ELSE CONVERT(varchar(30),s.MarketID) END`,currency:'currency.ISOCode',status:'s.Suspended',price:'s.Price',exchangeSymbol:'codes.exchangeSymbol',isin:'codes.isin'};
+export function securitySortSql(key='securityId',direction='asc'):string {
+  if(!Object.hasOwn(securitySortColumns,key)||!['asc','desc'].includes(direction))throw badRequest('Choose a valid security sort column and direction.');
+  const suffix=direction==='desc'?'DESC':'ASC';
+  return `${securitySortColumns[key]} ${suffix}${key==='securityId'?'':', s.SecurityID ASC'}`;
+}
+
+interface SecurityResultRow {
+ securityId:string;marketId:string;market:string;price:number;minPrice:number;maxPrice:number;currency:string;
+ suspended:boolean;allowSellOnly:boolean;allowSellShort:boolean;sedol:string|null;isin:string|null;ric:string|null;
+ exchangeSymbol:string|null;bloombergCode:string|null;bourseMarketCode:string|null;ordersIdentifier:string|null;other:string|null;
+}
+
+export async function findSecurities(filters: SecurityFilters):Promise<{rows:SecurityResultRow[];totalCount:number}> {
+  const sort=securitySortSql(filters.sortKey,filters.sortDirection);
   const pool = await getSqlPool(ordersDatabase());
   const offset = (filters.page - 1) * filters.pageSize;
   const request = pool.request()
@@ -672,7 +688,7 @@ export async function findSecurities(filters: SecurityFilters) {
       WHERE sc.SecurityID = s.SecurityID
     ) codes
     ${predicates.length ? `WHERE ${predicates.join('\n      AND ')}` : ''}
-    ORDER BY s.SecurityID
+    ORDER BY ${sort}
     OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY
   `);
 
@@ -700,6 +716,7 @@ export async function findSecurities(filters: SecurityFilters) {
     };
   });
 
+  if(!rows.length&&filters.page>1){const first=await findSecurities({...filters,page:1,pageSize:1});return {rows,totalCount:first.totalCount};}
   return {
     rows,
     totalCount: result.recordset.length ? numberValue(result.recordset[0].totalCount) : 0

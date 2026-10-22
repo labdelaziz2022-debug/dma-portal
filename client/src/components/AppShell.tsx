@@ -54,6 +54,7 @@ export function AppShell() {
 
   return (
     <div className={`app-shell${collapsed ? " app-shell--sidebar-collapsed" : ""}`}>
+      <a className="portal-skip-link" href="#main-content">Skip to page content</a>
       <AlertEdgeFlash />
       <Sidebar isOpen={drawerOpen} onNavigate={() => setDrawerOpen(false)} collapsed={collapsed} />
       {drawerOpen && (
@@ -110,7 +111,7 @@ export function AppShell() {
           <AlertBell />
           <RoleSwitcher />
         </div>
-        <main className="app-shell__content" id="main-content">
+        <main className="app-shell__content" id="main-content" tabIndex={-1}>
           {saveError && <ErrorBanner message={saveError} />}
           <Outlet />
         </main>

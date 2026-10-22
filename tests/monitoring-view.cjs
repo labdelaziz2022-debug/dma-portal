@@ -28,3 +28,19 @@ assert.equal(params.get('b2bBrokerSearchMode'), 'in');
 assert.equal(params.has('rejectionReasonSearch'), false);
 assert.equal(orders.rejectionOrdersPath({ B2Broker: 'ABC', Side: 'Buy' }, [{ orderSideId: 1, name: 'Buy' }]), null);
 console.log('Monitoring filter, timestamp, ordering and matching-order regression checks passed.');
+
+for (const alias of ['Tag 1', 'Tag1', 'RequestAccountCode', 'Account', 'NIN']) {
+  const account = '00123 & +ABC';
+  const target = new URL(orders.rejectionOrdersPath({ ...rows[0], [alias]: account }, []), 'http://localhost');
+  assert.equal(target.searchParams.get('account'), account);
+  assert.equal(target.searchParams.get('accountMode'), 'in');
+  assert.equal(target.searchParams.get('b2bBrokerSearch'), 'ABC');
+  assert.equal(target.searchParams.get('securitySearch'), 'FAB');
+  assert.equal(target.searchParams.get('orderSideId'), '1');
+}
+assert.equal(params.has('account'), false, 'Do not invent an account filter if Tag 1 was not returned');
+const byIds = new URL(orders.rejectionOrdersPath({B2BBrokerID:102, SecurityID:33, OrderSideID:2, Tag1:0}, []), 'http://localhost');
+assert.equal(byIds.searchParams.get('b2bBrokerId'), '102');
+assert.equal(byIds.searchParams.get('securityId'), '33');
+assert.equal(byIds.searchParams.get('account'), '0');
+console.log('Rejection shortcuts preserve exact Tag 1 account values, IDs and missing-account behavior.');

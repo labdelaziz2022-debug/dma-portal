@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
+import {TableText} from './TableText';
 
 export interface ColumnDef<T> {
   key: string;
@@ -79,11 +80,9 @@ export function DataTable<T>({
     }
   }
 
-  if (rows.length === 0 && !hasColumnFilters) return null;
-
   return (
     <div className="workspace-table-panel">
-      <div className="workspace-table-toolbar"><strong>{caption??'Results'}</strong><div><span>{rows.length.toLocaleString()} rows shown</span>{sortKey&&<span>Sorted by {columns.find(column=>column.key===sortKey)?.label??sortKey} · {sortDir==='asc'?'ascending':'descending'}</span>}{selectable&&<span>{rows.filter(row=>selectedIds?.has(getRowId(row))).length} selected</span>}</div></div>
+      <div className="workspace-table-toolbar"><strong>{caption??'Results'}</strong><div><span aria-live="polite">{rows.length.toLocaleString()} rows shown</span>{sortKey&&<span>Sorted by {columns.find(column=>column.key===sortKey)?.label??sortKey} · {sortDir==='asc'?'ascending':'descending'} · {onSortChange?'All matching results':'Loaded rows'}</span>}{selectable&&<span>{rows.filter(row=>selectedIds?.has(getRowId(row))).length} selected</span>}</div></div>
     <div className="data-table-scroll" role="region" aria-label={caption??'Results table'} tabIndex={0}>
       <table className="data-table">
         {caption && <caption className="sr-only">{caption}</caption>}
@@ -135,6 +134,7 @@ export function DataTable<T>({
           )}
         </thead>
         <tbody>
+          {rows.length===0&&<tr><td colSpan={columns.length+(selectable?1:0)}><div className="portal-table-empty" role="status"><strong>No matching rows</strong><span>Adjust the search or clear a filter. Your controls remain available above.</span></div></td></tr>}
           {sortedRows.map((row) => {
             const id = getRowId(row);
             const isExpanded = expandedRowId === id;
@@ -142,12 +142,12 @@ export function DataTable<T>({
               <Fragment key={id}>
                 <tr
                   className={onRowClick ? "data-table__row--clickable" : undefined}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onClick={onRowClick ? event => {if(!(event.target as HTMLElement).closest('button,a,input,select,textarea,label,summary,details,[role="button"],[role="link"]'))onRowClick(row);} : undefined}
                   tabIndex={onRowClick ? 0 : undefined}
                   onKeyDown={
                     onRowClick
                       ? (e) => {
-                          if (e.key === "Enter" || e.key === " ") {
+                          if (e.target===e.currentTarget&&(e.key === "Enter" || e.key === " ")) {
                             e.preventDefault();
                             onRowClick(row);
                           }
@@ -177,7 +177,7 @@ export function DataTable<T>({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {col.render(row)}
+                      {(()=>{const content=col.render(row);return typeof content==='string'?<TableText value={content}/>:content;})()}
                     </td>
                   ))}
                 </tr>

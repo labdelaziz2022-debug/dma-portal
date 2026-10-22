@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { MonitoringCardSnapshot } from '../api/types';
-import { Link } from 'react-router-dom';
-import { rejectionOrdersPath } from '../lib/rejectionOrders';
+import { RejectionOrdersButton } from './RejectionOrdersButton';
 import { rowTime } from '../lib/monitoringView';
 export function isRejectionCard(card: MonitoringCardSnapshot): boolean {
  if (card.displayMode==='table') return false;
@@ -28,7 +27,7 @@ export function MonitoringCardTable({card,rows,columns,previewLimit,compact=fals
  const firstSeenByRow=useMemo(()=>new Map(card.rows.map((row,index)=>[row,card.rowFirstSeenAtUtc?.[index]])),[card.rows,card.rowFirstSeenAtUtc]);
  const summary=isRejectionCard(card)&&!compact;const visible=rows.slice(0,previewLimit ?? limit);
  return <><div className="monitor-alert-card__preview"><table>
-  <thead><tr>{summary && <th className="monitor-rejection-age">Age (UTC)</th>}{columns.map(column=><th key={column.key} className={column.key==='__age'?'monitor-rejection-age':undefined} style={compact?undefined:{minWidth:column.width,width:column.width}}>{column.label||column.key}</th>)}{summary && <th>Related orders</th>}</tr></thead>
-  <tbody>{visible.map((row,index)=><tr key={index}>{summary && <td className="monitor-rejection-age">{rejectionAge(row,firstSeenByRow.get(row),now)}</td>}{columns.map(column=><td key={column.key} style={compact?undefined:{minWidth:column.width,width:column.width,maxWidth:column.width}} title={cell(row[column.key])}>{column.key==='__age'?rejectionAge(row,firstSeenByRow.get(row),now):cell(row[column.key])}</td>)}{summary && <td>{rejectionOrdersPath(row, []) ? <Link onClick={event => event.stopPropagation()} to={rejectionOrdersPath(row, [])!}>View orders ↗</Link> : <span title="The query must return broker, security and side">Missing match fields</span>}</td>}</tr>)}</tbody>
+  <thead><tr>{summary && <th className="monitor-rejection-age">Age (UTC)</th>}{columns.map(column=><th key={column.key} className={column.key==='__age'?'monitor-rejection-age':undefined} style={compact?undefined:{minWidth:column.width,width:column.width}}>{column.label||column.key}</th>)}</tr></thead>
+  <tbody>{visible.map((row,index)=><tr key={index}>{summary && <td className="monitor-rejection-age">{rejectionAge(row,firstSeenByRow.get(row),now)}</td>}{columns.map((column,columnIndex)=><td key={column.key} style={compact?undefined:{minWidth:column.width,width:column.width,maxWidth:column.width}} title={cell(row[column.key])}>{column.key==='__age'?rejectionAge(row,firstSeenByRow.get(row),now):cell(row[column.key])}{isRejectionCard(card)&&columnIndex===columns.findIndex(column=>column.key!=='__age')&&<RejectionOrdersButton row={row}/>}</td>)}</tr>)}</tbody>
  </table></div>{previewLimit!==undefined&&rows.length>previewLimit?<small className="monitor-preview-count">Showing {visible.length} of {rows.length.toLocaleString()} rows · Open details for all results</small>:previewLimit===undefined&&rows.length>limit&&<button type="button" className="btn btn--secondary" onClick={event=>{event.stopPropagation();setLimit(current=>current+100);}}>Show 100 more ({limit} of {rows.length})</button>}</>;
 }

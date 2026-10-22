@@ -1,3 +1,4 @@
+import {escapeCsvCell as csvCell} from "../lib/csv";
 import { DataFreshness } from "../components/DataFreshness";
 import { MonitoringColumnEditor, useMonitoringColumns } from "../components/MonitoringViewControls";
 import { useAuth } from "../context/AuthContext";
@@ -71,10 +72,6 @@ const ORDER_EXPORT_COLUMNS = [
   "rejectReason",
 ] as const satisfies readonly (keyof OrderRow)[];
 
-function csvCell(value: unknown): string {
-  const text = String(value ?? "");
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
 
 function ordersToCsv(rows: readonly OrderRow[], columns: readonly (keyof OrderRow)[] = ORDER_EXPORT_COLUMNS): string {
   return [

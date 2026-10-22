@@ -252,3 +252,41 @@
 .smart-multiselect .filter-chips{padding:12px;margin:0;border:0;border-top:1px solid #e2eaf0;max-height:250px;overflow:auto}
 .smart-multiselect .portal-option-search{width:100%;box-sizing:border-box}
 .smart-multiselect[open]{box-shadow:0 5px 18px #17314d0c}
+
+/* Usability pass: persistent search, accessible focus and dense readable results. */
+.app-shell .portal-search-field{display:flex;flex-direction:column;gap:5px;width:100%;min-width:0}
+.app-shell .portal-search-field__control{position:relative;display:flex;align-items:center;width:100%;min-width:0;font-size:13px}
+.app-shell .portal-search-field__control>svg{position:absolute;left:10px;width:16px;height:16px;fill:none;stroke:#6d8397;stroke-width:1.7;pointer-events:none;z-index:1}
+.app-shell .app-shell__content .portal-search-field__control>input{width:100%;min-width:0;box-sizing:border-box;padding:8px 34px 8px 32px;min-height:36px;border:1px solid #cddce7;border-radius:7px;background:#fff;font-size:13px;color:#19384e}
+.app-shell .portal-search-field__control>input::-webkit-search-cancel-button{appearance:none}
+.app-shell .portal-search-field__control>button{position:absolute;right:4px;border:0;border-radius:5px;background:transparent;color:#49677d;font-size:20px;line-height:1;width:28px;height:28px;cursor:pointer}
+.app-shell .portal-search-field__control>button:hover{background:#edf4f8}
+.app-shell .portal-search-field__hint{font-size:11px;line-height:1.45;color:#687f92;text-transform:none;letter-spacing:normal}
+.app-shell .monitor-layout-toolbar>.portal-search-field{max-width:240px}
+.app-shell .tasks-search:has(.portal-search-field){padding:0;border:0;background:transparent;height:auto}
+.app-shell .app-shell__content :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid #168982;outline-offset:3px}
+.app-shell .app-shell__content :is(.workspace-table-panel,.ops-panel,.operations-record){border-color:#dbe6ef;border-radius:10px}
+.app-shell .app-shell__content .data-table-scroll{scrollbar-gutter:stable;overscroll-behavior:contain}
+.app-shell .data-table tbody tr:hover{background:#f0f7fa}
+.app-shell .data-table :is(td,th){line-height:1.5}
+.portal-table-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:30px 12px;white-space:normal}
+.portal-table-empty strong{font-size:14px;color:#314f65}.portal-table-empty span{font-size:12px;color:#698295}
+.app-shell .portal-table-text{max-width:380px;min-width:160px;font-size:12px;text-align:inherit;white-space:normal;overflow-wrap:anywhere}
+.app-shell .portal-table-text summary{cursor:pointer;list-style:none;display:grid;gap:5px}
+.app-shell .portal-table-text summary small{color:#0c7c77;font-size:11px;text-decoration:underline}
+.app-shell .portal-table-text[open] summary>span{display:none}.app-shell .portal-table-text[open]>div{padding-top:8px;white-space:pre-wrap;line-height:1.6;user-select:text}
+.app-shell .operations-record dd{overflow-wrap:anywhere;white-space:pre-wrap}
+.app-shell .empty-state{padding:30px 18px}.app-shell .empty-state .btn{margin-top:14px}
+.portal-skip-link{position:fixed;top:-80px;left:20px;z-index:10000;background:#123d50;color:white;padding:12px 18px;border-radius:8px}.portal-skip-link:focus{top:12px}
+.portal-global-search:not([open]){display:none!important}
+.portal-global-search[open]{display:block;position:fixed;inset:0;margin:auto;padding:0;border:0;width:min(820px,calc(100vw - 24px));height:fit-content;max-height:90vh;overflow:auto;background:#fff;border-radius:12px;box-shadow:0 20px 80px #10293c44}
+.portal-global-search::backdrop{background:#10283a66;backdrop-filter:blur(3px)}
+.portal-global-search .quick-search__dialog{width:100%;max-width:100%;margin:0;box-shadow:none;border:0}
+.portal-global-search .portal-global-search__clear{background:#edf4f8;border:0;border-radius:6px;padding:6px 9px;font-size:12px;cursor:pointer;color:#36596c;white-space:nowrap}
+.portal-global-search .quick-search__input-wrap{gap:8px}.portal-global-search .quick-search__input-wrap input{min-width:0}
+@media(max-width:800px){.app-shell .app-shell__content{padding:16px}.app-shell .workspace-table-toolbar{align-items:flex-start;gap:8px;flex-wrap:wrap}.app-shell .workspace-table-toolbar>div{flex-wrap:wrap;gap:6px}.app-shell .portal-search-field__control>input{font-size:16px;min-height:40px}.portal-global-search .workspace-search__hint{align-items:flex-start;flex-direction:column;gap:5px}.portal-global-search .quick-search__input-wrap kbd{display:none}}
+@media(prefers-reduced-motion:reduce){.app-shell *, .app-shell *:before, .app-shell *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Row-level Orders shortcut keeps rejection tables compact without an action column. */
+.app-shell .monitor-orders-link{display:block;width:fit-content;max-width:100%;margin:4px auto 0;padding:2px 5px;border:1px solid #cbdfe8;border-radius:4px;background:#f0f7fa;color:#176875;font-size:10px;line-height:1.3;text-decoration:none;white-space:nowrap}
+.app-shell .monitor-orders-link:hover{background:#e0f0f4;border-color:#8ebdc8}
+.app-shell .monitor-orders-link:disabled{color:#7a8d9b;background:#f5f7f8;cursor:help}

@@ -961,6 +961,8 @@ export interface SecuritiesQueryParams {
   sellMode?: "standard" | "sell-only" | "short-enabled";
   page?: number;
   pageSize?: number;
+  sortKey?:string;
+  sortDirection?:'asc'|'desc';
 }
 
 export interface SecuritiesReference {

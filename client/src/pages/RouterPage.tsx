@@ -1,3 +1,4 @@
+import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { Link } from "react-router-dom";
 import { OperationsFilters, OperationsExport, OperationsRecord } from "../components/OperationsWorkspace";
@@ -144,11 +145,7 @@ export function RouterPage() {
           </div>
           <label className="field ops-filter--wide">
             <span className="field__label">Search rules</span>
-            <input
-              value={mappingDraft.query ?? ""}
-              onChange={(event) => setMappingDraft((current) => ({ ...current, query: event.target.value || undefined }))}
-              placeholder="Broker, security, account, market, target…"
-            />
+            <SearchField label="Search rules" value={mappingDraft.query??''} onChange={value=>setMappingDraft(current=>({...current,query:value||undefined}))} placeholder="Broker, security, account, market, target…"/>
           </label>
           <label className="field">
             <span className="field__label">Router</span>

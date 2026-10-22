@@ -59,14 +59,14 @@ if(args.Contains("--check-local-setup",StringComparer.Ordinal)) {
 }
 await app.Services.GetRequiredService<PortalAccounts>().Bootstrap(CancellationToken.None);
 app.Use(async(context,next)=>{
-    context.Response.Headers["X-Content-Type-Options"]="nosniff";context.Response.Headers["X-Frame-Options"]="DENY";
-    if(context.Request.Path.StartsWithSegments("/api"))context.Response.Headers.CacheControl="no-store";
+    ResponseProtection.Apply(context);
+    context.Response.OnStarting(()=>{ResponseProtection.Apply(context);return Task.CompletedTask;});
     try { await next(); }
     catch(OperationCanceledException) when(context.RequestAborted.IsCancellationRequested) { }
     catch(Exception e) {
         if(context.Response.HasStarted)throw;
         var status=e is ApiException api?api.Status:e is System.Text.Json.JsonException or BadHttpRequestException?400:503;
-        if(status>=500)app.Logger.LogError(e,"API request failed: {TraceId}",context.TraceIdentifier);
+        if(status>=500)app.Logger.LogError("API request failed: {Category} {TraceId}",ResponseProtection.ErrorCategory(e),context.TraceIdentifier);
         context.Response.Clear();context.Response.StatusCode=status;
         await context.Response.WriteAsJsonAsync(new {error=e is ApiException?e.Message:status==400?"Invalid request body.":"Service unavailable. Contact application support.",requestId=context.TraceIdentifier});
     }
@@ -97,7 +97,7 @@ app.MapGet("/health/ready",async(SqlDatabase db,LegacyBridge bridge,Cancellation
         if(db.Enabled)await db.Query("Reporting","SELECT 1 AS Ready",new Dictionary<string,object?>(),ct);
         if(!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal"))){await db.Query("Portal","SELECT TOP (1) UserId FROM portal.UserSettings",new Dictionary<string,object?>(),ct);await db.Query("Portal","SELECT TOP (1) Id FROM portal.AccountRegistry",new Dictionary<string,object?>(),ct);}
         return await bridge.Ready(ct)?Results.Ok(new{status="ready"}):Results.StatusCode(503);
-    } catch(Exception e) {app.Logger.LogWarning(e,"Readiness check failed.");return Results.StatusCode(503);}
+    } catch(Exception e) {app.Logger.LogWarning("Readiness check failed: {Category}",ResponseProtection.ErrorCategory(e));return Results.StatusCode(503);}
 });
 if(demo) {
     app.MapGet("/api/auth/users",()=>new {users=PortalUser.DemoUsers});

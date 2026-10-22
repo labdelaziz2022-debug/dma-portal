@@ -1,3 +1,4 @@
+import {escapeCsvCell as csvCell} from '../lib/csv';
 import { Router } from 'express';
 import {
   AccountCodeClientState,
@@ -61,11 +62,6 @@ function parseFilters(raw: unknown, exportMode = false): AccountCodeSearchFilter
   };
 }
 
-function csvCell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  const text = String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
 
 function positiveInteger(value: unknown): number | undefined {
   const parsed = Number(value);
@@ -166,9 +162,9 @@ accountCodesRouter.post('/account-codes/export', requireScreen('codes'), async (
       row.multipleMarkets ? 'Yes' : 'No',
       row.multipleTypes ? 'Yes' : 'No',
       row.inputDuplicateCount > 1 ? 'Yes' : 'No'
-    ].map(csvCell).join(','));
+    ].map((value) => csvCell(value)).join(','));
     res.json({
-      csv: `\uFEFF${columns.map(csvCell).join(',')}\r\n${lines.join('\r\n')}`,
+      csv: `\uFEFF${columns.map((value) => csvCell(value)).join(',')}\r\n${lines.join('\r\n')}`,
       rows: result.rows,
       summary: result.summary,
       missingCodes: [...new Set(result.rows.filter((row) => row.matchStatus === 'Missing').map((row) => row.requestedValue))],

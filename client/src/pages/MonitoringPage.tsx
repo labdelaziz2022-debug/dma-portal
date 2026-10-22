@@ -1,3 +1,4 @@
+import { SearchField } from "../components/SearchField";
 import { CompactCardResults } from "../components/CompactCardResults";
 import { DataFreshness } from "../components/DataFreshness";
 import { inUtcWindow } from "../lib/dataFreshness";
@@ -187,7 +188,7 @@ export function MonitoringPage() {
       {!isLoading && cards.length === 0 && <EmptyState message="No monitoring cards are visible. An administrator can import cards from Access Control." />}
       {cards.length > 0 && filteredCards.length === 0 && <EmptyState message="No cards match these alert filters." />}
 
-      <div className="monitor-layout-toolbar"><span>{filteredCards.length} of {cards.length} cards</span><input className="monitor-quick-search" aria-label="Search monitoring cards" placeholder="Search cards…" value={search} onChange={event=>setSearch(event.target.value)}/>      <details className="monitor-filter-disclosure"><summary className="btn btn--secondary">Filters · {filteredCards.length} shown</summary><section className="monitor-inbox-toolbar" aria-label="Alert filters">
+      <div className="monitor-layout-toolbar"><span>{filteredCards.length} of {cards.length} cards</span><SearchField label="Search monitoring cards" placeholder="Search cards…" value={search} onChange={setSearch}/>      <details className="monitor-filter-disclosure"><summary className="btn btn--secondary">Filters · {filteredCards.length} shown</summary><section className="monitor-inbox-toolbar" aria-label="Alert filters">
         <div className="monitor-inbox-toolbar__title"><span>Cards</span><strong>{filteredCards.length} shown</strong></div>
         <label className="field monitor-inbox-toolbar__search"><span className="field__label">Find card</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title or card ID" /></label>
         <label className="field"><span className="field__label">Priority</span><select value={severity} onChange={(event) => setSeverity(event.target.value as MonitoringSeverity | "all")}><option value="all">All priorities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option></select></label>

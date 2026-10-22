@@ -7,7 +7,8 @@ import { badRequest } from '../lib/errors';
 import {
   asDmaReferenceDatabaseError,
   findSecurities,
-  loadSecuritiesReference
+  loadSecuritiesReference,
+  securitySortSql
 } from '../db/dmaReferenceRepository';
 
 export const securitiesRouter = Router();
@@ -32,6 +33,7 @@ securitiesRouter.get('/securities/reference', requireScreen('securities'), async
 securitiesRouter.get('/securities', requireScreen('securities'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
+    if(Object.values(req.query).some(value=>typeof value!=='string'))throw badRequest('Filters must contain single text values.');
     const marketIdRaw = stringQuery(req.query.marketId);
     const marketId = marketIdRaw === undefined ? undefined : Number(marketIdRaw);
     const status = stringQuery(req.query.status);
@@ -44,7 +46,13 @@ securitiesRouter.get('/securities', requireScreen('securities'), async (req, res
     }
 
     const pageSize = resolvePageSize(req.query.pageSize ?? 100);
-    const page = Math.max(1, Number(stringQuery(req.query.page) ?? 1) || 1);
+    const page = Number(req.query.page ?? 1);
+    if(!Number.isSafeInteger(page)||page<1||page>1000000)throw badRequest('page must be an integer between 1 and 1000000.');
+    if (marketId !== undefined && (!Number.isSafeInteger(marketId) || marketId < 1 || marketId > 2147483647)) {
+      throw badRequest('Choose a valid market ID.');
+    }
+    const sortKey=stringQuery(req.query.sortKey)??'securityId',sortDirection=stringQuery(req.query.sortDirection)??'asc';
+    securitySortSql(sortKey,sortDirection);
     const result = await findSecurities({
       query: stringQuery(req.query.query),
       marketId: marketId !== undefined && Number.isFinite(marketId) ? marketId : undefined,
@@ -52,7 +60,9 @@ securitiesRouter.get('/securities', requireScreen('securities'), async (req, res
       status: status as 'active' | 'suspended' | undefined,
       sellMode: sellMode as 'standard' | 'sell-only' | 'short-enabled' | undefined,
       page,
-      pageSize
+      pageSize,
+      sortKey,
+      sortDirection:sortDirection as 'asc'|'desc'
     });
 
     res.json(buildEnvelope({

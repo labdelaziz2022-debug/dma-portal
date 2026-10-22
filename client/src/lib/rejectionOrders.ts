@@ -25,6 +25,8 @@ export function rejectionOrdersPath(row: Record<string, unknown>, sides: readonl
   else { params.set('b2bBrokerSearch', broker); params.set('b2bBrokerSearchMode', 'in'); }
   if (securityId) params.set('securityId', securityId);
   else { params.set('securitySearch', security); params.set('securitySearchMode', 'in'); }
+  const account = rejectionValue(row, ['tag1', 'fixaccount', 'requestaccountcode', 'requestaccount', 'accountcode', 'account', 'nin']);
+  if (account) { params.set('account', account); params.set('accountMode', 'in'); }
   const marketId = rejectionValue(row, ['marketid', 'exchangeid']);
   if (/^\d+$/.test(marketId)) { params.set('marketId', marketId); params.set('marketMode', 'in'); }
   return `/orders?${params}`;

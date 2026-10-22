@@ -1,3 +1,4 @@
+import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters, OperationsExport } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
@@ -314,11 +315,7 @@ export function B2BrokerPage() {
           </div>
           <label className="field ops-filter--wide">
             <span className="field__label">Connection search</span>
-            <input
-              value={draft.query ?? ""}
-              onChange={(event) => setDraft((current) => ({ ...current, query: event.target.value || undefined }))}
-              placeholder="B2Broker ID or code / Tag 115"
-            />
+            <SearchField label="Connection search" value={draft.query??''} onChange={value=>setDraft(current=>({...current,query:value||undefined}))} placeholder="B2Broker ID or code / Tag 115"/>
           </label>
           <label className="field">
             <span className="field__label">Hub</span>
@@ -571,11 +568,7 @@ export function B2BrokerPage() {
                   <TabPanel tabKey="configuration" active={activeTab}>
                     <label className="field broker-config-search">
                       <span className="field__label">Filter configuration</span>
-                      <input
-                        value={configSearch}
-                        onChange={(event) => setConfigSearch(event.target.value)}
-                        placeholder="Search key, effective value, market, or setting…"
-                      />
+                      <SearchField label="Filter configuration" value={configSearch} onChange={setConfigSearch} placeholder="Search key, effective value, market, or setting…"/>
                     </label>
                     <div className="broker-section-heading">
                       <div><span>Connection configuration</span><strong>{filteredConfig.length}</strong></div>

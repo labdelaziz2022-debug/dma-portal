@@ -1,3 +1,5 @@
+import {escapeCsvCell} from "../lib/csv";
+import { sumLastShares } from "../lib/fixMessageTotals";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
@@ -54,7 +56,7 @@ function unique(messages: readonly FixMessage[], value: (message: FixMessage) =>
 function downloadCsv(rows: readonly FixMessage[]) {
   const headers = ["File", "Line", "Direction", "LogTime", "MsgType", "MsgTypeName", "SenderCompID", "TargetCompID", "MsgSeqNum", "ClOrdID", "OrigClOrdID", "Account", "Symbol", "OrderID", "OrdStatus", "Text", "Raw"];
   const values = rows.map((message) => [message.fileName, message.lineNumber, message.direction, message.logTime, message.messageType, message.messageTypeName, message.senderCompId, message.targetCompId, message.sequenceNumber, message.clOrdId, message.origClOrdId, message.account, message.symbol, message.orderId, message.orderStatus, message.text, formatRawFix(message.raw)]);
-  const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+  const escape = (value: unknown) => escapeCsvCell(value,true);
   const blob = new Blob([[headers, ...values].map((row) => row.map(escape).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -80,6 +82,8 @@ export function FixParserPage() {
   const [messageType, setMessageType] = useState("all");
   const [sender, setSender] = useState("all");
   const [target, setTarget] = useState("all");
+  const [onBehalfOf,setOnBehalfOf] = useState("");
+  const [onBehalfSearch,setOnBehalfSearch] = useState("");
   const [tag, setTag] = useState("");
   const [tagValue, setTagValue] = useState("");
   const [page, setPage] = useState(1);
@@ -90,6 +94,7 @@ export function FixParserPage() {
   const messageTypes = useMemo(() => unique(messages, (message) => message.messageType), [messages]);
   const senders = useMemo(() => unique(messages, (message) => message.senderCompId), [messages]);
   const targets = useMemo(() => unique(messages, (message) => message.targetCompId), [messages]);
+  const onBehalfOptions = useMemo(()=>unique(messages,message=>getFixTagValue(message.raw,"115")),[messages]);
   const heartbeatCount = useMemo(() => messages.filter((message) => message.messageType === "0" || message.messageType === "U0109").length, [messages]);
 
   const filtered = useMemo(() => {
@@ -103,6 +108,7 @@ export function FixParserPage() {
       if (messageType !== "all" && message.messageType !== messageType) return false;
       if (sender !== "all" && message.senderCompId !== sender) return false;
       if (target !== "all" && message.targetCompId !== target) return false;
+      if (onBehalfOf && getFixTagValue(message.raw,"115") !== onBehalfOf) return false;
       if (needle && ![message.raw, message.clOrdId, message.origClOrdId, message.senderCompId, message.targetCompId, message.symbol, message.account, message.orderId, message.text, message.messageTypeName].some((value) => value.toLocaleLowerCase().includes(needle))) return false;
       if (wantedTag) {
         const actual = getFixTagValue(message.raw, wantedTag);
@@ -110,8 +116,9 @@ export function FixParserPage() {
       }
       return true;
     });
-  }, [direction, fileFilter, hideHeartbeats, messageType, messages, search, sender, tag, tagValue, target]);
+  }, [direction, fileFilter, hideHeartbeats, messageType, messages, search, sender, tag, tagValue, target, onBehalfOf]);
 
+  const lastShares = useMemo(()=>sumLastShares(filtered),[filtered]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -148,6 +155,7 @@ export function FixParserPage() {
 
   function resetFilters() {
     setSearch("");
+    setOnBehalfOf("");setOnBehalfSearch("");
     setFileFilter("all");
     setDirection("ALL");
     setMessageType("all");
@@ -269,7 +277,7 @@ export function FixParserPage() {
           {view === "messages" ? (
             <div className="fix-parser-layout">
               <section className="fix-message-browser">
-<OperationsFilters label="Message filters" count={filtered.length} active={describeActiveFilters({search,file:fileFilter,direction,messageType,sender,target,tag,tagValue:tag?tagValue:""},{search:"Search",file:"File",direction:"Direction",messageType:"Message",sender:"Sender",target:"Target",tag:"FIX tag",tagValue:"Tag value"})} onReset={resetFilters}>
+<OperationsFilters label="Message filters" count={filtered.length} active={describeActiveFilters({search,file:fileFilter,direction,messageType,sender,target,onBehalfOf,tag,tagValue:tag?tagValue:""},{search:"Search",file:"File",direction:"Direction",messageType:"Message",sender:"Sender",target:"Target",onBehalfOf:"Tag 115",tag:"FIX tag",tagValue:"Tag value"})} onReset={resetFilters}>
                 <div className="fix-filter-bar">
                   <label className="fix-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search ClOrdID, symbol, account, text, or raw FIX…" /></label>
                   <label><span>File</span><select value={fileFilter} onChange={(event) => { setFileFilter(event.target.value); setPage(1); }}><option value="all">All files</option>{files.map((file) => <option key={file.fileName} value={file.fileName}>{file.fileName}</option>)}</select></label>
@@ -277,12 +285,14 @@ export function FixParserPage() {
                   <label><span>Message type</span><select value={messageType} onChange={(event) => { setMessageType(event.target.value); setPage(1); }}><option value="all">All types</option>{messageTypes.map((type) => <option key={type} value={type}>{type} · {messages.find((message) => message.messageType === type)?.messageTypeName}</option>)}</select></label>
                   <label><span>Sender</span><select value={sender} onChange={(event) => { setSender(event.target.value); setPage(1); }}><option value="all">All senders</option>{senders.map((value) => <option key={value}>{value}</option>)}</select></label>
                   <label><span>Target</span><select value={target} onChange={(event) => { setTarget(event.target.value); setPage(1); }}><option value="all">All targets</option>{targets.map((value) => <option key={value}>{value}</option>)}</select></label>
+                  <details className="fix-tag115-picker"><summary>Tag 115 · {onBehalfOf||'All values'} ▾</summary><div><label><span>Search Tag 115 values</span><input type="search" aria-label="Search Tag 115 values" value={onBehalfSearch} onChange={event=>setOnBehalfSearch(event.target.value)} placeholder="Find OnBehalfOfCompID…"/></label><label><span>OnBehalfOfCompID · Tag 115</span><select aria-label="Tag 115 value" value={onBehalfOf} onChange={event=>{setOnBehalfOf(event.target.value);setPage(1);setSelectedId(null);}}><option value="">All values</option>{onBehalfOptions.filter(value=>value===onBehalfOf||value.toLocaleLowerCase().includes(onBehalfSearch.trim().toLocaleLowerCase())).map(value=><option key={value} value={value}>{value}</option>)}</select></label>{!onBehalfOptions.length&&<small>No Tag 115 values in the loaded messages.</small>}{onBehalfOptions.length>0&&!onBehalfOptions.some(value=>value.toLocaleLowerCase().includes(onBehalfSearch.trim().toLocaleLowerCase()))&&<small>No matching values. Your filter is unchanged.</small>}</div></details>
                   <label><span>FIX tag</span><input className="mono" inputMode="numeric" value={tag} onChange={(event) => { setTag(event.target.value.replace(/\D/g, "")); setPage(1); }} placeholder="e.g. 58" /></label>
                   <label><span>Tag value contains</span><input value={tagValue} disabled={!tag} onChange={(event) => { setTagValue(event.target.value); setPage(1); }} placeholder="Any value" /></label>
                   <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
                 </div>
 
 </OperationsFilters>
+                <section className="fix-filtered-shares" aria-label="Filtered LastShares total"><div><span>LastShares · Tag 32</span><strong>{lastShares.formatted}</strong></div><small>{lastShares.count.toLocaleString()} matching messages with LastShares · all pages · per-message sum{lastShares.invalid?` · ${lastShares.invalid} invalid values excluded`:''}</small></section>
                 <div className="fix-results-head"><div><strong>{filtered.length.toLocaleString()} messages</strong><span> · page {currentPage} of {pageCount}</span></div><span>Click a row to inspect every tag</span></div>
                 <div className="fix-message-table-wrap">
                   <table className="fix-message-table">
