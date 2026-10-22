@@ -1,6 +1,5 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
-const ts=require('../client/node_modules/typescript');
-function load(file){const filename=path.resolve(file),mod={exports:{}},local=createRequire(filename);const req=name=>name.startsWith('.')?load(path.resolve(path.dirname(filename),name)+'.ts'):local(name);const output=ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;new Function('require','module','exports',output)(req,mod,mod.exports);return mod.exports;}
+const assert = require('node:assert/strict');
+const load = require('./helpers/load-ts.cjs');
 const original=process.env.TZ;
 for(const zone of ['UTC','Africa/Cairo','America/New_York','Asia/Dubai']){
  process.env.TZ=zone;

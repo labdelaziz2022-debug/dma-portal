@@ -3,9 +3,8 @@ import { inUtcWindow } from "../lib/dataFreshness";
 import "../components/OperationsWorkspace.css";
 import { emptyRejectionFilters, matchesRejection, newestRows } from "../lib/monitoringView";
 import { MonitoringColumnEditor, MonitoringRejectionFilters, useMonitoringColumns } from "../components/MonitoringViewControls";
-import { Link } from "react-router-dom";
 import { fetchOrdersScope } from "../api/screens/orders";
-import { rejectionOrdersPath } from "../lib/rejectionOrders";
+import { RejectionOrdersButton } from "../components/RejectionOrdersButton";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -106,7 +105,6 @@ export function MonitoringCardDetailPage() {
   const columns = columnView.visible;
   const rows = useMemo(() => newestRows(result?.rows ?? []), [result?.rows]);
   const visibleRows = rows.filter(row => matchesRejection(row, rejectionFilters));
-  const ordersPath = (row: Record<string, unknown>) => rejectionOrdersPath(row, ordersScope.data?.data[0]?.sides ?? []);
   const message = card ? clientMessage(card.title, card.severity, event, rows[0]) : "";
 
   async function copyMessage() {
@@ -154,7 +152,7 @@ export function MonitoringCardDetailPage() {
       <MonitoringRejectionFilters rows={rows} filters={rejectionFilters} onChange={setRejectionFilters} />
       <MonitoringColumnEditor view={columnView} />
       <p>{visibleRows.length} of {rows.length} rejections</p>
-      <p>Open matching orders to compare all current statuses for the same broker, security and side. Check exchange responses and timestamps to confirm recovery.</p>
+      <p>Use the small Orders button on a row to apply its broker, security, direction and Tag 1 (when returned) in Orders. Check exchange responses and timestamps to confirm recovery.</p>
       {detailsQuery.isPending && <LoadingSkeleton rows={7} />}
       {detailsQuery.isError && <ErrorBanner message={detailsQuery.error instanceof ApiError ? detailsQuery.error.message : "The detailed query could not be loaded."} onRetry={() => void detailsQuery.refetch()} />}
       {result && visibleRows.length === 0 && <EmptyState message="No rejections match these filters." />}
@@ -163,8 +161,8 @@ export function MonitoringCardDetailPage() {
           <div className="monitor-detail-result__heading"><div><span>Detailed query</span><h2>Complete alert data</h2></div><p>{visibleRows.length.toLocaleString()} rows · {columns.length.toLocaleString()} columns{result.truncated ? " · first 200 rows" : ""}</p></div>
           <div className="monitor-card__data-scroll">
             <table className="data-table monitor-card__data-table">
-              <thead><tr><th>Related orders</th>{columns.map((column) => <th key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }}>{column.label || column.key}</th>)}</tr></thead>
-              <tbody>{visibleRows.map((row, index) => <tr key={`${card.id}-${index}`} className={isNewRow(row) ? "monitor-rejection--unacknowledged" : undefined}><td>{ordersPath(row) ? <Link className="btn btn--secondary" to={ordersPath(row)!}>View matching orders</Link> : <span title="The query must return B2B broker, security and side. Buy/Sell, B/S and FIX side values 1/2 are supported.">Missing broker, security or side</span>}</td>{columns.map((column) => <td key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }} title={formatCell(row[column.key])}>{formatCell(row[column.key])}</td>)}</tr>)}</tbody>
+              <thead><tr>{columns.map((column) => <th key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }}>{column.label || column.key}</th>)}</tr></thead>
+              <tbody>{visibleRows.map((row, index) => <tr key={`${card.id}-${index}`} className={isNewRow(row) ? "monitor-rejection--unacknowledged" : undefined}>{columns.map((column, columnIndex) => <td key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }} title={formatCell(row[column.key])}>{formatCell(row[column.key])}{columnIndex === 0 && <RejectionOrdersButton row={row} sides={ordersScope.data?.data[0]?.sides ?? []} />}</td>)}</tr>)}</tbody>
             </table>
           </div>
         </section>
