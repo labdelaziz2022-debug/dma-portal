@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { startAtdlReferenceScheduler, stopAtdlReferenceScheduler } from './lib/atdlReferenceScheduler';
 import { createApp } from './app';
 import { closeSqlPools, warmConfiguredSqlPools } from './db/sqlServer';
 import { startMonitoringScheduler, stopMonitoringScheduler } from './lib/monitoringService';
@@ -11,18 +12,19 @@ const host = process.env.HOST?.trim() || '127.0.0.1';
 const server = createApp().listen(port, host, () => {
   console.log(`DMA Control API listening on http://${host}:${port}`);
   void warmConfiguredSqlPools().catch(() => console.warn('SQL warm-up failed; requests may retry.'));
-  startMonitoringScheduler(); startTaskFollowUpScheduler();
+  startMonitoringScheduler(); startTaskFollowUpScheduler(); startAtdlReferenceScheduler();
 });
 let shuttingDown = false;
 async function shutdown(): Promise<void> {
   if (shuttingDown) return; shuttingDown = true;
   stopTaskFollowUpScheduler();
   const monitoringStopped = stopMonitoringScheduler();
+  const referencesStopped = stopAtdlReferenceScheduler();
   const deadline = setTimeout(() => { console.error('Shutdown deadline exceeded.'); process.exit(1); }, 120_000);
   deadline.unref();
   try {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-    await monitoringStopped;
+    await Promise.all([monitoringStopped, referencesStopped]);
     await Promise.all([flushTaskState(), flushUserSettings()]);
     await closeSqlPools();
   } catch { console.error('Shutdown cleanup failed.'); process.exitCode = 1; }

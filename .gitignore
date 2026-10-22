@@ -20,3 +20,7 @@ backend/DmaPortal.Api/wwwroot/
 
 # Keep locally supplied trust material out of source control.
 certificates/
+
+# Private daily ATDL reference snapshot (including atomic temporary files).
+**/atdl-reference-cache.json
+**/atdl-reference-cache.json.*.tmp

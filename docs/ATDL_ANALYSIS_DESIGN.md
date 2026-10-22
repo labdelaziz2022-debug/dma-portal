@@ -2,6 +2,8 @@
 
 Status: design and read-only baseline; enrichment and portal integration await reference-source confirmation. Nothing has been deployed or executed against PostTrade.
 
+Update: because PostTrade has no linked server, a [daily server-side JSON reference cache](ATDL_REFERENCE_CACHE.md) is now implemented as the application-side enrichment foundation. The SQL-view approach below remains an alternative requiring DBA reference provisioning; it is not assumed to be available.
+
 ## Source and reporting basis
 
 Source: `EFGHorizonDB-AG.uae.efg-Hermes.local`, database `PostTrade`, `pti.Orders` joined to `pti.Executions` by OrderID. Preserve the supplied query's order-date basis and executed-value calculation. This is not a report of all submitted orders: the inner join only includes orders with execution rows. Do not label execution-row count as trade count until correction/bust semantics are confirmed.
