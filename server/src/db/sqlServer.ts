@@ -32,17 +32,16 @@ function assertWindowsIntegratedAuthentication(): void {
   }
 }
 
-function buildSqlConfig(database: string): sql.config & {connectionString: string} {
+function buildSqlConfig(database: string, server = requiredEnvironmentValue('SQL_SERVER'), portOverride?: number | null): sql.config & {connectionString: string} {
   assertWindowsIntegratedAuthentication();
-  const server = requiredEnvironmentValue('SQL_SERVER');
   const driver = process.env.SQL_DRIVER?.trim() || 'ODBC Driver 18 for SQL Server';
   const encrypt = readBoolean('SQL_ENCRYPT', true);
   const trustServerCertificate = readBoolean('SQL_TRUST_SERVER_CERTIFICATE', false);
   const multiSubnetFailover = readBoolean('SQL_MULTI_SUBNET_FAILOVER', true);
-  const port = process.env.SQL_PORT?.trim() ? Number(process.env.SQL_PORT) : undefined;
+  const port = portOverride === undefined ? (process.env.SQL_PORT?.trim() ? Number(process.env.SQL_PORT) : undefined) : portOverride ?? undefined;
   return {
     connectionString: integratedSqlConnectionString({server,database,driver,encrypt,trustServerCertificate,multiSubnetFailover,port}),
-    server: requiredEnvironmentValue('SQL_SERVER'),
+    server,
     database,
     driver,
     connectionTimeout: readPositiveInteger('SQL_CONNECTION_TIMEOUT_MS', 30_000),
@@ -90,15 +89,16 @@ export function streamAnalysisDatabase(source: 'today' | 'historical'): string {
 }
 
 /**
- * One process-wide pool per configured database. With trustedConnection enabled,
+ * One process-wide pool per configured server, port and database. With trustedConnection enabled,
  * SQL Server sees the Windows identity running this Node process; no username or
  * password is stored.
  */
-export function getSqlPool(database = ordersDatabase()): Promise<sql.ConnectionPool> {
-  const key = database.toLowerCase();
+export function getSqlPool(database = ordersDatabase(), serverOverride?: string, portOverride?: number | null): Promise<sql.ConnectionPool> {
+  const server = serverOverride || requiredEnvironmentValue('SQL_SERVER');
+  const key = JSON.stringify([server.toLowerCase(), database.toLowerCase(), portOverride === undefined ? process.env.SQL_PORT?.trim() || null : portOverride]);
   let poolPromise = poolPromises.get(key);
   if (!poolPromise) {
-    const configuration = buildSqlConfig(database);
+    const configuration = buildSqlConfig(database, server, portOverride);
     poolPromise = import('mssql/msnodesqlv8.js').then(driver => new driver.default.ConnectionPool(configuration).connect());
     poolPromises.set(key, poolPromise);
     void poolPromise.catch(() => {

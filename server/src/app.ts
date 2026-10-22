@@ -1,3 +1,4 @@
+import { atdlAnalysisRouter } from './routes/atdlAnalysis';
 
 /**
  * DMA Control — Operations Workspace API entrypoint.
@@ -54,6 +55,7 @@ export function createApp() {
   app.use('/api/screens', ordersRouter);
   app.use('/api/screens', analysisRouter);
   app.use('/api/screens', brokerClientAnalysisRouter);
+  app.use('/api/screens', atdlAnalysisRouter);
   app.use('/api/screens', performanceRouter);
   app.use('/api/screens', routerRouter);
   app.use('/api/screens', b2brokerRouter);

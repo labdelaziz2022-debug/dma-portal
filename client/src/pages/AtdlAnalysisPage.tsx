@@ -1,0 +1,111 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchAtdlReport, exportAtdlReport, type AtdlFilters, type AtdlParams, type AtdlRow, type AtdlTab } from '../api/screens/atdlAnalysis';
+import { useAuth } from '../context/AuthContext';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { DataTable, type ColumnDef } from '../components/DataTable';
+import { SearchField } from '../components/SearchField';
+import { ErrorBanner } from '../components/ErrorBanner';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { Badge } from '../components/Badge';
+import { formatNumber, formatDecimal } from '../lib/format';
+import { downloadClientAnalysis } from '../lib/clientAnalysisExport';
+import './AtdlAnalysis.css';
+
+const defaults = (): AtdlFilters => ({fromDate:new Date(Date.now()-6*86400000).toISOString().slice(0,10),toDate:new Date().toISOString().slice(0,10),broker:'',currency:'',market:'',accessCode:'',tradingCode:'',isin:'',bloomberg:'',codeType:'',mapping:'',conversion:'',search:'',minUsd:'',maxUsd:''});
+const tabs: {key:AtdlTab;label:string}[]=[{key:'details',label:'Execution details'},{key:'brokers',label:'Brokers'},{key:'securities',label:'Securities'},{key:'markets',label:'Markets'},{key:'accounts',label:'Account codes'},{key:'daily',label:'Daily trend'}];
+const detailKeys=['orderDate','broker','bloomberg','market','currency','localAmount','usdAmount','orderCount','quantity','executionCount','isin','accessCode','tradingCode','dollarRate','mapping','conversion','codeType'];
+const labels:Record<string,string>={orderDate:'Order date',broker:'B2B broker',market:'Market code',bloomberg:'Bloomberg',isin:'Source ISIN',currency:'Currency',accessCode:'Access code',tradingCode:'Trading code',orderCount:'Executed orders',executionCount:'Execution rows',quantity:'Executed quantity',localAmount:'Amount local',usdAmount:'Amount USD',coveredUsd:'Covered USD',dollarRate:'Local units / USD',mapping:'Bloomberg mapping',conversion:'USD conversion',codeType:'Source identifier type',rateBasis:'Valuation basis',referenceFetchedAtUtc:'Reference snapshot UTC',localTotals:'Local totals by currency',securities:'Securities',accounts:'Account pairs',groups:'Detail groups'};
+const dimensions:Record<Exclude<AtdlTab,'details'>,string[]>={brokers:['broker'],securities:['isin','bloomberg','market','mapping'],markets:['market'],accounts:['accessCode','tradingCode'],daily:['orderDate']};
+const usd=(value:number|null|undefined)=>value==null?'Unavailable':`$${formatDecimal(value)}`;
+const local=(value:Record<string,number>|undefined)=>Object.entries(value??{}).map(([currency,amount])=>`${currency} ${formatDecimal(amount)}`).join(' · ')||'—';
+
+export function AtdlAnalysisPage() {
+  const {user}=useAuth();
+  const [draft,setDraft]=useState<AtdlFilters>(defaults),[applied,setApplied]=useState<AtdlFilters>(defaults);
+  const [tab,setTab]=useState<AtdlTab>('details'),[page,setPage]=useState(1),[sortKey,setSortKey]=useState('orderDate'),[sortDirection,setSortDirection]=useState<'asc'|'desc'>('desc');
+  const [refresh,setRefresh]=useState(0),[revealAccounts,setReveal]=useState(false),[selected,setSelected]=useState<Set<string>>(new Set());
+  const [hidden,setHidden]=useState<string[]>([]),[excluded,setExcluded]=useState<string[]>([]),[scope,setScope]=useState('current');
+  const [formError,setFormError]=useState(''),[exportError,setExportError]=useState(''),[exporting,setExporting]=useState(false);
+  const params=useMemo<AtdlParams>(()=>({...applied,tab,page,sortKey,sortDirection,revealAccounts,refresh}),[applied,tab,page,sortKey,sortDirection,revealAccounts,refresh]);
+  const query=useQuery({queryKey:['atdl-analysis',user?.id,user?.role,user?.desks,params],queryFn:({signal})=>fetchAtdlReport(params,signal),staleTime:20000});
+  const report=query.data;
+  const canRevealAccounts=report?.canRevealAccounts??Boolean(user?.canRevealNin);
+  const keys=tab==='details'?detailKeys:[...dimensions[tab],'orderCount','executionCount','quantity','coveredUsd','usdAmount','localTotals',...(tab==='securities'?[]:['securities']),...(tab==='accounts'?[]:['accounts'])];
+  const exportKeys=[...(scope==='details'?detailKeys:keys),'rateBasis','referenceFetchedAtUtc'];
+  const chosen=exportKeys.filter(key=>!excluded.includes(key));
+  const visibleKeys=keys.filter(key=>!hidden.includes(key));
+  const columns:ColumnDef<AtdlRow>[]=visibleKeys.map(key=>({key,label:labels[key],render:row=>{
+    const value=(row as unknown as Record<string,unknown>)[key];
+    if(key==='mapping'||key==='conversion')return <Badge tone={value==='matched'||value==='converted'?'good':'warn'}>{String(value??'—')}</Badge>;
+    if(key==='localTotals')return local(row.localTotals);
+    if(key==='usdAmount'||key==='coveredUsd')return usd(value as number|null);
+    if(key==='localAmount')return `${row.currency??''} ${formatDecimal(Number(value))}`;
+    if(key==='dollarRate')return value==null?'—':formatDecimal(Number(value));
+    if(typeof value==='number')return formatNumber(value);
+    return value==null||value===''?'—':String(value);
+  },sortAccessor:key==='localTotals'?undefined:row=>{const value=(row as unknown as Record<string,unknown>)[key];return typeof value==='number'?value:String(value??'');}}));
+  function resetPage(){setPage(1);setSelected(new Set());setExportError('');}
+  function apply(event:React.FormEvent){event.preventDefault();const days=(Date.parse(draft.toDate)-Date.parse(draft.fromDate))/86400000+1;if(!Number.isFinite(days)||days<1||days>366){setFormError('Choose an inclusive range of 1–366 days.');return;}setFormError('');setApplied({...draft});resetPage();}
+  function switchTab(next:AtdlTab){setTab(next);setHidden([]);setSortKey(next==='daily'||next==='details'?'orderDate':'coveredUsd');setSortDirection(next==='daily'?'asc':'desc');resetPage();}
+  function drill(key:'broker'|'fromDate',value:string){const next={...applied,[key]:value,...(key==='fromDate'?{toDate:value}:{})};setDraft(next);setApplied(next);switchTab('details');}
+  async function download(format:'csv'|'xlsx'){
+    setExporting(true);setExportError('');
+    try{
+      const result=await exportAtdlReport(params,scope,[...selected]);
+      const rows=result.data.map(row=>Object.fromEntries(chosen.map(key=>[labels[key],row[key]])));
+      await downloadClientAnalysis(rows,chosen.map(key=>labels[key]),format,`atdl-${scope}-${applied.fromDate}-${applied.toDate}`);
+      if(result.warnings.length)setExportError(`Exported with warnings: ${result.warnings.join(' ')}`);
+    }catch(error){setExportError(error instanceof Error?error.message:'Export failed.');}finally{setExporting(false);}
+  }
+  return <div className="atdl-page operations-workspace">
+    <ScreenHeader title="ATDL Trade Analysis" lastUpdatedUtc={report?.lastUpdatedUtc} isRefreshing={query.isFetching} onRefresh={()=>{setRefresh(value=>value+1);setSelected(new Set());}}/>
+    <p className="atdl-intro">Executed activity from PostTrade · Order-date basis · Bloomberg resolved from ISIN · Latest-reference USD valuation</p>
+    <form className="atdl-filters" onSubmit={apply}>
+      <div className="atdl-filter-main">
+        <label>From date<input type="date" value={draft.fromDate} onChange={e=>setDraft({...draft,fromDate:e.target.value})} required/></label>
+        <label>To date<input type="date" value={draft.toDate} onChange={e=>setDraft({...draft,toDate:e.target.value})} required/></label>
+        <label className="atdl-search">Search matching results<SearchField label="Search ATDL results" value={draft.search} onChange={search=>setDraft({...draft,search})} placeholder="Broker, Bloomberg, ISIN, market…"/></label>
+        <button className="btn btn--primary" type="submit">Apply filters</button>
+        <button className="btn btn--secondary" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setFormError('');resetPage();}}>Clear filters</button>
+      </div>
+      <details open className="atdl-more-filters"><summary>Refine execution analysis</summary><div>
+        {(['broker','market','currency','isin','bloomberg','codeType','accessCode','tradingCode','minUsd','maxUsd'] as const).map(key=><label key={key}>{key==='minUsd'?'Minimum USD / detail group':key==='maxUsd'?'Maximum USD / detail group':labels[key]}
+          <input value={draft[key]} disabled={['accessCode','tradingCode'].includes(key)&&!canRevealAccounts} type={key==='minUsd'||key==='maxUsd'?'number':'text'} min={key==='minUsd'||key==='maxUsd'?0:undefined} step="any" onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}
+        <label>Bloomberg mapping<select aria-label="Filter by Bloomberg mapping" value={draft.mapping} onChange={e=>setDraft({...draft,mapping:e.target.value})}><option value="">All mappings</option><option value="matched">Matched</option><option value="missing">Missing</option><option value="ambiguous">Ambiguous</option></select></label>
+        <label>USD conversion<select aria-label="Filter by USD conversion" value={draft.conversion} onChange={e=>setDraft({...draft,conversion:e.target.value})}><option value="">All conversions</option><option value="converted">Converted</option><option value="missing-rate">Missing rate</option><option value="stale-rate">Stale rate</option></select></label>
+      </div></details>
+      <small>Source fields use exact matches. Bloomberg and search use partial matches across the matching dataset. Account-code search requires reveal permission.</small>
+    </form>
+    {formError&&<p className="atdl-warning" role="alert">{formError}</p>}
+    {query.isError&&<ErrorBanner message={query.error instanceof Error?query.error.message:'ATDL could not be loaded.'} onRetry={()=>void query.refetch()}/>}
+    {query.isPending&&<LoadingSkeleton rows={7}/>}
+    {report&&<>
+      <div className="atdl-reference-status"><span><b>Reference snapshot</b> {report.reference.fetchedAtUtc?new Date(report.reference.fetchedAtUtc).toLocaleString():'Unavailable'}</span><Badge tone={report.reference.stale?'warn':'good'}>{report.reference.stale?'Stale / unavailable':'Current'} · Latest rates</Badge>
+        <label><input type="checkbox" checked={revealAccounts} disabled={!canRevealAccounts} onChange={e=>{setReveal(e.target.checked);setSelected(new Set());}}/> Reveal account codes</label>
+      </div>
+      {report.warnings.length>0&&<div className="atdl-warning" role="status">{report.warnings.map(warning=><p key={warning}>{warning}</p>)}</div>}
+      <section className="atdl-kpis" aria-label="All matching ATDL results">
+        {[['Covered executed USD',usd(report.summary.coveredUsd),report.summary.unconverted?`${report.summary.unconverted} groups excluded from USD`:'Complete conversion coverage'],['Executed orders',formatNumber(report.summary.orderCount),'Distinct orders, including all result pages'],['Execution rows',formatNumber(report.summary.executionCount),'Execution records in the supplied source'],['Executed quantity',formatNumber(report.summary.quantity),'Across all matching results'],['Securities',formatNumber(report.summary.securities),'Distinct source ISIN / market pairs'],['Mapping exceptions',formatNumber(report.summary.unmapped),'Missing or ambiguous Bloomberg mappings']].map(([label,value,hint])=><article key={label}><span>{label}</span><strong>{value}</strong><small>{hint}</small></article>)}
+      </section>
+      <section className="atdl-local" aria-label="Local currency totals"><b>Local executed value</b><span>{local(report.summary.localTotals)}</span></section>
+      <div className="atdl-charts">
+        <section className="atdl-panel"><h2>Broker activity · covered USD</h2><p>Select a broker to inspect its matching execution details.</p>{report.topBrokers.length?report.topBrokers.map(row=><button key={row.id} className="atdl-bar" onClick={()=>drill('broker',row.broker??'')}><span>{row.broker||'Not supplied'}</span><i><b style={{width:`${Math.min(100,Math.max(0,Number(row.coveredUsd??0)/Math.max(1,...report.topBrokers.map(r=>Number(r.coveredUsd??0)))*100))}%`}}/></i><strong>{usd(row.coveredUsd)}</strong></button>):<p>No matching broker activity.</p>}</section>
+        <section className="atdl-panel"><h2>Daily activity</h2><p>Order-date totals across all matching results. Select a date to drill down.</p><div className="atdl-daily">{report.daily.length?report.daily.map(row=><button key={row.id} onClick={()=>drill('fromDate',row.orderDate??'')}><span>{row.orderDate}</span><strong>{formatNumber(row.orderCount)} orders</strong><small>{usd(row.coveredUsd)} covered</small></button>):<p>No matching daily activity.</p>}</div></section>
+      </div>
+      <section className="atdl-panel atdl-results">
+        <div className="atdl-results-actions"><div className="atdl-tabs" role="tablist" aria-label="ATDL analysis views">{tabs.map(item=><button key={item.key} role="tab" aria-selected={tab===item.key} onClick={()=>switchTab(item.key)}>{item.label}</button>)}</div>
+          <div className="atdl-table-tools">
+            <details><summary className="btn btn--secondary">Table columns · {visibleKeys.length}</summary><fieldset><legend>Visible columns</legend>{keys.map(key=><label key={key}><input type="checkbox" checked={!hidden.includes(key)} disabled={!hidden.includes(key)&&visibleKeys.length===1} onChange={e=>setHidden(current=>e.target.checked?current.filter(k=>k!==key):[...current,key])}/>{labels[key]}</label>)}</fieldset></details>
+            <details className="atdl-export"><summary className="btn btn--secondary">Export results</summary><div><label>Export scope<select value={scope} onChange={e=>setScope(e.target.value)}><option value="current">All matching rows · current view</option><option value="details">All matching execution details</option><option value="selected">Selected rows · current view</option></select></label><fieldset><legend>Export columns</legend>{exportKeys.map(key=><label key={key}><input type="checkbox" checked={!excluded.includes(key)} onChange={e=>setExcluded(current=>e.target.checked?current.filter(k=>k!==key):[...current,key])}/>{labels[key]}</label>)}</fieldset><small>Latest-rate valuation. Reference snapshot: {report.reference.fetchedAtUtc??'Unavailable'}. Exports use the same account masking and filters.</small><div className="atdl-export-buttons">{(['csv','xlsx'] as const).map(format=><button key={format} className="btn btn--primary" disabled={exporting||!chosen.length||!report.summary.groups||(scope==='selected'&&!selected.size)} onClick={()=>void download(format)}>{exporting?'Exporting…':format==='csv'?'CSV':'Excel'}</button>)}</div></div></details>
+          </div>
+        </div>
+        {exportError&&<p role="status" className="atdl-warning">{exportError}</p>}
+        <h2>{tabs.find(item=>item.key===tab)?.label}</h2>
+        <DataTable columns={columns} rows={report.data} getRowId={row=>row.id} caption="ATDL matching results" selectable selectedIds={selected} onToggleSelect={id=>setSelected(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else next.add(id);return next;})} sorting={{key:sortKey,direction:sortDirection}} onSortChange={(key,direction)=>{setSortKey(key);setSortDirection(direction);resetPage();}}/>
+        <nav className="atdl-pagination" aria-label="ATDL pagination"><span>{formatNumber(report.totalCount)} matching rows · {selected.size} selected</span><button className="btn btn--ghost" disabled={!report.data.length} onClick={()=>setSelected(new Set(report.data.map(row=>row.id)))}>Select page</button><button className="btn btn--ghost" disabled={!selected.size} onClick={()=>setSelected(new Set())}>Clear selection</button><button className="btn btn--secondary" disabled={page<=1||query.isFetching} onClick={()=>{setPage(value=>value-1);setSelected(new Set());}}>Previous</button><span>{page} / {Math.max(1,Math.ceil(report.totalCount/50))}</span><button className="btn btn--secondary" disabled={page*50>=report.totalCount||query.isFetching} onClick={()=>{setPage(value=>value+1);setSelected(new Set());}}>Next</button></nav>
+      </section>
+    </>}
+    <p className="atdl-basis">Source: pti.Orders + pti.Executions · Amount = Σ(LastShares × execution Price). Only executed orders are included. Quantities span securities; local values stay separated by currency. USD uses latest cached rates, not historical trade-date FX. Direction and profit are not supplied by this source.</p>
+  </div>;
+}

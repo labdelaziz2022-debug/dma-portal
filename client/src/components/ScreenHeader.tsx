@@ -8,6 +8,7 @@ const SCREEN_DESCRIPTIONS: Record<string, string> = {
   "Account Codes": "Reconcile uploaded lists, find market-aware setup gaps, and monitor duplicate client code slots.",
   "DMA Orders": "Search, filter, and inspect every order across your authorized DMA scope.",
   "Broker & Client Analysis": "Explore client execution by broker, security and market.",
+  "ATDL Trade Analysis": "Analyze PostTrade executions, ISIN coverage and latest-rate USD turnover.",
   "DMA Trade Analysis": "Understand broker flow, market concentration, and turnover at a glance.",
   "DMA Performance": "Monitor throughput and round-trip latency across every connected service.",
   "Card Monitor": "Watch imported DMA checks, investigate new rows, and acknowledge operational alerts.",

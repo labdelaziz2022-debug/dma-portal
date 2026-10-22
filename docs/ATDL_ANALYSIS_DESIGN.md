@@ -1,6 +1,6 @@
 # ATDL executed-trade analysis: server-side reporting proposal
 
-Status: design and read-only baseline; enrichment and portal integration await reference-source confirmation. Nothing has been deployed or executed against PostTrade.
+Status: original design and read-only baseline. The application-side [ATDL analysis screen and API](ATDL_TRADE_ANALYSIS.md) are now implemented using the daily JSON cache, without PostTrade linked servers. The SQL-view design below remains an alternative. Nothing has been deployed or executed against PostTrade.
 
 Update: because PostTrade has no linked server, a [daily server-side JSON reference cache](ATDL_REFERENCE_CACHE.md) is now implemented as the application-side enrichment foundation. The SQL-view approach below remains an alternative requiring DBA reference provisioning; it is not assumed to be available.
 

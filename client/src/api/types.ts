@@ -18,6 +18,7 @@ export type ScreenKey =
   | "orders"
   | "analysis"
   | "broker-client-analysis"
+  | "atdl-analysis"
   | "performance"
   | "monitoring"
   | "tasks"

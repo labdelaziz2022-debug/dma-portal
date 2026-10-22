@@ -32,6 +32,6 @@ Versioned JSON includes `fetchedAtUtc`, `rateBasis: "latest"`, currency/DollarRa
 
 ## Delivery scope and verification
 
-Implemented: reference SQL loader, validated versioned JSON snapshot, daily background refresh, safe restart/failure behavior and startup/shutdown integration. **ATDL execution queries, enriched analysis API/screen and production deployment are not part of this cache change.** They still require the ATDL connection, PTI market/type mapping and entitlement confirmation.
+Implemented: reference SQL loader, validated versioned JSON snapshot, daily background refresh, safe restart/failure behavior and startup/shutdown integration. The subsequent [ATDL analysis implementation](ATDL_TRADE_ANALYSIS.md) now uses this cache for execution enrichment, filtering, summaries and exports. Production access and deployment still require host validation; unresolved PTI market codes remain restricted for non-Saudi sessions.
 
 Tests cover daily timing, restart reuse, concurrent refreshes, stale/failure retention, retry throttling, failed writes, defensive copies, invalid/duplicate rates, ambiguous security listings, corrupt files and reporting SQL source selection. No live SQL or production filesystem validation was performed.
