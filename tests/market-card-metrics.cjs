@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
 const express=require('../server/node_modules/express');
 (async()=>{
  const captured=[];
- const pool={request(){return {input(){return this},async query(text){captured.push(text);return {recordset:[{marketId:1,value:500},{marketId:9,value:25}]}}}}};
+ const pool={request(){return {input(){return this},async query(text){captured.push(text);if(text.includes('shortnamee AS currency'))return {recordset:[{currency:'EGP',rate:50,rateCount:1}]};return {recordset:[{marketId:1,value:500},{marketId:9,value:25}]}}}}};
  const repo=load('server/src/db/marketMetricsRepository.ts',{'./sqlServer':{getSqlPool:async()=>pool,ordersDatabase:()=> 'DMA'},'./performanceRepository':{findPerformanceFacts:async()=>({facts:[],truncated:false})}});
  assert.equal(repo.usdValue(100,'EGP',{}),null);assert.equal(repo.usdValue(0,'EGP',{}),0);assert.equal(repo.usdValue(100,'USD',{}),100);assert.equal(repo.usdValue(100,'EGP',{EGP:50}),2);assert.equal(repo.usdValue(100,'EGP',{EGP:0}),null);
  const now=Date.now(),range={marketId:1,fromUtc:new Date(now-3600000).toISOString(),toUtc:new Date(now+3600000).toISOString()};
@@ -17,6 +17,8 @@ const express=require('../server/node_modules/express');
   assert.equal((await repo.readMarketMetrics('amount',[range]))[0].value,null);
   assert.equal((await repo.readMarketMetrics('orders',[range]))[0].value,500);assert(captured.at(-1).includes('o.OrderDateTime'));
  }finally{delete process.env.MARKET_USD_RATES_FILE;await fs.rm(folder,{recursive:true,force:true});}
+ assert.equal((await repo.readMarketMetrics('amount',[range]))[0].value,10,'Default rates come from the existing SQL currency view');
+ assert.ok(captured.some(sql=>sql.includes('VW_BS_LatestCurrencyRates')));
  const calls=[];
  const routes=load('server/src/routes/marketMetrics.ts',{'../db/marketMetricsRepository':{readMarketMetrics:async(kind,ranges)=>{calls.push({kind,ranges});return ranges.map(r=>({marketId:r.marketId,value:1}));}},'../db/sqlServer':{ordersUseSqlServer:()=>true}});
  assert.equal(routes.validatedMarketRanges(JSON.stringify([range,{...range,marketId:14}]),false).length,1);

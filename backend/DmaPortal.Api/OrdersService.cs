@@ -29,6 +29,7 @@ public sealed class OrdersService(SqlDatabase database, IWebHostEnvironment envi
         var page = Number(query,"page",1,1,1_000_000); var size = Number(query,"pageSize",25,1,100);
         var rows = await Find(query,user,size,(page-1)*size,ct);
         var first = rows.FirstOrDefault();
+        if(first is null && page>1)first=(await Find(query,user,1,0,ct)).FirstOrDefault();
         long total = Convert.ToInt64(first?.GetValueOrDefault("totalCount") ?? 0);
         var summary = new {
             matchingOrders=total, orderedQuantity=Convert.ToInt64(first?.GetValueOrDefault("totalOrderedQuantity")??0),
@@ -41,6 +42,12 @@ public sealed class OrdersService(SqlDatabase database, IWebHostEnvironment envi
     {
         var rows=await Find(query,user,5000,0,ct);foreach(var row in rows) Normalize(row);
         string[] keys=["orderId","orderTime","b2bBroker","market","bloombergCode","orderType","account","quantity","executedQuantity","price","orderStatus","rejectReason"];
+        if(query.ContainsKey("columns")) {
+            var allowed=new HashSet<string>(new[]{"orderId","marketId","securityId","orderType","hubName","b2bBroker","localBrokerCode","account","market","stock","quantity","price","executedQuantity","executionCount","orderStatus","fixStatus","orderExpiryTerm","expiryDate","executionTerm","orderTime","bloombergCode","reutersId","sedol","isin","exchangeSymbol","rejectReason"},StringComparer.Ordinal);
+            var selected=Get(query,"columns").Split(',');
+            if(selected.Length==0 || selected.Distinct().Count()!=selected.Length || selected.Any(key=>!allowed.Contains(key)))throw new ApiException(400,"Choose valid export columns.");
+            keys=selected;
+        }
         string cell(object? value) { var text=Convert.ToString(value,CultureInfo.InvariantCulture)??"";if(text.Length>0 && "=+-@\t\r".Contains(text[0]))text="'"+text;return "\""+text.Replace("\"","\"\"")+"\""; }
         return string.Join(",",keys)+"\r\n"+string.Join("\r\n",rows.Select(row=>string.Join(",",keys.Select(k=>cell(row.GetValueOrDefault(k))))));
     }
@@ -99,7 +106,7 @@ public sealed class OrdersService(SqlDatabase database, IWebHostEnvironment envi
             ["account"]="DEMO-001",["quantity"]=(i*37)%1000+1,["price"]=10m,["executedQuantity"]=0,["executionCount"]=0,["orderStatus"]="New",["fixStatus"]="New",["orderExpiryTerm"]="Day",["expiryDate"]=null,["executionTerm"]="DMA",["orderTime"]=range.From.AddMinutes(i),["bloombergCode"]="DEMO EY Equity",["reutersId"]=null,["sedol"]=null,["isin"]=null,["exchangeSymbol"]="DEMO",["rejectReason"]=null });
         // Demo fixtures are synthetic. Production uses the parameterized SQL path.
         var key=Get(q,"sortKey",Get(q,"sortBy","orderId"));var column=SortColumns.GetValueOrDefault(key,"orderId");var asc=Get(q,"sortDirection",Get(q,"sortDir","desc"))=="asc";
-        if(q.Count>0 && q.Keys.Any(k=> k is not ("source" or "fromUtc" or "toUtc" or "page" or "pageSize" or "sortKey" or "sortDirection" or "sortBy" or "sortDir" or "refresh"))) throw new ApiException(400,"Filtered demo Orders use the compatibility server; enable Legacy:Enabled or use SQL Server.");
+        if(q.Count>0 && q.Keys.Any(k=> k is not ("source" or "fromUtc" or "toUtc" or "page" or "pageSize" or "sortKey" or "sortDirection" or "sortBy" or "sortDir" or "refresh" or "columns"))) throw new ApiException(400,"Filtered demo Orders use the compatibility server; enable Legacy:Enabled or use SQL Server.");
         var all=(asc?rows.OrderBy(r=>r.GetValueOrDefault(column)):rows.OrderByDescending(r=>r.GetValueOrDefault(column))).ThenByDescending(r=>r["orderId"]).ToArray();
         foreach(var row in all){row["totalCount"]=all.Length;row["totalOrderedQuantity"]=all.Sum(r=>Convert.ToInt64(r["quantity"]));row["totalExecutedQuantity"]=0;row["totalExecutionCount"]=0;row["totalCompletedOrders"]=0;}
         return all.Skip(offset).Take(limit).ToList();

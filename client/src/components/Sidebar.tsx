@@ -101,6 +101,7 @@ function NavIcon({ screen }: { screen: ScreenKey }) {
     codes: <><path d="M9 3 7 21M17 3l-2 18M4 9h16M3 15h16" /></>,
     tasks: <><path d="M9 11l2 2 4-5" /><path d="M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2z" /><path d="M7 17h10" /></>,
     investigation: <><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5M7 10h6M10 7v6" /></>,
+    "broker-client-analysis": <><circle cx="8" cy="7" r="3"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M17 5h5M17 10h5M17 15h5M17 20h5"/></>,
     analysis: <><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /><path d="m4 7 6-4 6 6 5-4" /></>,
     performance: <><path d="M3 12h4l2-7 4 14 2-7h6" /></>,
     monitoring: <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 14h2l1.5-5 3 8 1.5-4H18" /></>,

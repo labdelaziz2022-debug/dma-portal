@@ -807,7 +807,7 @@ export function PerformancePage() {
                 <section className="performance-market-matrix"><h2>Market performance</h2><DataTable columns={marketSummaryColumns} rows={bundle.marketSummary} getRowId={row=>row.marketServiceCode} caption="Market latency and order volume" /></section>
                 <div className="performance-investigation-grid"><section><h2>Hub performance</h2><DataTable columns={hubSummaryColumns} rows={bundle.hubSummary} getRowId={row=>row.hubServiceCode} caption="Hub latency and order volume" /></section><section><h2>Slowest matched orders</h2><p className="performance-sample-note">Top 10 by total RTT across the filtered set, before outlier trimming.</p>{bundle.investigation?.slowestOrders.length ? <DataTable columns={slowColumns} rows={bundle.investigation.slowestOrders} getRowId={performanceRowKey} caption="Slowest valid matched orders" /> : <EmptyState message="No valid matched latency samples are available." />}</section></div>
                 {inspected && <section className="performance-selected-order" aria-label="Selected latency sample"><header><strong>Order #{inspected.orderId} · {inspected.b2bClOrdId}</strong><button type="button" className="btn btn--ghost" onClick={()=>{setSearchDraft(inspected.b2bClOrdId);patchFilters({search:inspected.b2bClOrdId,businessDate:inspected.timestampUtc.slice(0,10)});setActiveTab('messages');}}>Raw messages ↗</button></header><div><span>{inspected.marketServiceCode} · {inspected.hubServiceCode}</span><span>Observed {formatCairoDateTime(inspected.timestampUtc)}</span><strong>Total {formatMs(inspected.totalRoundTripMs)}</strong><strong>Market {formatMs(inspected.marketRoundTripMs)}</strong><strong>System {formatMs(inspected.systemRoundTripMs)}</strong></div><p>Matched RTT measurements. Individual client/market send and receive timestamps are not supplied by this query.</p></section>}
-                <details className="performance-extra-breakdown"><summary>Latency breakdown charts</summary>
+                <section className="performance-extra-breakdown" aria-label="Average latency breakdown">
                 <div className="performance-section-heading">
                   <div>
                     <span>Average latency breakdown</span>
@@ -830,7 +830,7 @@ export function PerformancePage() {
                   />
                 </div>
 
-                </details>
+                </section>
                 <div className="performance-volume-grid">
                   <section>
                     <div className="performance-mini-heading"><span>Volume</span><h3>Orders by market</h3></div>

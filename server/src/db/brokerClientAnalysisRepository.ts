@@ -1,0 +1,55 @@
+import sql from 'mssql';
+import { AppError, badRequest } from '../lib/errors';
+import { getSqlPool, ordersDatabase, tradeAnalysisUseSqlServer } from './sqlServer';
+export interface ClientAnalysisFilters {fromDate:string;toDate:string;broker:string;market:string;side:string;nin:string;security:string;currency:string;system:string;minUsd:string}
+export interface ExecutionAnalysisRecord {orderDate:string;broker:string;bloomberg:string;direction:'Buy'|'Sell';nin:string;market:string;currency:string;dollarRate:number|null;system:string;localAmount:number;usdAmount:number|null;quantity:number}
+export const CLIENT_ANALYSIS_LIMIT=50000;
+export function clientAnalysisView():string {
+ const name=process.env.SQL_CLIENT_ANALYSIS_VIEW?.trim()||'dbo.VW_MIS_DMA_TradesAnalysis';
+ const parts=name.split('.').map(part=>part.startsWith('[')&&part.endsWith(']')?part.slice(1,-1):part);
+ if(parts.length<2||parts.length>4||parts.some(part=>!/^\w[\w-]*$/.test(part)))throw new AppError(503,'SQL_CLIENT_ANALYSIS_VIEW must be a valid two-, three- or four-part view name.');
+ return parts.map(part=>`[${part}]`).join('.');
+}
+export function clientAnalysisFilters(query:Record<string,unknown>):ClientAnalysisFilters {
+ const today=new Date().toISOString().slice(0,10);
+ const result={} as ClientAnalysisFilters;
+ for(const key of ['fromDate','toDate','broker','market','side','nin','security','currency','system','minUsd'] as const){
+  const value=query[key];if(value!==undefined&&(typeof value!=='string'||value.length>200))throw badRequest(`Invalid ${key} filter.`);
+  result[key]=typeof value==='string'?value.trim():key==='fromDate'||key==='toDate'?today:'';
+ }
+ for(const value of [result.fromDate,result.toDate])if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)throw badRequest('Choose valid calendar dates.');
+ const days=(Date.parse(result.toDate)-Date.parse(result.fromDate))/86400000+1;
+ if(days<1||days>366)throw badRequest('Choose an inclusive date range of 1–366 days.');
+ if(result.side&&!['Buy','Sell'].includes(result.side))throw badRequest('Choose Buy or Sell.');
+ if(result.minUsd&&(!Number.isFinite(Number(result.minUsd))||Number(result.minUsd)<0))throw badRequest('Minimum executed USD value must be zero or greater.');
+ return result;
+}
+export async function findClientAnalysisRecords(filters:ClientAnalysisFilters,saudi:boolean):Promise<ExecutionAnalysisRecord[]> {
+ if(!tradeAnalysisUseSqlServer())throw new AppError(503,'Broker & Client Analysis requires the configured SQL reporting connection.');
+ const database=process.env.SQL_CLIENT_ANALYSIS_DATABASE?.trim()||ordersDatabase();
+ const pool=await getSqlPool(database),request=pool.request();
+ request.input('From',sql.VarChar(10),filters.fromDate).input('To',sql.VarChar(10),new Date(Date.parse(filters.toDate)+86400000).toISOString().slice(0,10));
+ const predicates=['[OrderDate]>=CONVERT(date,@From,23)','[OrderDate]<CONVERT(date,@To,23)'];
+ for(const [key,column] of Object.entries({broker:'Broker',market:'Market Name',side:'Direction',currency:'Currency Code',system:'Internal System'})){
+  const value=filters[key as keyof ClientAnalysisFilters];if(value){request.input(key,sql.NVarChar(200),value);predicates.push(`[${column}]=@${key}`);}
+ }
+ if(filters.security){request.input('Security',sql.NVarChar(410),`%${filters.security.replace(/[~%_[]/g,'~$&')}%`);predicates.push("[Bloomberg] LIKE @Security ESCAPE '~'");}
+ if(filters.nin){request.input('NIN',sql.NVarChar(200),filters.nin);predicates.push('[NIN]=@NIN');}
+ if(filters.minUsd){request.input('MinUsd',sql.Decimal(28,6),Number(filters.minUsd));predicates.push('[Total Amount USD]>=@MinUsd');}
+ // The view has no AccountsBrokerID; conservatively exclude Saudi flow for non-Saudi sessions.
+ if(!saudi)predicates.push("UPPER(LTRIM(RTRIM([Market Name]))) NOT IN ('KSA','SAUDI','SAUDI ARABIA','TADAWUL','14') AND UPPER([Market Name]) NOT LIKE '%SAUDI%'");
+ const result=await request.query<Record<string,unknown>>(`SELECT TOP (${CLIENT_ANALYSIS_LIMIT+1})
+ [OrderDate] AS orderDate,[Broker] AS broker,[Bloomberg] AS bloomberg,[Direction] AS direction,
+ CONVERT(nvarchar(200),[NIN]) AS nin,[Market Name] AS market,[Currency Code] AS currency,[DollarRate] AS dollarRate,
+ [Internal System] AS system,[Total Amount Local Currency] AS localAmount,[Total Amount USD] AS usdAmount,[quantity] AS quantity
+ FROM ${clientAnalysisView()} WHERE ${predicates.join(' AND ')}
+ ORDER BY [OrderDate] DESC,[Broker],[NIN],[Bloomberg],[Direction],[Market Name],[Currency Code],[Internal System],[DollarRate],[Total Amount Local Currency],[Total Amount USD],[quantity];`);
+ if(result.recordset.length>CLIENT_ANALYSIS_LIMIT)throw new AppError(422,`More than ${CLIENT_ANALYSIS_LIMIT.toLocaleString()} matching analysis records. Narrow the date range or filters before viewing or exporting.`);
+ const text=(value:unknown)=>value==null?'':String(value).trim();
+ const numeric=(value:unknown)=>{const result=Number(value);if(value==null||!Number.isFinite(result))throw new AppError(503,'The analysis view returned an invalid quantity or local amount.');return result;};
+ return result.recordset.map(row=>{
+  const direction=text(row.direction).toLowerCase();if(direction!=='buy'&&direction!=='sell')throw new AppError(503,'The analysis view returned an unsupported direction. Expected Buy or Sell.');
+  const date=row.orderDate instanceof Date?row.orderDate:new Date(text(row.orderDate));if(!Number.isFinite(date.getTime()))throw new AppError(503,'The analysis view returned an invalid order date.');
+  return {orderDate:date.toISOString().slice(0,10),broker:text(row.broker),bloomberg:text(row.bloomberg),direction:direction==='buy'?'Buy':'Sell',nin:text(row.nin),market:text(row.market),currency:text(row.currency),dollarRate:row.dollarRate==null?null:numeric(row.dollarRate),system:text(row.system),localAmount:numeric(row.localAmount),usdAmount:row.usdAmount==null?null:numeric(row.usdAmount),quantity:numeric(row.quantity)};
+ });
+}

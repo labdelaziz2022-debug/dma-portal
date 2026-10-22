@@ -230,3 +230,25 @@
 .app-shell .app-shell__content .compact-column-control .monitor-column-editor:not([open]){padding:0;border:0;background:transparent;display:inline-block}
 .app-shell .app-shell__content .compact-column-control .monitor-column-editor:not([open])>summary{min-height:22px;padding:2px 6px;font-size:10px}
 .app-shell .app-shell__content .compact-column-control .monitor-column-editor[open]{padding:8px;max-width:100%}
+/* Equal tiles, consistent table alignment and lightweight control menus. */
+.app-shell .app-shell__content .monitor-alert-grid--compact{align-items:stretch;grid-auto-rows:1fr}
+.app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card{height:100%;display:flex;flex-direction:column}
+.app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card__open{flex:1;min-height:0}
+.app-shell .app-shell__content .monitor-alert-grid--compact .monitor-alert-card__actions{margin-top:auto}
+.app-shell .app-shell__content table :is(th,td){text-align:center!important;vertical-align:middle}
+.app-shell .app-shell__content th :is(button,a){justify-content:center;text-align:center}
+.orders-export-columns{position:relative}
+.orders-export-columns[open] fieldset{position:absolute;right:0;top:100%;z-index:15;min-width:300px;max-height:400px;overflow:auto;padding:16px;border:1px solid #d2dfe9;border-radius:10px;background:white;box-shadow:0 12px 30px #16304422;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.orders-export-columns label{display:flex;align-items:center;gap:6px;font-size:12px}
+.local-broker-manage details{position:relative}
+.local-broker-manage details[open]{background:#f3f8fc;border:1px solid #cdddea;border-radius:8px;padding:8px;display:flex;flex-wrap:wrap;gap:6px}
+.local-brokers-filters{border:1px solid #d6e3ec;border-radius:10px;background:#f8fbfd;gap:10px}
+.performance-extra-breakdown{display:block;border:1px solid #d9e5ee;border-radius:12px;padding:16px;background:#fff;margin:16px 0}
+.workspace-export-options{display:flex;align-items:center;gap:6px}
+.performance-filter-panel__axes{display:flex;flex-wrap:wrap;gap:10px}
+.smart-multiselect{position:relative;min-width:180px;flex:1;border:1px solid #d5e2ec;border-radius:9px;background:#fff}
+.smart-multiselect>summary{display:flex;align-items:center;gap:12px;padding:10px 12px;cursor:pointer;list-style:none;font-size:12px}
+.smart-multiselect>summary>span:nth-child(2){margin-left:auto;border-radius:20px;background:#eaf5f1;color:#16694f;padding:3px 8px}
+.smart-multiselect .filter-chips{padding:12px;margin:0;border:0;border-top:1px solid #e2eaf0;max-height:250px;overflow:auto}
+.smart-multiselect .portal-option-search{width:100%;box-sizing:border-box}
+.smart-multiselect[open]{box-shadow:0 5px 18px #17314d0c}

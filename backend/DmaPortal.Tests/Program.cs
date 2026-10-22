@@ -15,6 +15,15 @@ Check(OrdersService.SortSql("price","asc")=="[price] ASC, o.OrderID DESC","sort 
 Check(OrdersService.SortSql("price; DROP TABLE Orders","asc")=="o.OrderID ASC","injected column rejected");
 Check(OrdersService.SortSql("security","DESC; DROP TABLE Orders")=="[bloombergCode] DESC, o.OrderID DESC","injected direction rejected");
 Reject(()=>OrdersService.Range(new QueryCollection(new Dictionary<string,Microsoft.Extensions.Primitives.StringValues>{["fromUtc"]="2026-10-01",["toUtc"]="2026-10-09"})));
+var demoOrders=new OrdersService(new SqlDatabase(new ConfigurationBuilder().Build()),null!);
+QueryCollection CsvQuery(string columns)=>new(new Dictionary<string,Microsoft.Extensions.Primitives.StringValues>{{"columns",columns}});
+var selectedCsv=await demoOrders.Export(CsvQuery("orderId,quantity"),tokens.Verify(token)!,CancellationToken.None);
+Check(selectedCsv.StartsWith("orderId,quantity\r\n",StringComparison.Ordinal),"native selected export columns");
+Check(!selectedCsv.Contains("DEMO",StringComparison.Ordinal),"unselected native export fields omitted");
+try{await demoOrders.Export(CsvQuery("orderId,totalCount"),tokens.Verify(token)!,CancellationToken.None);throw new Exception("Expected export column rejection.");}catch(ApiException e) when(e.Status==400){}
+var latePage=System.Text.Json.JsonSerializer.SerializeToNode(await demoOrders.Page(new QueryCollection(new Dictionary<string,Microsoft.Extensions.Primitives.StringValues>{{"page","999"}}),tokens.Verify(token)!,CancellationToken.None))!;
+Check(latePage["data"]!.AsArray().Count==0 && latePage["summary"]!["matchingOrders"]!.GetValue<int>()==240 && latePage["summary"]!["orderedQuantity"]!.GetValue<long>()>0,"native empty later page keeps all-match totals");
+Console.WriteLine("Passed: native selected CSV fields, internal column rejection and full-match totals on empty later pages.");
 var defaults=Responses.SettingsDefaults();var valid=SettingsStore.Merge(defaults,JsonNode.Parse("{\"savedViews\":[{\"path\":\"/orders\"}]}")!.AsObject());Check(valid["savedViews"]!.AsArray().Count==1,"internal saved view");
 Reject(()=>SettingsStore.Merge(Responses.SettingsDefaults(),JsonNode.Parse("{\"savedViews\":[{\"path\":\"//evil.test\"}]}")!.AsObject()));
 Reject(()=>SettingsStore.Merge(Responses.SettingsDefaults(),JsonNode.Parse("{\"savedViews\":[{\"path\":\"/\\\\evil.test\"}]}")!.AsObject()));

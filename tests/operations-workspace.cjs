@@ -4,6 +4,7 @@ let download;
 const {exportWorkspaceRows}=load('client/src/lib/workspaceExport.ts',{'./format':{downloadCsv:(name,csv)=>download={name,csv}}});
 exportWorkspaceRows('mapped.csv',[{broker:' =HYPERLINK("unsafe")',text:'Reason, with full\ntext',value:123},{broker:'Normal',additional:'new column'}]);
 assert.equal(download.name,'mapped.csv');assert(download.csv.includes("' =HYPERLINK"));assert(download.csv.includes('"Reason, with full\ntext"'));assert(download.csv.includes('additional'));assert(download.csv.includes('123'));assert(!download.csv.includes('undefined'));
+exportWorkspaceRows('chosen.csv',[{broker:'A',value:123,secret:'omit'}],['value','broker']);assert.equal(download.csv,'"value","broker"\r\n"123","A"');
 const ui=load('client/src/components/OperationsWorkspace.tsx',{'./OperationsWorkspace.css':{},'../lib/workspaceExport':{exportWorkspaceRows(){}}});
 const filters=render(React.createElement(ui.OperationsFilters,{count:3},React.createElement('input',{defaultValue:'Broker A',name:'broker'})));
 assert(filters.includes('<details'));assert(filters.includes(' open=""'));assert(filters.includes('Broker A'));assert(filters.includes('3 shown'));

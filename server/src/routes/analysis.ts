@@ -26,8 +26,8 @@ import { getEnabledDmaMarkets } from '../db/enabledMarketsRepository';
 
 export const analysisRouter = Router();
 
-const ANALYSIS_MAX_DAYS = 31;
-const ANALYSIS_RANGE_MESSAGE = 'Interactive analysis range cannot exceed 31 days.';
+const ANALYSIS_MAX_DAYS = 366;
+const ANALYSIS_RANGE_MESSAGE = 'Choose a historical range of up to 366 days.';
 // Trade Analysis' own market set — the exact markets 03-dma-trade-analysis.sql's broker-flow
 // result sets report on (matches the broker-flow reference report:
 // Include the requested Nasdaq (9) and Oman (10) markets in all analysis views.
@@ -430,7 +430,7 @@ analysisRouter.get('/analysis/nin-report', requireScreen('analysis'), async (req
     const user = requireAuthenticatedUser(req);
     // Query param names match client's fetchNinReport call (AnalysisQueryParams + revealNin).
     const q = req.query;
-    const { source, range } = resolveAnalysisRange(q as AnalysisFilters, ANALYSIS_MAX_DAYS, 'Interactive NIN report range cannot exceed 31 days.');
+    const { source, range } = resolveAnalysisRange(q as AnalysisFilters, ANALYSIS_MAX_DAYS, 'Choose a historical NIN report range of up to 366 days.');
     const rawB2BrokerCode = typeof q.rawCode === 'string' && q.rawCode ? q.rawCode : undefined;
     const marketId = toIntOrUndefined(q.marketId);
     const direction = typeof q.side === 'string' && q.side ? (q.side.toLowerCase() === 'sell' ? 'Sell' : 'Buy') : undefined;
@@ -557,7 +557,7 @@ analysisRouter.get('/analysis/top-securities-nin', requireScreen('analysis'), as
   try {
     const user = requireAuthenticatedUser(req);
     const q = req.query;
-    const { range } = resolveAnalysisRange(q as AnalysisFilters, ANALYSIS_MAX_DAYS, 'Interactive NIN report range cannot exceed 31 days.');
+    const { range } = resolveAnalysisRange(q as AnalysisFilters, ANALYSIS_MAX_DAYS, 'Choose a historical NIN report range of up to 366 days.');
     const rawB2BrokerCode = typeof q.rawCode === 'string' && q.rawCode ? q.rawCode : undefined;
     const marketId = toIntOrUndefined(q.marketId);
     const direction = typeof q.side === 'string' && q.side ? (q.side.toLowerCase() === 'sell' ? 'Sell' : 'Buy') : undefined;

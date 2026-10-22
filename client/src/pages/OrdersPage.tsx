@@ -64,6 +64,11 @@ const ORDER_EXPORT_COLUMNS = [
   "executionTerm",
   "orderTime",
   "bloombergCode",
+  "reutersId",
+  "sedol",
+  "isin",
+  "exchangeSymbol",
+  "rejectReason",
 ] as const satisfies readonly (keyof OrderRow)[];
 
 function csvCell(value: unknown): string {
@@ -71,10 +76,10 @@ function csvCell(value: unknown): string {
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function ordersToCsv(rows: readonly OrderRow[]): string {
+function ordersToCsv(rows: readonly OrderRow[], columns: readonly (keyof OrderRow)[] = ORDER_EXPORT_COLUMNS): string {
   return [
-    ORDER_EXPORT_COLUMNS.join(","),
-    ...rows.map((row) => ORDER_EXPORT_COLUMNS.map((column) => csvCell(row[column])).join(",")),
+    columns.join(","),
+    ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(",")),
   ].join("\n");
 }
 
@@ -513,6 +518,7 @@ export function OrdersPage() {
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportWarnings, setExportWarnings] = useState<string[]>([]);
+  const [exportColumns,setExportColumns] = useState<readonly (keyof OrderRow)[]>(ORDER_EXPORT_COLUMNS);
   const [isExporting, setIsExporting] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
@@ -690,13 +696,8 @@ export function OrdersPage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / 100));
   const firstVisible = totalCount === 0 ? 0 : (page - 1) * 100 + 1;
   const lastVisible = Math.min(page * 100, totalCount);
-  const summary = lastPage?.summary ?? {
-    matchingOrders: rows.length,
-    orderedQuantity: rows.reduce((sum, row) => sum + row.quantity, 0),
-    executedQuantity: rows.reduce((sum, row) => sum + row.executedQuantity, 0),
-    executionCount: rows.reduce((sum, row) => sum + row.executionCount, 0),
-    completedOrders: rows.filter((row) => ["filled", "completed"].includes(row.orderStatus.toLowerCase())).length,
-  };
+  const summaryAvailable = !!lastPage?.summary;
+  const summary = lastPage?.summary ?? {matchingOrders:0,orderedQuantity:0,executedQuantity:0,executionCount:0,completedOrders:0};
   const filteredFillRate = percentage(summary.executedQuantity, summary.orderedQuantity);
 
   const activeScope = useMemo(() => {
@@ -992,7 +993,7 @@ export function OrdersPage() {
   function handleExportRows() {
     setExportError(null);
     setExportWarnings([]);
-    downloadCsv(`dma-orders-page-${page}-${Date.now()}.csv`, ordersToCsv(rows));
+    downloadCsv(`dma-orders-page-${page}-${Date.now()}.csv`, ordersToCsv(rows,exportColumns));
   }
 
   async function handleExportAll() {
@@ -1000,7 +1001,7 @@ export function OrdersPage() {
     setExportWarnings([]);
     setIsExporting(true);
     try {
-      const { csv, warnings } = await exportOrdersCsv(exportParams);
+      const { csv, warnings } = await exportOrdersCsv({...exportParams,columns:exportColumns.join(',')});
       downloadCsv(`dma-orders-${Date.now()}.csv`, csv);
       setExportWarnings(warnings);
     } catch (error) {
@@ -1036,10 +1037,11 @@ export function OrdersPage() {
           </div>
           <div className="orders-filter-panel__heading-actions">
             <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
-            <button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={rows.length === 0} title="Export the rows visible on this page">
+            <details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details>
+            <button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={rows.length === 0 || !exportColumns.length} title="Export the rows visible on this page">
               Export page
             </button>
-            <button type="button" className="btn btn--ghost" onClick={() => void handleExportAll()} disabled={isExporting} title="Export all orders matching the applied filters">
+            <button type="button" className="btn btn--ghost" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length} title="Export all orders matching the applied filters">
               {isExporting ? "Exporting…" : "Export all"}
             </button>
           </div>
@@ -1162,19 +1164,19 @@ export function OrdersPage() {
       <section className="orders-summary" aria-label="All filtered orders summary">
         <article className="orders-summary__card orders-summary__card--primary">
           <span className="orders-summary__icon">↗</span>
-          <div><p>Matching orders</p><strong>{formatNumber(summary.matchingOrders)}</strong><span>All filtered orders · {rows.length} on page {page}</span></div>
+          <div><p>Matching orders</p><strong>{summaryAvailable?formatNumber(summary.matchingOrders):"—"}</strong><span>All filtered orders · {rows.length} on page {page}</span></div>
         </article>
         <article className="orders-summary__card">
           <span className="orders-summary__icon">□</span>
-          <div><p>Ordered quantity</p><strong>{formatNumber(summary.orderedQuantity)}</strong><span>Across all filtered orders</span></div>
+          <div><p>Ordered quantity</p><strong>{summaryAvailable?formatNumber(summary.orderedQuantity):"—"}</strong><span>Across all filtered orders</span></div>
         </article>
         <article className="orders-summary__card">
           <span className="orders-summary__icon">✓</span>
-          <div><p>Executed quantity</p><strong>{formatNumber(summary.executedQuantity)}</strong><span>{formatNumber(summary.executionCount)} fills · all filtered orders</span></div>
+          <div><p>Executed quantity</p><strong>{summaryAvailable?formatNumber(summary.executedQuantity):"—"}</strong><span>{summaryAvailable?formatNumber(summary.executionCount):"—"} fills · all filtered orders</span></div>
         </article>
         <article className="orders-summary__card orders-summary__card--progress">
           <span className="orders-summary__icon">◔</span>
-          <div><p>Filtered fill rate</p><strong>{filteredFillRate.toFixed(1)}%</strong><span>{formatNumber(summary.completedOrders)} completed orders</span><span className="orders-summary__track"><i style={{ width: `${filteredFillRate}%` }} /></span></div>
+          <div><p>Filtered fill rate</p><strong>{summaryAvailable?`${filteredFillRate.toFixed(1)}%`:"—"}</strong><span>{summaryAvailable?formatNumber(summary.completedOrders):"—"} completed orders</span><span className="orders-summary__track"><i style={{ width: `${filteredFillRate}%` }} /></span></div>
         </article>
       </section>
 

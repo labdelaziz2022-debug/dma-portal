@@ -408,6 +408,10 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
   `);
 
   const first = result.recordset[0];
+  if(!first && filters.offset>0) {
+    const totals=await findOrders({...filters,offset:0,fetchLimit:1});
+    return {...totals,rows:[]};
+  }
   const summary: SqlOrdersSummary = first ? {
     matchingOrders: numberValue(first.totalCount),
     orderedQuantity: numberValue(first.totalOrderedQuantity),

@@ -59,7 +59,7 @@ function quotedDatabase(name: string): string {
 }
 
 /** Only quoted identifiers may enter the SQL text; values remain bound parameters. */
-function currencyRatesView(): string {
+export function currencyRatesView(): string {
   // Same live SQL source as the established Trade Analysis report. Overrides
   // support other deployments without making this existing source opt-in.
   const configured = process.env.SQL_CURRENCY_RATES_VIEW?.trim()
@@ -77,7 +77,7 @@ function currencyRatesView(): string {
  * broker/security/side reference values are resolved from the live DMA DB on
  * the same read-only availability-group listener.
  */
-export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promise<SqlAnalysisRow[]> {
+async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlAnalysisRow[]> {
   const ratesView = currencyRatesView();
   const pool = await getSqlPool(tradeAnalysisDatabase(filters.source));
   const liveReferenceDb = quotedDatabase(ordersDatabase());
@@ -112,6 +112,10 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
   }
 
   const result = await request.query<UnknownRow>(`
+    WITH Rates AS (
+      SELECT shortnamee, COUNT_BIG(*) AS rateCount, MIN(CONVERT(decimal(28,12),DollarRate)) AS DollarRate
+      FROM ${ratesView} GROUP BY shortnamee
+    )
     SELECT
       b.Code AS rawB2BrokerCode,
       b.B2BBrokerID AS b2bBrokerId,
@@ -133,11 +137,7 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
     INNER JOIN ${liveReferenceDb}.DMA.B2BBrokers b ON b.B2BBrokerID = o.B2BBrokerID
     INNER JOIN ${liveReferenceDb}.DMA._OrderSide side ON side._OrderSideID = o.OrderSideID
     INNER JOIN ${liveReferenceDb}.DMA.Currencies c ON c.CurrencyID = o.CurrencyID
-    OUTER APPLY (
-      SELECT COUNT_BIG(*) AS rateCount, MIN(CONVERT(decimal(28, 12), rates.DollarRate)) AS DollarRate
-      FROM ${ratesView} rates
-      WHERE rates.shortnamee = c.ISOCode COLLATE Arabic_CI_AI
-    ) cr
+    LEFT JOIN Rates cr ON cr.shortnamee = c.ISOCode COLLATE Arabic_CI_AI
     OUTER APPLY (
       SELECT MAX(sc.Value) AS bloomberg
       FROM ${liveReferenceDb}.DMA.SecurityCodes sc
@@ -201,6 +201,22 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
   return rows.sort(
     (a, b) => b.totalAmountUSD - a.totalAmountUSD || a.broker.localeCompare(b.broker) || a.bloomberg.localeCompare(b.bloomberg)
   );
+}
+
+export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promise<SqlAnalysisRow[]> {
+  // Bound archive work per query, then merge the same dimensions across batches.
+  const grouped = new Map<string,SqlAnalysisRow>();
+  const step = 7*86400000;
+  for(let start=filters.fromUtc.getTime();start<filters.toUtc.getTime();start+=step) {
+    const rows=await findTradeAnalysisChunk({...filters,fromUtc:new Date(start),toUtc:new Date(Math.min(start+step,filters.toUtc.getTime()))});
+    for(const row of rows) {
+      const key=JSON.stringify([row.b2bBrokerId,row.securityId,row.marketId,row.direction,row.currencyCode,row.dollarRate,row.bloomberg]);
+      const existing=grouped.get(key);
+      if(existing){existing.quantity+=row.quantity;existing.totalAmountLocalCurrency+=row.totalAmountLocalCurrency;existing.totalAmountUSD+=row.totalAmountUSD;}
+      else grouped.set(key,{...row});
+    }
+  }
+  return [...grouped.values()].sort((a,b)=>b.totalAmountUSD-a.totalAmountUSD||a.broker.localeCompare(b.broker)||a.bloomberg.localeCompare(b.bloomberg));
 }
 
 export function asTradeAnalysisDatabaseError(error: unknown): AppError {
