@@ -1,3 +1,4 @@
+import { serviceMonitorRouter } from './routes/serviceMonitor';
 import { atdlAnalysisRouter } from './routes/atdlAnalysis';
 
 /**
@@ -62,6 +63,7 @@ export function createApp() {
   app.use('/api/screens', securitiesRouter);
   app.use('/api/screens', accessControlRouter);
   app.use('/api/screens', monitoringRouter);
+  app.use('/api/screens', serviceMonitorRouter);
   app.use('/api/screens', localBrokersRouter);
   app.use('/api/screens', accountCodesRouter);
   app.use('/api/screens', tasksRouter);

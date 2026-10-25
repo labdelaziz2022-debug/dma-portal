@@ -21,6 +21,8 @@ export type ScreenKey =
   | "atdl-analysis"
   | "performance"
   | "monitoring"
+  | "service-monitoring"
+  | "service-management"
   | "tasks"
   | "investigation"
   | "codes"

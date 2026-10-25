@@ -1,3 +1,4 @@
+import { ServiceAlertBanner } from './ServiceAlertBanner';
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
@@ -111,6 +112,7 @@ export function AppShell() {
           <AlertBell />
           <RoleSwitcher />
         </div>
+        <ServiceAlertBanner />
         <main className="app-shell__content" id="main-content" tabIndex={-1}>
           {saveError && <ErrorBanner message={saveError} />}
           <Outlet />

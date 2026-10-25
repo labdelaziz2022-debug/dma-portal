@@ -23,10 +23,10 @@ export function describeChange(path:string,method:string,body:unknown):ChangeRev
   if(method==='GET'||noReview.has(path)||path.endsWith('/refresh')||path.endsWith('/database/connection'))return null;
   const data=body&&typeof body==='object'?body as Record<string,unknown>:{};
   // Filter drafts save automatically; record/configuration changes use this review.
-  if(path==='/api/screens/user-settings')return null;
+  if(path==='/api/screens/user-settings'||path==='/api/screens/service-management/test')return null;
   if(path.endsWith('/acknowledge')||/^\/api\/screens\/monitoring\/cards\/[^/]+\/mute$/.test(path))return null;
   if(/^\/api\/screens\/account-codes\/(search|export|coverage)$/.test(path))return null;
-  const action=method==='DELETE'||path.endsWith('/manage/delete')?'Delete':path.endsWith('/create')||path.endsWith('/import')||(method==='POST'&&['/api/screens/tasks','/api/admin/users','/api/screens/access-control/client-list-groups'].includes(path))?'Insert':'Update';
+  const action=method==='DELETE'||path.endsWith('/manage/delete')?'Delete':path.endsWith('/create')||path.endsWith('/import')||(method==='POST'&&['/api/screens/tasks','/api/screens/service-management','/api/admin/users','/api/screens/access-control/client-list-groups'].includes(path))?'Insert':'Update';
   const parts=path.replace(/^\/api\/(screens\/)?/,'').split('/');
   const area=parts[0]==='router'?'Routing configuration':parts[0]==='admin'?'User administration':readable(parts[0]);
   const fields:ChangeReview['fields']=[];

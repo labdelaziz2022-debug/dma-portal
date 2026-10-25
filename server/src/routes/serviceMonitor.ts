@@ -1,0 +1,15 @@
+import { Router, type RequestHandler } from 'express';
+import { requireScreen } from '../middleware/requireScreen';
+import { requireAuthenticatedUser } from '../lib/entitlements';
+import { getServiceMonitor } from '../lib/serviceMonitor';
+import { AppError, forbidden, badRequest } from '../lib/errors';
+export const serviceMonitorRouter=Router();
+const admin:RequestHandler=(req,_res,next)=>{try{const user=requireAuthenticatedUser(req);if(user.role!=='admin'&&!user.isSuperAdmin)throw forbidden('Only administrators can manage service endpoints.');next();}catch(error){next(error);}};
+const route=(handler:RequestHandler):RequestHandler=>async(req,res,next)=>{try{await handler(req,res,next);}catch(error){next(error instanceof AppError?error:new AppError(503,'Service monitoring state is unavailable. Contact application support.'));}};
+serviceMonitorRouter.get('/service-monitoring',requireScreen('service-monitoring'),route((_req,res)=>{res.json(getServiceMonitor().snapshot());}));
+serviceMonitorRouter.get('/service-management',requireScreen('service-management'),admin,route((_req,res)=>{res.json(getServiceMonitor().snapshot(true));}));
+serviceMonitorRouter.post('/service-management/test',requireScreen('service-management'),admin,route(async(req,res)=>{res.json(await getServiceMonitor().test(req.body));}));
+serviceMonitorRouter.post('/service-management',requireScreen('service-management'),admin,route(async(req,res)=>{res.status(201).json(await getServiceMonitor().save(req.body));}));
+serviceMonitorRouter.put('/service-management/:id',requireScreen('service-management'),admin,route(async(req,res)=>{res.json(await getServiceMonitor().save(req.body,String(req.params.id)));}));
+serviceMonitorRouter.delete('/service-management/:id',requireScreen('service-management'),admin,route(async(req,res)=>{if(!Number.isInteger(req.body?.revision))throw badRequest('Supply the service revision.');await getServiceMonitor().remove(String(req.params.id),req.body.revision);res.status(204).end();}));
+serviceMonitorRouter.post('/service-monitoring/:id/acknowledge',requireScreen('service-monitoring'),route(async(req,res)=>{const user=requireAuthenticatedUser(req);if(typeof req.body?.incidentId!=='string')throw badRequest('Supply the active incident ID.');await getServiceMonitor().acknowledge(String(req.params.id),req.body.incidentId,{userId:user.userId,displayName:user.displayName});res.status(204).end();}));

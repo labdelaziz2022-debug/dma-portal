@@ -127,3 +127,7 @@ See [market schedules](docs/MARKET_SCHEDULES.md) for automatic phase estimates, 
 
 
 LDAPS certificates can be kept in an external folder using `Authentication__Ldap__CertificateFolder`. The API service account needs read access. See [certificate folder setup](docs/LDAPS_SETUP.md).
+
+## Service connectivity monitoring
+
+[Service Monitoring setup](docs/SERVICE_MONITORING.md) covers approved `/metrics` endpoints, categories, per-service schedules, immediate first-zero alerts, shared acknowledgement and browser/sound reminders. Configure the private backend host allowlist and persistent state path before adding real services in **Manage Services**.

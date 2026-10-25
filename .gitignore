@@ -24,3 +24,7 @@ certificates/
 # Private daily ATDL reference snapshot (including atomic temporary files).
 **/atdl-reference-cache.json
 **/atdl-reference-cache.json.*.tmp
+
+# Private service monitor configuration/state and atomic temporary files.
+**/service-monitor.json
+**/service-monitor.json.*.tmp

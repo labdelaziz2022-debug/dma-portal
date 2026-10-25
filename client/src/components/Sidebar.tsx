@@ -105,6 +105,8 @@ function NavIcon({ screen }: { screen: ScreenKey }) {
     "atdl-analysis": <><path d="M3 20h18M6 16V9M12 16V4M18 16v-5"/><circle cx="18" cy="6" r="2"/></>,
     analysis: <><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /><path d="m4 7 6-4 6 6 5-4" /></>,
     performance: <><path d="M3 12h4l2-7 4 14 2-7h6" /></>,
+    "service-monitoring": <><path d="M2 12h5l3-8 4 16 3-8h5"/></>,
+    "service-management": <><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h10"/></>,
     monitoring: <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 14h2l1.5-5 3 8 1.5-4H18" /></>,
     "fix-parser": <><path d="M4 4h16v16H4z" /><path d="M7 8h3M7 12h6M7 16h4M16 8h1M16 12h1M14 16h3" /></>,
     router: <><path d="M4 7h13M14 4l3 3-3 3M20 17H7M10 14l-3 3 3 3" /></>,

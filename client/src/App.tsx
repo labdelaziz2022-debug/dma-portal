@@ -2,6 +2,8 @@ import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+const ServiceMonitoringPage = lazy(() => import("./pages/ServiceMonitoringPage").then(module => ({default:module.ServiceMonitoringPage})));
+const ServiceManagementPage = lazy(() => import("./pages/ServiceManagementPage").then(module => ({default:module.ServiceManagementPage})));
 const CommandCenterPage = lazy(() => import("./pages/CommandCenterPage").then(module => ({ default: module.CommandCenterPage })));
 const OrdersPage = lazy(() => import("./pages/OrdersPage").then(module => ({ default: module.OrdersPage })));
 const BrokerClientAnalysisPage = lazy(() => import("./pages/BrokerClientAnalysisPage").then(module => ({ default: module.BrokerClientAnalysisPage })));
@@ -28,6 +30,8 @@ export default function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route path="/atdl-analysis" element={<ProtectedRoute screen="atdl-analysis"><AtdlAnalysisPage /></ProtectedRoute>} />
+        <Route path="/service-monitoring" element={<ProtectedRoute screen="service-monitoring"><ServiceMonitoringPage /></ProtectedRoute>} />
+        <Route path="/service-management" element={<ProtectedRoute screen="service-management"><ServiceManagementPage /></ProtectedRoute>} />
         <Route path="/broker-client-analysis" element={<ProtectedRoute screen="broker-client-analysis"><BrokerClientAnalysisPage /></ProtectedRoute>} />
         <Route path="/router/rules" element={<ProtectedRoute screen="router"><RoutingRulesPage key="rules" kind="rules" /></ProtectedRoute>} />
         <Route path="/router/brokers" element={<ProtectedRoute screen="router"><RoutingRulesPage key="brokers" kind="brokers" /></ProtectedRoute>} />

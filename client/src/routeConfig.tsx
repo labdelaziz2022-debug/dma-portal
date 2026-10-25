@@ -18,6 +18,8 @@ export const ROUTE_DEFS: RouteDef[] = [
   { screen: "atdl-analysis", path: "/atdl-analysis", label: "ATDL Trade Analysis", icon: "◔" },
   { screen: "performance", path: "/performance", label: "DMA Performance", icon: "↗" },
   { screen: "monitoring", path: "/monitoring", label: "Card Monitor", icon: "◉" },
+  { screen: "service-monitoring", path: "/service-monitoring", label: "Service Monitoring", icon: "◉" },
+  { screen: "service-management", path: "/service-management", label: "Manage Services", icon: "⚙" },
   { screen: "fix-parser", path: "/fix-parser", label: "FIX Parser", icon: "≡" },
   { screen: "router", path: "/router", label: "Inbound Router", icon: "⇄" },
   { screen: "b2broker", path: "/b2broker", label: "B2Broker Workspace", icon: "⬡" },

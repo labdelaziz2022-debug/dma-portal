@@ -19,6 +19,8 @@ export type ScreenKey =
   | 'atdl-analysis'
   | 'performance'
   | 'monitoring'
+  | 'service-monitoring'
+  | 'service-management'
   | 'tasks'
   | 'investigation'
   | 'codes'
@@ -38,6 +40,8 @@ export const SCREEN_KEYS: ScreenKey[] = [
   'atdl-analysis',
   'performance',
   'monitoring',
+  'service-monitoring',
+  'service-management',
   'tasks',
   'investigation',
   'codes',
@@ -63,6 +67,8 @@ export function defaultRoleMatrix(): RoleMatrix {
       'atdl-analysis': true,
       performance: true,
       monitoring: true,
+      'service-monitoring': true,
+      'service-management': true,
       tasks: true,
       investigation: true,
       codes: true,
@@ -82,6 +88,8 @@ export function defaultRoleMatrix(): RoleMatrix {
       'atdl-analysis': true,
       performance: true,
       monitoring: true,
+      'service-monitoring': true,
+      'service-management': false,
       tasks: true,
       investigation: true,
       codes: false,
@@ -101,6 +109,8 @@ export function defaultRoleMatrix(): RoleMatrix {
       'atdl-analysis': true,
       performance: true,
       monitoring: true,
+      'service-monitoring': true,
+      'service-management': false,
       tasks: true,
       investigation: true,
       codes: false,

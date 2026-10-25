@@ -1,3 +1,4 @@
+import { ServiceMonitoringProvider } from './context/ServiceMonitoringContext';
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -34,7 +35,7 @@ createRoot(rootEl).render(
             <WorkspaceProvider>
               <MonitoringAlertsProvider>
                 <AccountCodeAlertsProvider>
-                  <App />
+                  <ServiceMonitoringProvider><App /></ServiceMonitoringProvider>
                 </AccountCodeAlertsProvider>
               </MonitoringAlertsProvider>
             </WorkspaceProvider>

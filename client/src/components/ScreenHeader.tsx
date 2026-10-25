@@ -11,6 +11,8 @@ const SCREEN_DESCRIPTIONS: Record<string, string> = {
   "ATDL Trade Analysis": "Analyze PostTrade executions, ISIN coverage and latest-rate USD turnover.",
   "DMA Trade Analysis": "Understand broker flow, market concentration, and turnover at a glance.",
   "DMA Performance": "Monitor throughput and round-trip latency across every connected service.",
+  "Service Monitoring": "Watch connectivity, respond to outages and investigate service history.",
+  "Manage Services": "Maintain endpoints, service categories and monitoring policies.",
   "Card Monitor": "Watch imported DMA checks, investigate new rows, and acknowledge operational alerts.",
   "Monitoring cards": "Track active checks, investigate changing values, and act on new alerts.",
   "Inbound Router": "Track incoming messages, routing decisions, and mapping health in real time.",
