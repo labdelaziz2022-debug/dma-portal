@@ -14,7 +14,7 @@ for (const endpoint of ['/atdl-analysis','/atdl-analysis/export']) atdlAnalysisR
   try {
     const user=requireAuthenticatedUser(req), filters=atdlFilters(req.query);
     if ((filters.accessCode||filters.tradingCode) && !user.entitlements.canRevealNin) throw forbidden('Account-code search requires account reveal permission.');
-    const reveal=scalar(req.query.revealAccounts)==='true'&&user.entitlements.canRevealNin;
+    const reveal=user.entitlements.canRevealNin;
     const tab=scalar(req.query.tab)||'details';
     if (!['details','brokers','securities','markets','accounts','daily'].includes(tab)) throw badRequest('Choose a valid ATDL view.');
     const sortKey=scalar(req.query.sortKey)||'orderDate',sortDirection=scalar(req.query.sortDirection)||'desc';

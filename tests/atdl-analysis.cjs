@@ -57,7 +57,8 @@ const assert=require('node:assert/strict'),express=require('../server/node_modul
  const exportRows=await(await get('/export?scope=details')).json();assert.equal(exportRows.data.length,63);assert(!JSON.stringify(exportRows).includes('100123'));assert(!('id' in exportRows.data[0]));assert(!('accountKey' in exportRows.data[0]));assert.equal(exportRows.data[0].rateBasis,'latest');assert.equal(exportRows.data[0].referenceFetchedAtUtc,refs.fetchedAtUtc);
  assert.equal((await get('/export?scope=selected&ids=forged')).status,400);
  const selected=await(await get('/export?scope=selected&sortKey=localAmount&sortDirection=desc&ids='+first.data[0].id)).json();assert.equal(selected.data.length,1);assert.equal(selected.data[0].localAmount,562);
- const reveal=await(await get('?revealAccounts=true&sortKey=accessCode&sortDirection=asc',{Authorization:'fixture','x-reveal':'yes'})).json();assert.equal(reveal.data.find(r=>r.accessCode==='100123').tradingCode,'200456');
+ const reveal=await(await get('?sortKey=accessCode&sortDirection=asc',{Authorization:'fixture','x-reveal':'yes'})).json();assert.equal(reveal.data.find(r=>r.accessCode==='100123').tradingCode,'200456');
+ const autoExport=await(await get('/export?scope=details',{Authorization:'fixture','x-reveal':'yes'})).json();assert(autoExport.data.some(row=>row.accessCode==='100123'));
  assert.equal((await get('?accessCode=100123')).status,403);assert.equal((await get('?sortKey=DROP')).status,400);
  const broker=await(await get('?broker=ZZZ')).json();assert.equal(broker.summary.orderCount,3);
  const empty=await(await get('?bloomberg=unfindable')).json();assert.equal(empty.data.length,0);assert.equal(empty.totalCount,0);

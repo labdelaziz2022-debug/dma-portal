@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'crypto';
 import type { AtdlFilters, AtdlRecord } from '../db/atdlAnalysisRepository';
 import type { AtdlReferenceSnapshot } from './atdlReferenceCache';
-import { canSeeSaudiIb12, resolveNin } from './entitlements';
+import { canSeeSaudiIb12, reportNinResolver } from './entitlements';
 import type { User } from '../mockData/users';
 import { AppError } from './errors';
 const secret = randomBytes(32);
@@ -26,10 +26,11 @@ export function enrichAtdlRecords(records: AtdlRecord[], reference: AtdlReferenc
     const values = byIsin.get(key) ?? []; values.push(item); byIsin.set(key,values);
   }
   const rates = new Map((reference?.rates ?? []).map(row=>[row.currency,row.dollarRate]));
+  const resolve = reportNinResolver(user,reveal,'atdl-analysis');
   const labels = new Map<string,string>();
   const safeAccount = (value: string) => {
     if (!value) return '';
-    if (!labels.has(value)) labels.set(value,resolveNin(value,user,reveal,'atdl-analysis').value);
+    if (!labels.has(value)) labels.set(value,resolve(value).value);
     return labels.get(value)!;
   };
   let excluded = 0;

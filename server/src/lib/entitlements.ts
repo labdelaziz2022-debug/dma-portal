@@ -128,3 +128,18 @@ export function resolveNin(rawNin: string, user: User, revealRequested: boolean,
   }
   return { value: maskNinValue(rawNin), masked: true };
 }
+
+/** Report disclosure is one audit event, not one duplicate event per identifier.
+ * Permissions are still checked for every value; the event never contains PII. */
+export function reportNinResolver(user: User, revealRequested: boolean, screen: string): (raw: string) => NinResolution {
+  let audited = false;
+  return raw => {
+    if (!revealRequested || !user.entitlements.canRevealNin) return { value: maskNinValue(raw), masked: true };
+    if (!audited) {
+      const result = resolveNin(raw, user, true, screen);
+      audited = true;
+      return result;
+    }
+    return { value: raw, masked: false };
+  };
+}

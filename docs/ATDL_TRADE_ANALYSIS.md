@@ -23,7 +23,7 @@ The supplied query is retained as the reporting basis: join executions by OrderI
 - Currency strings are normalized to uppercase. Non-USD rates are local units per USD, matching existing reporting; USD converts at 1. Unknown currencies/rates remain missing. Snapshots older than 24 hours withhold non-USD conversion. Covered USD and complete USD are distinct; incomplete complete totals remain null. Local totals remain separated by currency.
 - This is **latest-rate valuation**, not historical trade-date FX. Reference timestamps describe when data was fetched; they do not assert the source rate's effective date.
 - Screen permissions follow the existing analysis roles and appear in Access Control. API permission checks precede SQL reads. Existing gateway authentication remains in force.
-- AccessCode/TradingCode are treated conservatively as sensitive account identifiers: masked by default; reveal/search requires existing NIN reveal permission and reveal uses the existing audit path. They are not labelled NIN because that business identity was not established. Opaque row/account identifiers support selection and grouping without exposing originals.
+- AccessCode/TradingCode are treated conservatively as sensitive account identifiers: full values are shown automatically for users with existing NIN reveal permission; other users remain masked. Account-code search still requires that permission, and disclosure uses the existing audit path. There is no manual reveal switch. They are not labelled NIN because that business identity was not established. Opaque row/account identifiers support selection and grouping without exposing originals.
 - ATDL has no AccountsBrokerID. For non-Saudi sessions, Saudi and **unresolved PTI market codes are excluded server-side**. Configure `ATDL_MARKET_MAP` only after verifying PTI code meanings. Example syntax: `{"<verified-PTI-code>":1}`. Numeric PTI codes are not assumed to equal DMA MarketIDs. Saudi-entitled sessions may view the source set; this does not widen any existing report's permissions.
 
 ## Screen and dataset behavior
@@ -42,3 +42,7 @@ The supplied query is retained as the reporting basis: join executions by OrderI
 Regression tests exercise date/option validation, supplied server/database, parameterization, aggregation, mapping ambiguity, missing/stale rates, full-match totals, scope, masking, sorting/pagination and complete/selected exports. Browser tests use the real reporting route with mocked SQL to verify six views, filters, downloads, account reveal/remasking, persistent empty search and responsive layouts.
 
 Live Windows SQL access, source schema/count reconciliation and production performance have not been exercised from this workspace. Deploy both the updated backend and built client through the existing production process. The production deployment target/access is still not configured in this environment; no live deployment is claimed.
+
+## Analysis workspace usability update
+
+The screen now includes reporting-period/calculation/visibility context, applied-filter summaries, guided investigation steps, clickable broker/daily breakdowns and direct missing/ambiguous mapping and missing/stale rate filters. Counts and summaries still cover the full filtered dataset. No trading formulas or entitlement rules were relaxed.

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {requireScreen} from '../middleware/requireScreen';
 import {canSeeSaudiIb12,describeScope,requireAuthenticatedUser} from '../lib/entitlements';
 import {clientAnalysisFilters,findClientAnalysisRecords} from '../db/brokerClientAnalysisRepository';
-import {analysisExportRows,analysisProfile,analysisTotals,groupClientAnalysis,protectAnalysisRecords,type ClientAnalysisTab} from '../lib/brokerClientAnalysis';
+import {analysisBreakdown,analysisExportRows,analysisProfile,analysisTotals,groupClientAnalysis,protectAnalysisRecords,type ClientAnalysisTab} from '../lib/brokerClientAnalysis';
 import {AppError,badRequest,forbidden,notFound} from '../lib/errors';
 import {cache} from '../lib/cache';
 import {logOperationalError} from '../lib/logging';
@@ -13,7 +13,7 @@ for(const endpoint of ['/broker-client-analysis','/broker-client-analysis/export
  try{
   const user=requireAuthenticatedUser(req),filters=clientAnalysisFilters(req.query);
   if(filters.nin&&!user.entitlements.canRevealNin)throw forbidden('NIN search requires NIN reveal permission. Use the client profile to drill into visible results.');
-  const reveal=scalar(req.query.revealNin)==='true'&&user.entitlements.canRevealNin;
+  const reveal=user.entitlements.canRevealNin;
   const tab=scalar(req.query.tab)||'clients';if(!['clients','securities','brokers','trades'].includes(tab))throw badRequest('Choose a valid analysis view.');
   const key=createHash('sha256').update(JSON.stringify([user.userId,user.entitlements.desks,filters,scalar(req.query.refresh)])).digest('hex');
   const snapshot=await cache.getOrSet(`broker-client-analysis:${key}`,20000,async()=>({records:await findClientAnalysisRecords(filters,canSeeSaudiIb12(user)),asOf:new Date().toISOString()}));
@@ -42,6 +42,6 @@ for(const endpoint of ['/broker-client-analysis','/broker-client-analysis/export
   const profileKey=scalar(req.query.clientKey),profile=profileKey?analysisProfile(safe,profileKey):null;
   if(profileKey&&!profile)throw notFound('This client is no longer in the matching results. Close the profile and refresh.');
   const summary=analysisTotals(scoped);
-  res.json({data:rows.slice((page-1)*50,page*50),totalCount:rows.length,page,pageSize:50,summary,profile,topSecurities:groupClientAnalysis(scoped,'securities').slice(0,8),options:{brokers:[...new Set(records.map(row=>row.broker))].sort(),markets:[...new Set(records.map(row=>row.market))].sort(),currencies:[...new Set(records.map(row=>row.currency))].sort(),systems:[...new Set(records.map(row=>row.system))].sort()},canRevealNin:user.entitlements.canRevealNin,lastUpdatedUtc:snapshot.asOf,appliedScope:{...describeScope(user),filters},warnings:summary.grossUsd===null?['USD totals are unavailable because matching records have missing USD values. Local currency totals remain separate.']:[]});
+  res.json({data:rows.slice((page-1)*50,page*50),totalCount:rows.length,page,pageSize:50,summary,profile,brokerBreakdown:analysisBreakdown(scoped,'broker'),marketBreakdown:analysisBreakdown(scoped,'market'),dailyBreakdown:analysisBreakdown(scoped,'orderDate'),topSecurities:groupClientAnalysis(scoped,'securities').slice(0,8),options:{brokers:[...new Set(records.map(row=>row.broker))].sort(),markets:[...new Set(records.map(row=>row.market))].sort(),currencies:[...new Set(records.map(row=>row.currency))].sort(),systems:[...new Set(records.map(row=>row.system))].sort()},canRevealNin:user.entitlements.canRevealNin,lastUpdatedUtc:snapshot.asOf,appliedScope:{...describeScope(user),filters},warnings:summary.grossUsd===null?['USD totals are unavailable because matching records have missing USD values. Local currency totals remain separate.']:[]});
  }catch(error){if(error instanceof AppError)return next(error);logOperationalError('broker_client_analysis_failed',error);next(new AppError(503,'Broker & Client Analysis is temporarily unavailable. Check the configured view and reporting connection.'));}
 });

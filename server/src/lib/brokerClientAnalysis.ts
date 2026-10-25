@@ -1,6 +1,6 @@
 import {createHmac,randomBytes} from 'node:crypto';
 import type {ExecutionAnalysisRecord} from '../db/brokerClientAnalysisRepository';
-import {resolveNin} from './entitlements';
+import {reportNinResolver} from './entitlements';
 import type {User} from '../mockData/users';
 const secret=randomBytes(32);
 export type ClientAnalysisTab='clients'|'securities'|'brokers'|'trades';
@@ -9,9 +9,10 @@ export interface AnalysisTotals {buyUsd:number|null;sellUsd:number|null;grossUsd
 export interface ClientAnalysisGroup extends AnalysisTotals {id:string;clientKey:string;nin:string;broker:string;bloomberg:string;market:string}
 const token=(user:User,value:unknown)=>createHmac('sha256',secret).update(JSON.stringify([user.userId,value])).digest('hex');
 export function protectAnalysisRecords(rows:ExecutionAnalysisRecord[],user:User,reveal:boolean):SafeAnalysisRecord[]{
- const labels=new Map<string,ReturnType<typeof resolveNin>>();
+ const resolve=reportNinResolver(user,reveal,'broker-client-analysis');
+ const labels=new Map<string,ReturnType<typeof resolve>>();
  return rows.map((row,index)=>{
-  if(row.nin&&!labels.has(row.nin))labels.set(row.nin,resolveNin(row.nin,user,reveal,'broker-client-analysis'));
+  if(row.nin&&!labels.has(row.nin))labels.set(row.nin,resolve(row.nin));
   const label=labels.get(row.nin);
   return {...row,id:token(user,[row,index]),clientKey:row.nin?token(user,['client',row.nin]):'',nin:label?.value||'Not supplied',ninMasked:label?.masked??true};
  });
@@ -39,4 +40,11 @@ export function analysisProfile(rows:SafeAnalysisRecord[],key:string){
 }
 export function analysisExportRows(rows:(SafeAnalysisRecord|ClientAnalysisGroup)[]):Record<string,unknown>[] {
  return rows.map(row=>Object.fromEntries(Object.entries(row).filter(([key])=>!['id','clientKey','ninMasked'].includes(key))));
+}
+
+/** Full-match breakdowns, independent of table pagination and selected analysis tab. */
+export function analysisBreakdown(rows: SafeAnalysisRecord[], dimension: 'broker'|'market'|'orderDate') {
+ const groups=new Map<string,SafeAnalysisRecord[]>();
+ for(const row of rows){const label=row[dimension]||'Not supplied';const items=groups.get(label)??[];items.push(row);groups.set(label,items);}
+ return [...groups].map(([label,items])=>({label,...analysisTotals(items)})).sort((a,b)=>dimension==='orderDate'?a.label.localeCompare(b.label):(b.grossUsd??-Infinity)-(a.grossUsd??-Infinity)||a.label.localeCompare(b.label));
 }
