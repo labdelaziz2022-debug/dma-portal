@@ -7,3 +7,8 @@
 - Inbound Router, Routing Rules and B2B Brokers share the same left-aligned navigation, with extra tools at the end. Changing a routing page resets horizontal/page scroll for those route changes; selecting NINs or filters does not trigger that route effect.
 
 Verification: client/server builds and lint; regression tests for the three shortcut dimensions, alias precedence, task confirmation exemptions and reporting-period boundaries; browser fixtures exercising direct task CRUD, Today/history results, a deliberately delayed NIN profile without scroll movement/table refetch, and stable routing navigation positions. No live database mutation or production deployment was performed.
+
+### Rejection desktop notification destinations
+Browser rejection notifications cancel the browser's default click navigation before focusing and routing inside the portal. Encoded card and event identifiers are preserved.
+
+Windows API-host notifications use `MONITORING_PORTAL_URL`, falling back only to an explicitly configured `CLIENT_ORIGIN`. Set this to the browser-reachable portal URL, not the API host's localhost development address. An optional URL path prefix is preserved. Missing or invalid addresses suppress host notifications rather than sending users to an invented localhost destination; browser notifications and the portal inbox remain available. No production configuration was changed by this code update.

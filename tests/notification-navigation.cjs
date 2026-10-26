@@ -26,7 +26,9 @@ try{
  renderToStaticMarkup(React.createElement(monitoring.MonitoringAlertsProvider));
  effects.forEach(effect=>effect());
  assert.equal(notifications.length,1);
- notifications[0].onclick();
+ const click=new Event('click',{cancelable:true});
+ notifications[0].onclick(click);
+ assert.equal(click.defaultPrevented,true);
  assert.equal(routes[0],'/monitoring/card%20%2F%3F?event=event%20%3F%26');
  assert.equal(notifications[0].closed,true);
  effects=[];

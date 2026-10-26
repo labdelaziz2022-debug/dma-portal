@@ -14,6 +14,7 @@ import { playAlertBeep } from "../lib/alerts";
 import { canAccessScreen } from "../lib/permissions";
 import { monitoringRejectionLabel } from "../lib/monitoringEvent";
 import { useAuth } from "./AuthContext";
+import { openNotificationRoute } from "../lib/notificationClick";
 
 interface MonitoringAlertsContextValue {
   cards: MonitoringCardSnapshot[];
@@ -107,7 +108,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
       try{
         const event=group.latest;
         const notification=new Notification(`${group.critical?'CRITICAL':event.severity.toUpperCase()} · ${event.cardTitle}`,{body:`${monitoringRejectionLabel(event)} · ${group.rows} new rows across ${group.events.length} pending event(s)`,tag:`dma:${key}`,requireInteraction:group.critical});
-        notification.onclick=()=>{window.focus();navigate(`/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`);notification.close();};
+        notification.onclick=(click)=>openNotificationRoute(click, `/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`, navigate, ()=>notification.close());
         activeNotifications.current.get(key)?.close();activeNotifications.current.set(key,notification);
         receipts.current.set(key,{at:Date.now(),rows:group.rows,critical:group.critical});
         unseen.forEach(item=>seenEvents.current.add(`${user?.id}:${item.id}`));

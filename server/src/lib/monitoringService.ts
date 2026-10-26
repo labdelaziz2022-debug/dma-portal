@@ -1,4 +1,5 @@
 import { MonitoringNotificationGate, nativeIssueKey } from './monitoringNotificationGate';
+import { monitoringNotificationUrl } from './monitoringNotificationUrl';
 import { logOperationalError } from './logging';
 import { createRowEvaluator } from './monitoringRules';
 import { TaskLimiter } from './taskLimiter';
@@ -724,12 +725,9 @@ let lastBackgroundCritical = false;
 function showBackgroundNotification(event: MonitoringAlertEvent): void {
   if(!nativeNotifications.allow(event))return;
   if (process.platform !== 'win32') return;
-  let url: URL;
-  try {
-    url = new URL(`/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`, process.env.CLIENT_ORIGIN ?? 'http://localhost:5173');
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-  } catch { return; }
-  const payload = Buffer.from(JSON.stringify({ title: `DMA rejection · ${event.cardTitle}`, body: `${event.rejectionReason ?? 'New rejection'} · ${event.newRowCount} new rows`, url: url.href }), 'utf8').toString('base64');
+  const url = monitoringNotificationUrl(event.cardId, event.id, process.env.MONITORING_PORTAL_URL ?? process.env.CLIENT_ORIGIN);
+  if (!url) return;
+  const payload = Buffer.from(JSON.stringify({ title: `DMA rejection · ${event.cardTitle}`, body: `${event.rejectionReason ?? 'New rejection'} · ${event.newRowCount} new rows`, url }), 'utf8').toString('base64');
   const script = `
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
