@@ -27,18 +27,18 @@ export function describeChange(path:string,method:string,body:unknown):ChangeRev
   if(path==='/api/screens/user-settings'||path==='/api/screens/service-management/test')return null;
   if(path.endsWith('/acknowledge')||/^\/api\/screens\/monitoring\/cards\/[^/]+\/mute$/.test(path))return null;
   if(/^\/api\/screens\/account-codes\/(search|export|coverage)$/.test(path))return null;
-  const action=method==='DELETE'||path.endsWith('/manage/delete')?'Delete':path.endsWith('/create')||path.endsWith('/import')||(method==='POST'&&['/api/screens/tasks','/api/screens/service-management','/api/admin/users','/api/screens/access-control/client-list-groups'].includes(path))?'Insert':'Update';
+  const action=method==='DELETE'||path.endsWith('/manage/delete')||/^\/api\/screens\/b2broker\/[^/]+\/manage\/[^/]+\/delete$/.test(path)?'Delete':path.endsWith('/create')||path.endsWith('/import')||(method==='POST'&&['/api/screens/tasks','/api/screens/service-management','/api/admin/users','/api/screens/access-control/client-list-groups'].includes(path))?'Insert':'Update';
   const parts=path.replace(/^\/api\/(screens\/)?/,'').split('/');
   const area=parts[0]==='router'?'Routing configuration':parts[0]==='admin'?'User administration':readable(parts[0]);
   const fields:ChangeReview['fields']=[];
   const before=data.before&&typeof data.before==='object'?data.before as Record<string,unknown>:null;
   const after=data.after&&typeof data.after==='object'?data.after as Record<string,unknown>:null;
-  for(const [key,value] of Object.entries(after??data)){
+  for(const [key,value] of Object.entries(after??(action==='Delete'&&before?before:data))){
     if(ignored.has(key)||key==='before')continue;
     if(after&&before&&JSON.stringify(before[key])===JSON.stringify(value))continue;
     const formatted=safeValue(value,key);
     const next=typeof formatted==='string'?formatted:JSON.stringify(formatted);
-    const old=before&&key in before?safeValue(before[key],key):undefined;
+    const old=action==='Update'&&before&&key in before?safeValue(before[key],key):undefined;
     fields.push({name:readable(key),value:old===undefined?String(next):`${typeof old==='string'?old:JSON.stringify(old)} → ${next}`});
   }
   if(before){

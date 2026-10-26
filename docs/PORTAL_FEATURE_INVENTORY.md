@@ -27,7 +27,7 @@ Reviewed 2026-10-21 against the current codebase, before this usability pass. Th
 | Inbound Router | Router selection, mappings, configuration details, related rules/B2B registrations, parameterized edits and exports. |
 | Routing Rules | Preview/add, broker-derived identifier types, market selection/search, row editing, confirmed multi-delete, target-system rules and Saudi exclusion. DMA target 2 adds HandleInstruction 1; other targets add 2 and 3. Preserve existing database transactions and supported hub families. |
 | B2B Brokers | Router registrations, identifier types, validated insert/update/delete and registration inspection. |
-| B2Broker Workspace | Broker search/profile, connections, matching configuration, routing, limits and related configuration actions. |
+| B2Broker Workspace | Broker search/profile, connections, matching configuration, routing and limits. Administrator CRUD for connection overrides, market settings/behaviours, limits and broker FIX assignments; update the broker's market identifier code type. Confirmed writes, stale-edit protection and shared template preservation. See [maintenance](B2BROKER_MAINTENANCE.md). |
 | Local Brokers | One default per market, replacement default in the same market, per-rule mapping insert/reassignment/delete; protect rows without B2B mappings as defined by the existing rules. |
 | DMA Securities | Standalone DMA master data, identifier/market/currency/state/trading-control filters, paging, all identifier details and evidence pinning. |
 | Clients & Account Codes | Batch lookup, reverse Client ID lookup, market/type disambiguation, duplicates, missing-code reporting and CSV. |

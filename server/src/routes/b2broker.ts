@@ -3,7 +3,10 @@ import { Router } from 'express';
 import { requireScreen } from '../middleware/requireScreen';
 import { requireAuthenticatedUser, describeScope } from '../lib/entitlements';
 import { buildEnvelope } from '../lib/envelope';
-import { badRequest, notFound } from '../lib/errors';
+import { AppError, badRequest, forbidden, notFound } from '../lib/errors';
+import { brokerInteger, brokerMaintenanceView, changeBrokerConfiguration } from '../db/b2brokerMaintenance';
+import { ordersUseSqlServer } from '../db/sqlServer';
+import { routingWritesEnabled } from '../db/routingRulesRepository';
 import {
   asDmaReferenceDatabaseError,
   findB2BrokerDetail,
@@ -12,6 +15,27 @@ import {
 } from '../db/dmaReferenceRepository';
 
 export const b2brokerRouter = Router();
+
+function requireBrokerAdmin(req: Parameters<typeof requireAuthenticatedUser>[0]) {
+  const user=requireAuthenticatedUser(req);
+  if(user.role!=='admin'&&!user.isSuperAdmin)throw forbidden('Administrator access is required for broker maintenance.');
+  if(!ordersUseSqlServer())throw badRequest('Broker maintenance requires a live DMA SQL connection.');
+  return user;
+}
+b2brokerRouter.get('/b2broker/:id/manage/:section',requireScreen('b2broker'),requireScreen('access-control'),async(req,res,next)=>{
+  try{requireBrokerAdmin(req);const data=await brokerMaintenanceView(brokerInteger(req.params.id),req.params.section);res.json({data:[{...data,writesEnabled:routingWritesEnabled()}]});}
+  catch(error){next(error instanceof AppError?error:asDmaReferenceDatabaseError(error));}
+});
+b2brokerRouter.post('/b2broker/:id/manage/:section/:operation',requireScreen('b2broker'),requireScreen('access-control'),async(req,res,next)=>{
+  try{
+    const user=requireBrokerAdmin(req);if(!routingWritesEnabled())throw forbidden('Database writes are disabled on the compatibility service.');
+    if(!req.body||typeof req.body!=='object'||Array.isArray(req.body))throw badRequest('Configuration values are required.');
+    const id=brokerInteger(req.params.id);await changeBrokerConfiguration(id,req.params.section,req.params.operation,req.body);
+    cache.delete('b2broker:reference');
+    console.info(JSON.stringify({event:'broker_configuration_changed',actor:user.userId,brokerId:id,section:req.params.section,operation:req.params.operation,atUtc:new Date().toISOString()}));
+    res.status(204).end();
+  }catch(error){next(error instanceof AppError?error:asDmaReferenceDatabaseError(error));}
+});
 
 function stringQuery(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;

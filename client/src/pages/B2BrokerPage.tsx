@@ -1,4 +1,5 @@
 import { SearchField } from "../components/SearchField";
+import { BrokerConfigurationManager } from '../components/BrokerConfigurationManager';
 import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters, OperationsExport } from "../components/OperationsWorkspace";
 import "../components/OperationsWorkspace.css";
@@ -457,12 +458,14 @@ export function B2BrokerPage() {
                       <article><span>Market limits</span><strong>{formatNumber(detail.marketLimits.length)}</strong><small>configured markets</small></article>
                     </div>
                     <div className="ops-callout">
-                      <strong>Live, read-only configuration</strong>
+                      <strong>Live DMA configuration</strong>
                       <p>This profile is read directly from DMA. Connection details are intentionally independent from the Securities directory.</p>
+                      <BrokerConfigurationManager brokerId={detail.profile.b2bBrokerId} brokerCode={detail.profile.code} section="market-code-type" label="Edit market identifier code type"/>
                     </div>
                   </TabPanel>
 
                   <TabPanel tabKey="fix-templates" active={activeTab}>
+                    <BrokerConfigurationManager brokerId={detail.profile.b2bBrokerId} brokerCode={detail.profile.code} section="fix-templates" label="Manage FIX assignments"/>
                     <div className="broker-fix-template-intro">
                       <div>
                         <span>Message construction</span>
@@ -566,6 +569,7 @@ export function B2BrokerPage() {
                   </TabPanel>
 
                   <TabPanel tabKey="configuration" active={activeTab}>
+                    <div className="broker-maintenance-actions"><BrokerConfigurationManager brokerId={detail.profile.b2bBrokerId} brokerCode={detail.profile.code} section="configuration" label="Manage connection overrides"/><BrokerConfigurationManager brokerId={detail.profile.b2bBrokerId} brokerCode={detail.profile.code} section="market-configuration" label="Manage market settings"/></div>
                     <label className="field broker-config-search">
                       <span className="field__label">Filter configuration</span>
                       <SearchField label="Filter configuration" value={configSearch} onChange={setConfigSearch} placeholder="Search key, effective value, market, or setting…"/>
@@ -594,6 +598,7 @@ export function B2BrokerPage() {
                   </TabPanel>
 
                   <TabPanel tabKey="behavior" active={activeTab}>
+                    <BrokerConfigurationManager brokerId={detail.profile.b2bBrokerId} brokerCode={detail.profile.code} section="behavior" label="Manage market behaviours"/>
                     <div className="broker-section-heading"><div><span>Custom market behavior</span><strong>{detail.marketBehaviors.length}</strong></div></div>
                     {detail.marketBehaviors.length ? (
                       <DataTable
@@ -632,6 +637,7 @@ export function B2BrokerPage() {
                   </TabPanel>
 
                   <TabPanel tabKey="limits" active={activeTab}>
+                    <BrokerConfigurationManager brokerId={detail.profile.b2bBrokerId} brokerCode={detail.profile.code} section="limits" label="Manage market limits"/>
                     {detail.marketLimits.length ? (
                       <DataTable
                         columns={limitColumns}
