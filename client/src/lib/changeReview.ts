@@ -23,6 +23,7 @@ export function describeChange(path:string,method:string,body:unknown):ChangeRev
   if(method==='GET'||noReview.has(path)||path.endsWith('/refresh')||path.endsWith('/database/connection'))return null;
   const data=body&&typeof body==='object'?body as Record<string,unknown>:{};
   // Filter drafts save automatically; record/configuration changes use this review.
+  if(/^\/api\/screens\/tasks(?:\/|$)/.test(path))return null;
   if(path==='/api/screens/user-settings'||path==='/api/screens/service-management/test')return null;
   if(path.endsWith('/acknowledge')||/^\/api\/screens\/monitoring\/cards\/[^/]+\/mute$/.test(path))return null;
   if(/^\/api\/screens\/account-codes\/(search|export|coverage)$/.test(path))return null;

@@ -18,8 +18,8 @@ for (const compact of [true, false]) {
   assert.equal((html.match(/class="monitor-orders-link"/g) || []).length, 1);
   const href = html.match(/href="([^"]+)"/)[1].replaceAll('&amp;', '&');
   const params = new URL(href, 'http://localhost').searchParams;
-  assert.equal(params.get('account'), '00123');
-  assert.equal(params.get('accountMode'), 'in');
+  assert.equal(params.has('account'), false);
+  assert.equal(params.has('marketId'), false);
   assert.equal(params.get('b2bBrokerSearch'), 'ABC');
   assert.equal(params.get('securitySearch'), 'FAB UH');
   assert.equal(params.get('orderSideId'), '1');

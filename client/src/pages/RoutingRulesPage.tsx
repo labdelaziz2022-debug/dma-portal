@@ -1,6 +1,6 @@
+import { InboundRouterNav } from '../components/InboundRouterNav';
 import { SearchField } from "../components/SearchField";
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../api/client';
 import { fetchRoutingReference, fetchRoutingSource, fetchRoutingRecords, saveRoutingRecord, routerFromHub, type RecordKind, type RuleRouter, type RoutingRecord, type RoutingRule, type BrokerSource } from '../api/screens/routingRules';
@@ -58,7 +58,7 @@ export function RoutingRulesPage({kind}: {kind: RecordKind}) {
   }
   return <div className="operations-workspace routing-workspace">
     <OperationsHeader title={kind==='rules'?'Routing Rules':'B2B Brokers'} lastUpdatedUtc={records.dataUpdatedAt?new Date(records.dataUpdatedAt).toISOString():null} isRefreshing={records.isFetching} onRefresh={()=>{void records.refetch();void reference.refetch();if(broker)void source.refetch();setPreview(null);}}/>
-    <nav className="routing-page-links" aria-label="Inbound router pages"><Link className="btn btn--secondary" to="/router">Inbound Router</Link><Link className="btn btn--secondary" aria-current={kind==='rules'?'page':undefined} to="/router/rules">Routing Rules</Link><Link className="btn btn--secondary" aria-current={kind==='brokers'?'page':undefined} to="/router/brokers">B2B Brokers</Link>{kind==='rules'&&<button className="btn btn--primary" onClick={()=>setShowCreate(value=>!value)}>{showCreate?'Close add rules':'+ Add routing rules'}</button>}</nav>
+    <InboundRouterNav>{kind==='rules'&&<button className="btn btn--primary" onClick={()=>setShowCreate(value=>!value)}>{showCreate?'Close add rules':'+ Add routing rules'}</button>}</InboundRouterNav>
     {!lookup?.writesEnabled&&<p className="routing-notice">Database access is read-only. Preview and row editing are available; saving requires ROUTING_WRITES_ENABLED on the compatibility service and an approved SQL write identity.</p>}
     {notice&&<p role="status" className="routing-notice">{notice}</p>}
     {errors.map((error,i)=><ErrorBanner key={i} message={error instanceof Error?error.message:'Routing data could not be loaded.'}/>)}

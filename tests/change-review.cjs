@@ -2,7 +2,8 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
 (async()=>{
  const {describeChange,confirmChange}=load('client/src/lib/changeReview.ts');
  for(const [path,method,body] of [['/api/screens/tasks','GET'],['/api/auth/admin-login','POST',{password:'private'}],['/api/screens/monitoring/refresh','POST'],['/api/screens/access-control/database/connection','POST'],['/api/screens/user-settings','PUT',{monitoringView:{search:'test'}}]])assert.equal(describeChange(path,method,body),null);
- assert.equal(describeChange('/api/screens/tasks','POST',{title:'New task'}).action,'Insert');
+ for(const [path,method] of [['/api/screens/tasks','POST'],['/api/screens/tasks/1','PUT'],['/api/screens/tasks/1','DELETE']])assert.equal(describeChange(path,method,{title:'Task'}),null);
+ assert(describeChange('/api/screens/tasks-history','DELETE',{}),'task exemption does not match other screens');
  assert.equal(describeChange('/api/screens/local-brokers/manage/delete','POST',{}).action,'Delete');
  assert.equal(describeChange('/api/screens/access-control/client-list-groups','POST',{}).action,'Insert');
  for(const body of [{autoRefresh:{orders:{enabled:true}}},{savedViews:[{name:'My view'}]},{investigationItems:[]}])assert.equal(describeChange('/api/screens/user-settings','PUT',body),null);
@@ -17,7 +18,7 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  global.document={createElement:tag=>new Node(tag),querySelector:()=>null,body:new Node('body')};global.window=new EventTarget();
  const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const buttons=node=>node.children.flatMap(c=>c.tag==='button'?[c]:buttons(c));
- const review=describeChange('/api/screens/tasks/1','DELETE');
+ const review=describeChange('/api/screens/router/configuration/rules','DELETE');
  const first=confirmChange(review),second=confirmChange(review);await tick();assert.equal(mounted.length,1);
  buttons(mounted[0]).find(b=>b.textContent==='Cancel').onclick();assert.equal(await first,false);await tick();assert.equal(mounted.length,1);
  buttons(mounted[0]).find(b=>b.textContent==='Confirm delete').onclick();assert.equal(await second,true);assert.equal(mounted.length,0);

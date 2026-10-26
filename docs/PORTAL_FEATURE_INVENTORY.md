@@ -17,7 +17,7 @@ Reviewed 2026-10-21 against the current codebase, before this usability pass. Th
 | Home | Market phases/readiness, live operational status, schedules, dashboard links and freshness indicators. |
 | DMA Orders | Source/date/time/market/broker/client/status filtering, dataset-wide quantities and sorting, paging, configurable export columns, NIN masking/reveal, order journey and evidence pinning. |
 | DMA Trade Analysis | Historical ranges, currency conversion using configured/default SQL rate view, broker/market/security summaries and exports; avoid mixing currencies. |
-| Broker & Client Analysis | Client/security/broker/detail tabs, complete-match KPIs, client profile drill-down, automatic full NIN for authorized users (masked for other users), all-results Excel/CSV and selected columns. View records may already be aggregated; record count is not trade count. |
+| Broker & Client Analysis | Today-only default with a separate Historical period; independent smooth client-profile drawer; Client/security/broker/detail tabs, complete-match KPIs, client profile drill-down, automatic full NIN for authorized users (masked for other users), all-results Excel/CSV and selected columns. View records may already be aggregated; record count is not trade count. |
 | ATDL Trade Analysis | PostTrade execution details, broker/security/market/account/daily views, permission-based automatic account visibility, cached ISIN/Bloomberg and latest-FX enrichment, scoped filters/full-match KPIs, exception visibility and selectable CSV/Excel exports. See [implementation](ATDL_TRADE_ANALYSIS.md). |
 | Performance | Time/market/broker filters, latency distributions and Average latency breakdown; preserve measured timestamps and unavailable values. |
 | Card Monitor | Per-card schedules, monitoring switches, automatic refresh, compact/full layouts, equal-size four-column desktop tiles, configurable columns/order, thresholds, rejections, acknowledgement, mute and notification deep links. Complete alert data remains prominent. |
@@ -33,7 +33,7 @@ Reviewed 2026-10-21 against the current codebase, before this usability pass. Th
 | Team Tasks | Ownership, priority, status, reminders and task-related follow-ups. |
 | Investigation | Pinned evidence, notes, search and navigation back to source records. |
 | Access Control | Approved users, immutable identity binding, role/screen permissions, revocation, schedules/settings and super-admin controls. |
-| Shared workspace | Role-aware navigation, global search, saved views, investigation shortcut, freshness/retry, filter summaries, table controls and confirmation for database writes. Acknowledgements and personal saved views retain their existing confirmation exemptions. |
+| Shared workspace | Role-aware navigation, global search, saved views, investigation shortcut, freshness/retry, filter summaries, table controls and confirmation for database writes. Team Tasks operations, acknowledgements and personal saved views are exempt from the shared confirmation screen; server permissions/validation still apply. |
 
 ## Dataset boundaries
 

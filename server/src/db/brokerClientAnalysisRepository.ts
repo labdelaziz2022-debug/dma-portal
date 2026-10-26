@@ -1,7 +1,7 @@
 import sql from 'mssql';
 import { AppError, badRequest } from '../lib/errors';
 import { getSqlPool, ordersDatabase, tradeAnalysisUseSqlServer } from './sqlServer';
-export interface ClientAnalysisFilters {fromDate:string;toDate:string;broker:string;market:string;side:string;nin:string;security:string;currency:string;system:string;minUsd:string}
+export interface ClientAnalysisFilters {source?:'today'|'historical';fromDate:string;toDate:string;broker:string;market:string;side:string;nin:string;security:string;currency:string;system:string;minUsd:string}
 export interface ExecutionAnalysisRecord {orderDate:string;broker:string;bloomberg:string;direction:'Buy'|'Sell';nin:string;market:string;currency:string;dollarRate:number|null;system:string;localAmount:number;usdAmount:number|null;quantity:number}
 export const CLIENT_ANALYSIS_LIMIT=50000;
 export function clientAnalysisView():string {
@@ -11,12 +11,15 @@ export function clientAnalysisView():string {
  return parts.map(part=>`[${part}]`).join('.');
 }
 export function clientAnalysisFilters(query:Record<string,unknown>):ClientAnalysisFilters {
- const today=new Date().toISOString().slice(0,10);
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const part=(type:string)=>parts.find(value=>value.type===type)!.value;
+ const today=`${part('year')}-${part('month')}-${part('day')}`;
  const result={} as ClientAnalysisFilters;
  for(const key of ['fromDate','toDate','broker','market','side','nin','security','currency','system','minUsd'] as const){
   const value=query[key];if(value!==undefined&&(typeof value!=='string'||value.length>200))throw badRequest(`Invalid ${key} filter.`);
   result[key]=typeof value==='string'?value.trim():key==='fromDate'||key==='toDate'?today:'';
  }
+ if(query.source!==undefined){if(query.source!=='today'&&query.source!=='historical')throw badRequest('Choose Today or Historical.');result.source=query.source;if(result.source==='today'){result.fromDate=today;result.toDate=today;}else if(result.toDate>=today)throw badRequest('Historical dates must be before today.');}
  for(const value of [result.fromDate,result.toDate])if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)throw badRequest('Choose valid calendar dates.');
  const days=(Date.parse(result.toDate)-Date.parse(result.fromDate))/86400000+1;
  if(days<1||days>366)throw badRequest('Choose an inclusive date range of 1–366 days.');

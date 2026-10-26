@@ -1,3 +1,4 @@
+import { rejectionBrokerColumn } from '../lib/rejectionOrders';
 import { useEffect, useMemo, useState } from 'react';
 import type { MonitoringCardSnapshot } from '../api/types';
 import { RejectionOrdersButton } from './RejectionOrdersButton';
@@ -28,6 +29,6 @@ export function MonitoringCardTable({card,rows,columns,previewLimit,compact=fals
  const summary=isRejectionCard(card)&&!compact;const visible=rows.slice(0,previewLimit ?? limit);
  return <><div className="monitor-alert-card__preview"><table>
   <thead><tr>{summary && <th className="monitor-rejection-age">Age (UTC)</th>}{columns.map(column=><th key={column.key} className={column.key==='__age'?'monitor-rejection-age':undefined} style={compact?undefined:{minWidth:column.width,width:column.width}}>{column.label||column.key}</th>)}</tr></thead>
-  <tbody>{visible.map((row,index)=><tr key={index}>{summary && <td className="monitor-rejection-age">{rejectionAge(row,firstSeenByRow.get(row),now)}</td>}{columns.map((column,columnIndex)=><td key={column.key} style={compact?undefined:{minWidth:column.width,width:column.width,maxWidth:column.width}} title={cell(row[column.key])}>{column.key==='__age'?rejectionAge(row,firstSeenByRow.get(row),now):cell(row[column.key])}{isRejectionCard(card)&&columnIndex===columns.findIndex(column=>column.key!=='__age')&&<RejectionOrdersButton row={row}/>}</td>)}</tr>)}</tbody>
+  <tbody>{visible.map((row,index)=><tr key={index}>{summary && <td className="monitor-rejection-age">{rejectionAge(row,firstSeenByRow.get(row),now)}</td>}{columns.map((column,columnIndex)=><td key={column.key} style={compact?undefined:{minWidth:column.width,width:column.width,maxWidth:column.width}} title={cell(row[column.key])}>{column.key==='__age'?rejectionAge(row,firstSeenByRow.get(row),now):cell(row[column.key])}{isRejectionCard(card)&&columnIndex===rejectionBrokerColumn(columns)&&<RejectionOrdersButton row={row}/>}</td>)}</tr>)}</tbody>
  </table></div>{previewLimit!==undefined&&rows.length>previewLimit?<small className="monitor-preview-count">Showing {visible.length} of {rows.length.toLocaleString()} rows · Open details for all results</small>:previewLimit===undefined&&rows.length>limit&&<button type="button" className="btn btn--secondary" onClick={event=>{event.stopPropagation();setLimit(current=>current+100);}}>Show 100 more ({limit} of {rows.length})</button>}</>;
 }

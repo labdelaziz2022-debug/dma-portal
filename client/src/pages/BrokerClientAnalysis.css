@@ -2,3 +2,13 @@
 .bca-page .data-table-scroll{max-height:540px;overflow:auto}.bca-page .data-table{min-width:1080px;table-layout:auto}.bca-page .data-table thead th{position:sticky;top:0;z-index:1}.bca-page .bca-client-link{white-space:nowrap}.bca-page .data-table td{white-space:normal;overflow-wrap:normal}.bca-page .data-table th{min-width:65px}.bca-profile>header>div>span:after{content:' · Within current filters'}
 
 .bca-page .atdl-local{display:flex;gap:16px;flex-wrap:wrap;padding:14px 18px;background:#edf5f7;border:1px solid #d8e7ed;border-radius:9px;font-size:12px;color:#41677d}.bca-page .bca-scope{gap:8px}.bca-page .bca-panel>h2{color:#214c61}.bca-page .data-table td{line-height:1.6}.bca-page .bca-client-link{padding:5px 7px;border-radius:5px;background:#edf7f8}
+/* A profile never replaces the result table or changes its scroll position. */
+.bca-profile-drawer{position:fixed!important;inset:80px 20px 20px auto;z-index:45;width:min(420px,calc(100vw - 40px));box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;box-shadow:-12px 8px 45px #173b5433;animation:bca-profile-enter .18s ease-out;overflow-anchor:none}
+.bca-profile-drawer-close{display:block;margin-left:auto;margin-bottom:12px}
+.bca-period-tabs{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:16px 0;padding:6px;border:1px solid #d7e5ed;border-radius:9px;background:#edf4f8}
+.bca-period-tabs button{padding:9px 18px;border:0;background:transparent;color:#5c7689;border-radius:6px;cursor:pointer;font-size:13px}
+.bca-period-tabs button[aria-selected=true]{background:#fff;color:#0c777d;font-weight:650;box-shadow:0 1px 5px #24485816}
+.bca-period-tabs>span{font-size:11px;color:#708b9b;margin-left:auto;padding:0 8px}
+.bca-page{overflow-anchor:none}
+@keyframes bca-profile-enter{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.bca-profile-drawer{animation:none}}

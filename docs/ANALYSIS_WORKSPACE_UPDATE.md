@@ -25,3 +25,7 @@ Disclosure uses the existing PII-free audit event, once per report response rath
 ## Verification scope
 
 Client/server builds and lint, regression tests for auto-authorized disclosure/denied disclosure and exports, full-match breakdowns, report-level PII-free auditing, and fixture browser checks for profiles, drill-downs, filters, exports and responsive layouts. No live database execution or deployment is implied by these tests. The production deployment target/access remains unconfigured in this workspace.
+
+## Reporting periods and profile navigation
+
+Broker & Client Analysis now defaults to **Today**, using the Cairo business date and an enforced single-day server range. **Historical** enables a past-date range (default previous seven days, maximum 366 days); it queries the same configured reporting view. Existing API clients without the new source option retain their explicit date behavior. Exports and client profiles use the selected period. A client profile loads separately in a modeless slide-in panel, leaving the table, its width and page scroll position intact. Escape/Close restores focus without scrolling.

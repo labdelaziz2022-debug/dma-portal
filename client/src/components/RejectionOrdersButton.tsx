@@ -6,7 +6,7 @@ export function RejectionOrdersButton({ row, sides = [] }: {
   sides?: readonly { orderSideId: number; name: string }[];
 }) {
   const path = rejectionOrdersPath(row, sides);
-  const label = 'Open Orders filtered by this rejection’s broker, security, direction and Tag 1 when available';
+  const label = 'Open DMA Orders filtered by this row’s B2B broker, security and Buy/Sell direction';
   return path
     ? <Link className="monitor-orders-link" to={path} title={label} aria-label={label}
         onClick={event => event.stopPropagation()}>Orders ↗</Link>

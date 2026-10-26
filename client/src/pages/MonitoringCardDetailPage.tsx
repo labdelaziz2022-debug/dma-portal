@@ -1,3 +1,4 @@
+import { rejectionBrokerColumn } from '../lib/rejectionOrders';
 import { DataFreshness } from "../components/DataFreshness";
 import { inUtcWindow } from "../lib/dataFreshness";
 import "../components/OperationsWorkspace.css";
@@ -152,7 +153,7 @@ export function MonitoringCardDetailPage() {
       <MonitoringRejectionFilters rows={rows} filters={rejectionFilters} onChange={setRejectionFilters} />
       <MonitoringColumnEditor view={columnView} />
       <p>{visibleRows.length} of {rows.length} rejections</p>
-      <p>Use the small Orders button on a row to apply its broker, security, direction and Tag 1 (when returned) in Orders. Check exchange responses and timestamps to confirm recovery.</p>
+      <p>Use the small Orders button on a row to apply its B2B broker, security and Buy/Sell direction in Orders. Check exchange responses and timestamps to confirm recovery.</p>
       {detailsQuery.isPending && <LoadingSkeleton rows={7} />}
       {detailsQuery.isError && <ErrorBanner message={detailsQuery.error instanceof ApiError ? detailsQuery.error.message : "The detailed query could not be loaded."} onRetry={() => void detailsQuery.refetch()} />}
       {result && visibleRows.length === 0 && <EmptyState message="No rejections match these filters." />}
@@ -162,7 +163,7 @@ export function MonitoringCardDetailPage() {
           <div className="monitor-card__data-scroll">
             <table className="data-table monitor-card__data-table">
               <thead><tr>{columns.map((column) => <th key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }}>{column.label || column.key}</th>)}</tr></thead>
-              <tbody>{visibleRows.map((row, index) => <tr key={`${card.id}-${index}`} className={isNewRow(row) ? "monitor-rejection--unacknowledged" : undefined}>{columns.map((column, columnIndex) => <td key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }} title={formatCell(row[column.key])}>{formatCell(row[column.key])}{columnIndex === 0 && <RejectionOrdersButton row={row} sides={ordersScope.data?.data[0]?.sides ?? []} />}</td>)}</tr>)}</tbody>
+              <tbody>{visibleRows.map((row, index) => <tr key={`${card.id}-${index}`} className={isNewRow(row) ? "monitor-rejection--unacknowledged" : undefined}>{columns.map((column, columnIndex) => <td key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }} title={formatCell(row[column.key])}>{formatCell(row[column.key])}{columnIndex === rejectionBrokerColumn(columns) && <RejectionOrdersButton row={row} sides={ordersScope.data?.data[0]?.sides ?? []} />}</td>)}</tr>)}</tbody>
             </table>
           </div>
         </section>

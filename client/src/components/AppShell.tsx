@@ -48,6 +48,8 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
+  useEffect(()=>{if(location.pathname==='/router'||location.pathname.startsWith('/router/')){window.scrollTo({top:0,left:0,behavior:'instant'});const content=document.getElementById('main-content');if(content)content.scrollLeft=0;}},[location.pathname]);
+
   const currentRoute = ROUTE_DEFS.find((route) =>
     location.pathname === route.path || (route.path !== "/" && location.pathname.startsWith(route.path)),
   );

@@ -5,17 +5,18 @@ export function rejectionValue(row: Record<string, unknown>, names: readonly str
   }
   return '';
 }
-export const rejectionBroker = (row: Record<string, unknown>) => rejectionValue(row, ['b2b', 'b2bcode', 'b2bname', 'b2bbrokername', 'b2brokername', 'b2bbroker', 'b2broker', 'b2bbrokercode', 'b2brokercode', 'brokercode', 'clientcode', 'clientbroker', 'broker']);
-export const rejectionSecurity = (row: Record<string, unknown>) => rejectionValue(row, ['bbgcode', 'bbg', 'bloombergsymbol', 'bloombergcode', 'bloomberg', 'securitycode', 'security', 'symbol', 'stock', 'securityid']);
-export const rejectionSide = (row: Record<string, unknown>) => rejectionValue(row, ['buyorsell', 'buysellflag', 'direction', 'tag54', 'orderside', 'side', 'buysell', 'ordersideid']);
+export const rejectionBroker = (row: Record<string, unknown>) => rejectionValue(row, ['b2bbrokercode', 'b2brokercode', 'b2bcode', 'b2b', 'brokercode', 'b2bbroker', 'b2broker', 'b2bbrokername', 'b2brokername', 'b2bname', 'clientbroker', 'broker', 'clientcode']);
+export const rejectionSecurity = (row: Record<string, unknown>) => rejectionValue(row, ['bbgcode', 'bbg', 'bloombergsymbol', 'bloombergcode', 'bloomberg', 'securitycodevalue', 'securitycode', 'security', 'symbol', 'stock', 'securityid']);
+export const rejectionSide = (row: Record<string, unknown>) => rejectionValue(row, ['bs', 'buyorsell', 'buysellflag', 'direction', 'tag54', 'orderside', 'side', 'buysell', 'ordersideid']);
 
 /** Require all three dimensions; never silently open a broader set of orders. */
 export function rejectionOrdersPath(row: Record<string, unknown>, sides: readonly { orderSideId: number; name: string }[]): string | null {
+  const validId=(value:string)=>/^[1-9]\d*$/.test(value)&&Number(value)<=2147483647?value:'';
   const broker = rejectionBroker(row);
-  const brokerId = rejectionValue(row, ['b2bbrokerid']);
-  const securityId = rejectionValue(row, ['securityid']);
+  const brokerId = validId(rejectionValue(row, ['b2bbrokerid']));
+  const securityId = validId(rejectionValue(row, ['securityid']));
   const security = rejectionSecurity(row);
-  const sideId = rejectionValue(row, ['ordersideid']);
+  const sideId = validId(rejectionValue(row, ['ordersideid']));
   const side = rejectionSide(row).toLowerCase();
   const normalizedSide = ['b', '1', 'buy', 'purchase'].includes(side) ? 'buy' : ['s', '2', 'sell', 'sale'].includes(side) ? 'sell' : side;
   const resolvedSide = sideId || sides.find((candidate) => candidate.name.trim().toLowerCase() === normalizedSide)?.orderSideId || (normalizedSide === 'buy' ? 1 : normalizedSide === 'sell' ? 2 : undefined);
@@ -25,9 +26,10 @@ export function rejectionOrdersPath(row: Record<string, unknown>, sides: readonl
   else { params.set('b2bBrokerSearch', broker); params.set('b2bBrokerSearchMode', 'in'); }
   if (securityId) params.set('securityId', securityId);
   else { params.set('securitySearch', security); params.set('securitySearchMode', 'in'); }
-  const account = rejectionValue(row, ['tag1', 'fixaccount', 'requestaccountcode', 'requestaccount', 'accountcode', 'account', 'nin']);
-  if (account) { params.set('account', account); params.set('accountMode', 'in'); }
-  const marketId = rejectionValue(row, ['marketid', 'exchangeid']);
-  if (/^\d+$/.test(marketId)) { params.set('marketId', marketId); params.set('marketMode', 'in'); }
   return `/orders?${params}`;
+}
+
+export function rejectionBrokerColumn(columns: readonly {key:string}[]):number {
+  const index=columns.findIndex(column=>/^(b2b|b2bcode|b2bbroker|b2broker|b2bbrokercode|b2brokercode|b2bbrokername|b2brokername|b2bname|brokercode|broker)$/.test(column.key.toLowerCase().replace(/[^a-z0-9]/g,'')));
+  return index>=0?index:Math.max(0,columns.findIndex(column=>column.key!=='__age'));
 }
