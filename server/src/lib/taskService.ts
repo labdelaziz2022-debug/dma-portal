@@ -1,7 +1,7 @@
 import { logOperationalError } from './logging';
 import { randomUUID } from 'crypto';
 import { JsonFileStore } from './jsonFile';
-import path from 'path';
+import { privateDataFile } from './jsonBackup';
 
 export type TeamTaskStatus = 'todo' | 'in-progress' | 'blocked' | 'done';
 export type TeamTaskPriority = 'low' | 'normal' | 'high' | 'urgent';
@@ -52,8 +52,7 @@ interface PersistedTaskState {
   reminders: TaskReminder[];
 }
 
-const TASKS_FILE = process.env.TEAM_TASKS_FILE?.trim()
-  || path.join(process.cwd(), 'data', 'team-tasks.json');
+const TASKS_FILE = privateDataFile(process.env.TEAM_TASKS_FILE, 'team-tasks.json');
 
 const store = new JsonFileStore<PersistedTaskState>(TASKS_FILE,
   () => ({ version: 1, tasks: [], reminders: [] }),

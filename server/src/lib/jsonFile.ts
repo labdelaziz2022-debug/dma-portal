@@ -1,6 +1,14 @@
 import { randomUUID } from 'crypto';
-import { promises as fs, readFileSync, copyFileSync, constants, openSync, writeFileSync, fsyncSync, closeSync, renameSync, unlinkSync } from 'fs';
+import { promises as fs, readFileSync, statSync, readdirSync, copyFileSync, constants, openSync, writeFileSync, fsyncSync, closeSync, renameSync, unlinkSync, chmodSync } from 'fs';
 import path from 'path';
+import { assertPrivateJsonPath, backupJsonBeforeWrite, pruneJsonBackups, jsonBackupDirectory, JSON_MAX_BYTES } from './jsonBackup';
+
+function hasBackups(file: string): boolean {
+  const directory = jsonBackupDirectory(file);
+  assertPrivateJsonPath(directory);
+  try { return readdirSync(directory).some(name => /^(?:rolling|daily)-.*\.json$/.test(name)); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false; throw error; }
+}
 
 /** Windows tools may save JSON with a BOM or in UTF-16. Decode the encoding
  * without stripping content from malformed or partially corrupted documents. */
@@ -27,8 +35,9 @@ function recoverEmptyFile<T>(file: string, defaults: () => T): T {
   const backup = `${file}.corrupt-${suffix}.bak`;
   const temporary = `${file}.${randomUUID()}.tmp`;
   copyFileSync(file, backup, constants.COPYFILE_EXCL);
+  chmodSync(backup, 0o600);
   try {
-    const handle = openSync(temporary, 'wx');
+    const handle = openSync(temporary, 'wx', 0o600);
     try { writeFileSync(handle, snapshot, 'utf8'); fsyncSync(handle); }
     finally { closeSync(handle); }
     renameSync(temporary, file);
@@ -38,28 +47,53 @@ function recoverEmptyFile<T>(file: string, defaults: () => T): T {
 }
 
 export function readJsonFile<T>(file: string, defaults: () => T, parse: (raw: unknown) => T): T {
+  assertPrivateJsonPath(file);
   let bytes: Buffer;
-  try { bytes = readFileSync(file); }
+  try {
+    if (statSync(file).size > JSON_MAX_BYTES) throw new Error('JSON storage exceeds the 64 MB limit.');
+    bytes = readFileSync(file);
+  }
   catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return defaults();
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      if (hasBackups(file)) throw new Error(`Cannot load ${path.basename(file)}: primary file is missing but backups exist. Restore a backup before restarting.`);
+      return defaults();
+    }
     throw new Error(`Cannot read ${path.basename(file)}. Check file access before restarting.`, { cause: error });
   }
   try {
     const text = decodeJson(bytes);
-    if (/^[\u0000\s]*$/.test(text)) return recoverEmptyFile(file, defaults);
+    if (/^[\u0000\s]*$/.test(text)) {
+      if (hasBackups(file)) throw new Error('Empty primary file has backups; restore explicitly instead of resetting configuration.');
+      return recoverEmptyFile(file, defaults);
+    }
     return parse(JSON.parse(text));
   } catch (error) {
     throw new Error(`Cannot load ${path.basename(file)}. Restore or repair the file before restarting.`, { cause: error });
   }
 }
-export async function writeJsonFile(file: string, snapshot: string): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
+const fileQueues = new Map<string, Promise<void>>();
+
+export function writeJsonFile(file: string, snapshot: string): Promise<void> {
+  const key = path.resolve(file);
+  const operation = (fileQueues.get(key) ?? Promise.resolve()).catch(() => undefined).then(() => commitJsonFile(key, snapshot));
+  fileQueues.set(key, operation);
+  void operation.finally(() => { if (fileQueues.get(key) === operation) fileQueues.delete(key); }).catch(() => undefined);
+  return operation;
+}
+
+async function commitJsonFile(file: string, snapshot: string): Promise<void> {
+  assertPrivateJsonPath(file);
+  if (Buffer.byteLength(snapshot, 'utf8') > JSON_MAX_BYTES) throw new Error('JSON storage exceeds the 64 MB limit.');
+  JSON.parse(snapshot);
+  await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
-    const handle = await fs.open(temporary, 'w');
+    const handle = await fs.open(temporary, 'wx', 0o600);
     try { await handle.writeFile(snapshot, 'utf8'); await handle.sync(); }
     finally { await handle.close(); }
+    await backupJsonBeforeWrite(file);
     await fs.rename(temporary, file);
+    await pruneJsonBackups(file);
   } finally { await fs.unlink(temporary).catch(() => undefined); }
 }
 
@@ -69,7 +103,7 @@ export async function writeJsonFile(file: string, snapshot: string): Promise<voi
 export class JsonFileStore<T> {
   private state: T;
   private queue: Promise<unknown> = Promise.resolve();
-  constructor(private readonly file: string, defaults: () => T, parse: (raw: unknown) => T, private readonly write = writeJsonFile) {
+  constructor(private readonly file: string, defaults: () => T, private readonly parse: (raw: unknown) => T, private readonly write = writeJsonFile) {
     this.state = readJsonFile(file, defaults, parse);
   }
   read<R>(select: (state: Readonly<T>) => R): R { return structuredClone(select(this.state)); }
@@ -78,6 +112,7 @@ export class JsonFileStore<T> {
       const draft = structuredClone(this.state);
       const result = mutate(draft);
       const snapshot = JSON.stringify(draft, null, 2);
+      this.parse(JSON.parse(snapshot));
       if (snapshot !== JSON.stringify(this.state, null, 2)) {
         await this.write(this.file, snapshot);
         this.state = draft;

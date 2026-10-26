@@ -41,7 +41,7 @@ const load = require('./helpers/load-ts.cjs');
   assert.equal((await bad.read()).error, 'CACHE_READ_FAILED');
   await assert.rejects(bad.refreshIfDue());assert.equal(await fs.readFile(corrupt,'utf8'),'broken');
   const previous = process.env.ATDL_REFERENCE_CACHE_FILE;
-  try {process.env.ATDL_REFERENCE_CACHE_FILE = path.join(dir,'wwwroot','refs.json');assert.throws(()=>atdlReferenceCacheFile(),/publicly served/);}
+  try {process.env.ATDL_REFERENCE_CACHE_FILE = path.join(dir,'wwwroot','refs.json');assert.throws(()=>atdlReferenceCacheFile(),/outside static/);}
   finally {if(previous===undefined)delete process.env.ATDL_REFERENCE_CACHE_FILE;else process.env.ATDL_REFERENCE_CACHE_FILE=previous;}
   await cache.stop();
  } finally {await fs.rm(dir,{recursive:true,force:true});}

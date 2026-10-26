@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs';
-import path from 'path';
 import { writeJsonFile } from './jsonFile';
+import { privateDataFile } from './jsonBackup';
 
 export const ATDL_REFERENCE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export interface AtdlReferences {
@@ -101,9 +101,5 @@ export class AtdlReferenceCache {
 }
 
 export function atdlReferenceCacheFile(): string {
-  const file = path.resolve(process.env.ATDL_REFERENCE_CACHE_FILE?.trim() || path.join(process.cwd(), 'data', 'atdl-reference-cache.json'));
-  if (/(?:^|\/)(?:wwwroot|public|dist)(?:\/|$)/i.test(file.replace(/\\/g, '/'))) {
-    throw new Error('ATDL_REFERENCE_CACHE_FILE must be outside publicly served directories.');
-  }
-  return file;
+  return privateDataFile(process.env.ATDL_REFERENCE_CACHE_FILE, 'atdl-reference-cache.json');
 }

@@ -9,6 +9,7 @@ Reviewed 2026-10-21 against the current codebase, before this usability pass. Th
 - SQL Server repositories use bound parameters and configured databases/views. Windows deployments support integrated SQL access and IIS/Windows or LDAPS identity; company sign-in uses JWT/PKCE. Screen roles, desk entitlements, account approval and NIN disclosure are separate controls.
 - `npm run dev` launches native API :4000, compatibility service :4001 and Vite :5173 with a temporary shared signing key. `npm run dev:sql` selects configured SQL access. Never commit private environment files.
 - `npm run build` builds native API + client; `npm run build --prefix server` separately builds compatibility service. The Docker image contains native API + static UI; the compatibility service must be provisioned separately for bridged features.
+- Compatibility JSON state uses queued atomic saves, previous-version and daily backups, checksum-verified offline restore and an optional private `PORTAL_DATA_DIR`. Existing native SQL/in-memory stores are preserved. See [storage operations](JSON_STORAGE.md).
 
 ## Screens and important flows
 

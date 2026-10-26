@@ -7,7 +7,7 @@ import { acknowledgedFor, recordAcknowledgement, type Acknowledgement } from './
 import crypto from 'crypto';
 import { spawn } from 'child_process';
 import { LatestJsonWriter, readJsonFile } from './jsonFile';
-import path from 'path';
+import { privateDataFile } from './jsonBackup';
 import {
   DynamicQueryResult,
   MONITORING_ROW_CEILING,
@@ -176,8 +176,7 @@ export interface MonitoringWhitelistCandidates {
   truncated: boolean;
 }
 
-const stateFile = process.env.MONITORING_STATE_FILE?.trim()
-  || path.join(process.cwd(), 'data', 'monitoring-state.json');
+const stateFile = privateDataFile(process.env.MONITORING_STATE_FILE, 'monitoring-state.json');
 
 const emptyState = (): PersistedMonitoringState => ({ version: 1, cards: [], runtime: {}, events: [] });
 

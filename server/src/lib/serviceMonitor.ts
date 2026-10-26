@@ -1,4 +1,4 @@
-import path from 'path';
+import { privateDataFile } from './jsonBackup';
 import { randomUUID } from 'crypto';
 import { JsonFileStore } from './jsonFile';
 import { AppError, badRequest, notFound } from './errors';
@@ -141,7 +141,7 @@ export class ServiceMonitor {
 }
 let monitor:ServiceMonitor|undefined;
 export function getServiceMonitor():ServiceMonitor {
-  if(!monitor){const file=path.resolve(process.env.SERVICE_MONITOR_STATE_FILE?.trim()||path.join(process.cwd(),'data','service-monitor.json'));if(/(?:^|\/)(?:public|wwwroot|dist)(?:\/|$)/i.test(file.replace(/\\/g,'/')))throw new Error('Service state must be outside static directories.');monitor=new ServiceMonitor(file);}
+  if(!monitor){const file=privateDataFile(process.env.SERVICE_MONITOR_STATE_FILE, 'service-monitor.json');monitor=new ServiceMonitor(file);}
   return monitor;
 }
 export function startServiceMonitor(){try{getServiceMonitor().start();}catch{console.warn('Service monitoring state is unavailable. Repair its private state file.');}}

@@ -1,5 +1,5 @@
 import { JsonFileStore } from './jsonFile';
-import path from 'path';
+import { privateDataFile } from './jsonBackup';
 
 export interface UserResultFilter {
   column: string;
@@ -55,8 +55,7 @@ interface PersistedUserSettingsState {
   users: Record<string, UserSettings>;
 }
 
-const SETTINGS_FILE = process.env.USER_SETTINGS_FILE?.trim()
-  || path.join(process.cwd(), 'data', 'user-settings.json');
+const SETTINGS_FILE = privateDataFile(process.env.USER_SETTINGS_FILE, 'user-settings.json');
 const CLOCK_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ALLOWED_SEVERITIES = new Set(['all', 'info', 'warning', 'critical']);
 const ALLOWED_STATES = new Set(['all', 'alerting', 'healthy', 'muted', 'error']);

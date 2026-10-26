@@ -15,6 +15,9 @@ server/data/*
 *.bak
 *.log
 *.zip
+/data/
+**/*.json.backups/
+**/*.json.*.tmp
 
 backend/DmaPortal.Api/wwwroot/
 

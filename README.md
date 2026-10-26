@@ -131,3 +131,5 @@ LDAPS certificates can be kept in an external folder using `Authentication__Ldap
 ## Service connectivity monitoring
 
 [Service Monitoring setup](docs/SERVICE_MONITORING.md) covers approved `/metrics` endpoints, categories, per-service schedules, immediate first-zero alerts, shared acknowledgement and browser/sound reminders. Configure the private backend host allowlist and persistent state path before adding real services in **Manage Services**.
+
+[JSON storage and recovery](docs/JSON_STORAGE.md) covers private data paths, automatic rotating backups, integrity-checked restores, Windows ACLs and daily off-host backup operations.
