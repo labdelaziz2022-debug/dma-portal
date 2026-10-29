@@ -78,8 +78,8 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
     const screenResults = ROUTE_DEFS
       .filter((route) => user && canAccessScreen(user.role, route.screen) && route.label.toLowerCase().includes(typed))
       .slice(0, 4)
-      .map((route) => ({ id: `screen-${route.screen}`, category: "Screen", title: route.label, subtitle: "Open workspace", path: route.path, kind: "screen" as const }));
-    if (!enabled) return typed ? screenResults : ROUTE_DEFS.filter(route=>user&&canAccessScreen(user.role,route.screen)).slice(0, 6).map((route) => ({ id: `screen-${route.screen}`, category: "Screen", title: route.label, subtitle: "Open workspace", path: route.path, kind: "screen" as const }));
+      .map((route) => ({ id: `screen-${route.path}`, category: "Screen", title: route.label, subtitle: "Open workspace", path: route.path, kind: "screen" as const }));
+    if (!enabled) return typed ? screenResults : ROUTE_DEFS.filter(route=>user&&canAccessScreen(user.role,route.screen)).slice(0, 6).map((route) => ({ id: `screen-${route.path}`, category: "Screen", title: route.label, subtitle: "Open workspace", path: route.path, kind: "screen" as const }));
     const orderResults = (orders.data?.data ?? []).map((order: OrderRow) => ({
       id: `order-${order.orderId}`,
       category: "Order",

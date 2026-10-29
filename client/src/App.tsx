@@ -6,6 +6,7 @@ const ServiceMonitoringPage = lazy(() => import("./pages/ServiceMonitoringPage")
 const ServiceManagementPage = lazy(() => import("./pages/ServiceManagementPage").then(module => ({default:module.ServiceManagementPage})));
 const CommandCenterPage = lazy(() => import("./pages/CommandCenterPage").then(module => ({ default: module.CommandCenterPage })));
 const OrdersPage = lazy(() => import("./pages/OrdersPage").then(module => ({ default: module.OrdersPage })));
+const ForceCancelPage = lazy(() => import('./pages/ForceCancelPage').then(module => ({default:module.ForceCancelPage})));
 const BrokerClientAnalysisPage = lazy(() => import("./pages/BrokerClientAnalysisPage").then(module => ({ default: module.BrokerClientAnalysisPage })));
 const AtdlAnalysisPage = lazy(() => import("./pages/AtdlAnalysisPage").then(module => ({ default: module.AtdlAnalysisPage })));
 const AnalysisPage = lazy(() => import("./pages/AnalysisPage").then(module => ({ default: module.AnalysisPage })));
@@ -29,6 +30,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
+        <Route path="/force-cancel" element={<ProtectedRoute screen="orders"><ForceCancelPage /></ProtectedRoute>} />
         <Route path="/atdl-analysis" element={<ProtectedRoute screen="atdl-analysis"><AtdlAnalysisPage /></ProtectedRoute>} />
         <Route path="/service-monitoring" element={<ProtectedRoute screen="service-monitoring"><ServiceMonitoringPage /></ProtectedRoute>} />
         <Route path="/service-management" element={<ProtectedRoute screen="service-management"><ServiceManagementPage /></ProtectedRoute>} />

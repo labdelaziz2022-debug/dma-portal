@@ -10,6 +10,7 @@ export interface RouteDef {
 export const ROUTE_DEFS: RouteDef[] = [
   { screen: "overview", path: "/", label: "Home", icon: "⌂" },
   { screen: "orders", path: "/orders", label: "DMA Orders", icon: "☰" },
+  { screen: "orders", path: "/force-cancel", label: "Force-cancel preparation", icon: "⇄" },
   { screen: "codes", path: "/codes", label: "Clients & Account Codes", icon: "#" },
   { screen: "tasks", path: "/tasks", label: "Team Tasks", icon: "✓" },
   { screen: "investigation", path: "/investigation", label: "Investigation", icon: "⌕" },

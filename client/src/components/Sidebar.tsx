@@ -46,7 +46,7 @@ export function Sidebar({ isOpen, onNavigate, collapsed = false }: SidebarProps)
       {!collapsed && <p className="sidebar__section-label">Workspace</p>}
       <ul className="sidebar__list">
         {items.map((item) => (
-          <li key={item.screen}>
+          <li key={item.path}>
             <NavLink
               to={item.path}
               end={item.path === "/"}
