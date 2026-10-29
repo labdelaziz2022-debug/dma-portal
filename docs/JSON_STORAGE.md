@@ -1,7 +1,7 @@
 # Private JSON storage and recovery
 
 The compatibility server keeps user settings, team tasks, imported card monitoring,
-service monitoring configuration/state and ATDL reference snapshots in private JSON
+service monitoring configuration/state, force-cancel API configuration/submission metadata and ATDL reference snapshots in private JSON
 files. This change strengthens those stores without changing their schemas, API
 permissions or business rules. No existing SQL tables, account storage, native
 preferences, readiness or schedule persistence are migrated or removed. The native
@@ -15,7 +15,7 @@ Set `PORTAL_DATA_DIR` to an **absolute**, persistent directory, such as
 `C:\ProgramData\DmaPortal\data`. With no new setting, the existing `data` directory
 under the Node service's working directory remains in use. Existing
 `USER_SETTINGS_FILE`, `TEAM_TASKS_FILE`, `MONITORING_STATE_FILE`,
-`SERVICE_MONITOR_STATE_FILE` and `ATDL_REFERENCE_CACHE_FILE` overrides take precedence.
+`SERVICE_MONITOR_STATE_FILE`, `FORCE_CANCEL_STATE_FILE` and `ATDL_REFERENCE_CACHE_FILE` overrides take precedence.
 When moving an existing installation, stop the service and copy the existing files
 and their backup directories to the new location before changing configuration.
 Do not change the directory and start with empty files.

@@ -1,12 +1,17 @@
 # Force-cancel preparation
 
 Open **Force-cancel preparation** from the sidebar (`/force-cancel`). This page
-uses existing DMA Orders screen permission and order scope; it creates no new
-authentication bypass and exposes no cancellation endpoint.
+uses existing DMA Orders screen permission and order scope. Configuring or posting
+to the internal API additionally requires administrator/super-administrator status
+and Access Control screen permission. Existing authentication remains enforced.
 
 1. Select an existing B2B broker and DMA-enabled market from the SQL lookups.
 2. Select **To market (3)**, **To client (4)** or **Both (3, 4)**.
 3. Find eligible orders, inspect their details and copy/download the JSON array.
+4. Optionally save the internal API URL, then choose **Review and POST to API**.
+   Confirm the broker, market, endpoint, actions and full order count.
+5. Inspect the HTTP status, per-order action results and raw response body.
+   Use **Download response** to retain the exact body.
 
 The source is the existing live Windows-authenticated DMA orders connection.
 Eligibility follows the supplied query: order status name `Active`, selected
@@ -55,16 +60,82 @@ the new scope is fetched. Fetch errors, refreshes and incomplete responses also
 disable payload use. There is no automatic background refresh; this is a labelled
 snapshot, not a guarantee of current trading state. Refresh before operational use.
 
-## Internal API integration still required
+## Manual API configuration and POST
 
-Copying/downloading/preparing **does not cancel orders**. No outbound API call,
-SQL order update, API URL, authentication secret or send button is implemented.
-The user has not yet provided an API contract. Connecting it requires the internal
-URL, HTTP method, authentication scheme/environment-variable names, response and
-error format, and batch limits. Credentials must stay server-side. Before adding
-delivery, define server-side permission checks, fresh eligibility validation,
-review/confirmation, per-order result handling and timeout/retry semantics so an
-uncertain response cannot cause blind duplicate cancellation requests.
+Administrators enter the exact endpoint URL in the page and save it through the
+configuration review dialog. The outbound method is **POST** and the body is the
+array above, with `Content-Type: application/json`. The frontend sends only scope,
+mode, order IDs, the saved endpoint revision and a unique submission ID to the
+portal; it cannot supply a different outbound URL or arbitrary action numbers.
+The server generates the array itself, including `repeatPerformedActions: true`.
+
+Authentication options are no authentication or a bearer credential named by a
+`FORCE_CANCEL_TOKEN_*` environment variable. Enter the variable **name** in the
+portal; keep the actual value in the compatibility server's protected environment.
+Bearer authentication requires HTTPS. Portal cookies, session/gateway tokens,
+Windows credentials and arbitrary headers are never forwarded. Integrated Windows
+authentication and custom API-key header schemes are not implemented.
+
+URL configuration is persisted in private `force-cancel-api.json` under
+`PORTAL_DATA_DIR` (or the existing data default), with an optional
+`FORCE_CANCEL_STATE_FILE` override. Existing JSON atomic writes/backups apply.
+The saved administrator-reviewed endpoint is the only approved destination;
+`FORCE_CANCEL_ALLOWED_HOSTS` can additionally restrict it to exact comma-separated
+hostnames. Query strings, fragments, URL credentials, loopback, link-local,
+multicast and metadata addresses are rejected. DNS answers are checked on every
+POST and one validated IP is pinned while TLS verifies the original hostname.
+Redirects and environment proxies are not followed. Install an approved corporate
+CA for Node when needed; TLS verification is never disabled.
+
+Set `FORCE_CANCEL_POST_ENABLED=false` to disable delivery while keeping preview,
+copy and download. Posting is enabled by default but cannot happen until an
+administrator saves a URL, loads eligible orders and explicitly confirms a POST.
+No production URL or credential is shipped in source code.
+
+## Eligibility, submission records and uncertainty
+
+Immediately before posting, the server re-runs the scoped SQL eligibility query.
+Its complete order-ID set must exactly match the reviewed preview. Changes reject
+with 409 instead of silently sending fewer or additional orders. The API itself
+still decides the action result; trading state can change after this check.
+
+Before network dispatch, private JSON records the submission ID, trusted actor,
+request hash, timestamp and dispatch state. Failure to persist this record prevents
+posting. The latest 2,000 records block reuse of an ID across process restarts. Only
+one POST is in progress per process. The final HTTP status/outcome is recorded when
+possible; a final recording failure retains the dispatch record and warns the UI.
+Request arrays, bearer values and raw response bodies are not stored in the ledger
+or operational logs. Response bodies remain in the current browser view until
+navigation/reload; download them if they need retaining.
+
+Neither the HTTP client nor the UI mutation retries a POST. DNS is bounded to five
+seconds and the HTTP request to 30 seconds, with a maximum response body of 2 MB.
+A DNS/credential preflight failure is reported as not sent. A timeout, interrupted
+connection or incomplete response after dispatch is **unknown**, not proof of
+failure: the API may have processed the orders. Check its state before retrying.
+One UI preview can be submitted only once; a new manual submission requires a
+fresh order preview and another confirmation. Intentional repeats with a fresh ID
+are possible because the requested action contract sets repeat to true.
+
+These records prevent accidental same-ID replays in the retained window; they are
+not a distributed exactly-once guarantee or an upstream idempotency contract.
+Use one compatibility-server owner of the private JSON files. Restoring old ledger
+backups can remove newer submission records, so verify API state after a restore.
+No automatic recovery/resubmission of dispatching records occurs at startup.
+
+## Response interpretation
+
+The portal preserves the API's actual HTTP status, status message and complete
+UTF-8 body, including non-2xx responses. Redirects are displayed rather than followed.
+An HTTP 200 response does **not** establish per-order success.
+
+For the supplied response contract, the table presents every submitted order/action
+with its returned `failureReason` and `notificationMessage`. It makes no assumptions
+about enum meanings (for example, reason 3 remains reason 3). Missing actions and
+duplicate/ambiguous order results are marked explicitly; unmatched response entries
+and non-array/non-JSON bodies produce warnings. The full body stays available to
+inspect/download. HTML is displayed only as text, never executed. Search and sorting
+cover all action results before 100-row pagination.
 
 ## Verification
 
@@ -72,5 +143,9 @@ Unit/HTTP tests cover exact actions and array shape, duplicate/unsafe IDs, requi
 filters, parameterized SQL, execution aggregation, matching identifier types,
 eligibility, explicit cap failure, screen/authentication checks, masking/raw-FIX
 restriction and Saudi scope. Fixture browser checks cover 64 orders across two
-pages, every destination, clipboard/download, stale filters, empty results and no
-mutation requests. Production SQL and cancellation APIs were not contacted.
+pages, every destination, clipboard/download, stale filters and empty results.
+Delivery tests cover saved-target enforcement, role checks, fresh eligibility,
+replay/restart/concurrency guards, disk-failure safety, pinned DNS/TLS and bounded
+unknown outcomes. Browser fixtures cover manual URL save/cancel, explicit POST
+confirmation, partial action results, HTTP 200 with reason 3, raw response download
+and no automatic retries. All outbound tests use mocks. Production SQL and cancellation APIs were not contacted.

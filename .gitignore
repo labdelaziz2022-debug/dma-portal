@@ -31,3 +31,4 @@ certificates/
 # Private service monitor configuration/state and atomic temporary files.
 **/service-monitor.json
 **/service-monitor.json.*.tmp
+**/force-cancel-api.json

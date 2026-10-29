@@ -12,5 +12,5 @@ const assert=require('node:assert/strict'),express=require('../server/node_modul
   const full=await(await get('orders?brokerId=123&marketId=7',{Authorization:'fixture','x-reveal':'1','x-saudi':'1'})).json();assert.equal(full.data[0].account,'SECRET12345');assert.equal(full.data[0].newOrderFIXMessage,'1=SECRET12345');assert.equal(scope,false);
   assert.equal((await get('reference')).status,200);const post=await fetch(`http://127.0.0.1:${server.address().port}/api/screens/force-cancel/orders`,{method:'POST',headers:{Authorization:'fixture'}});assert.equal(post.status,404);
  }finally{await new Promise(r=>server.close(r));}
- console.log('Force cancel HTTP: session/screen checks before SQL, account/raw-FIX privacy, Saudi scope, validation and no send endpoint passed.');
+ console.log('Force cancel preview HTTP: session/screen checks before SQL, account/raw-FIX privacy, Saudi scope, validation and read-only orders route passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});

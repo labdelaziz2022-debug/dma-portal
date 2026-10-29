@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),load=require('./helpers/load-ts.cjs');
+(async()=>{
+ let options,requestBody,calls=0,mode='ok',addresses=[{address:'10.20.30.40',family:4}];
+ const oldAllowed=process.env.FORCE_CANCEL_ALLOWED_HOSTS,oldToken=process.env.FORCE_CANCEL_TOKEN_FIXTURE;
+ delete process.env.FORCE_CANCEL_ALLOWED_HOSTS;process.env.FORCE_CANCEL_TOKEN_FIXTURE='fixture-credential-not-logged';
+ const transport={request(config,callback){calls++;options=config;const req=new EventEmitter();req.destroy=()=>req.emit('close');req.end=bytes=>{requestBody=bytes.toString();process.nextTick(()=>{if(mode==='timeout')return;if(mode==='error'){req.emit('error',Error('sensitive transport diagnostics'));return;}const res=new EventEmitter();res.headers=mode==='encoded'?{'content-encoding':'gzip'}:{};res.statusCode=mode==='redirect'?302:mode==='error-status'?400:200;res.statusMessage=mode==='error-status'?'Bad Request':'OK';callback(res);res.emit('data',mode==='large'?Buffer.alloc(2*1024*1024+1):Buffer.from(mode==='error-status'?'bad request':'[{"orderID":1}]'));res.emit('end');req.emit('close');});};return req;}};
+ const api=load('server/src/lib/forceCancelTransport.ts',{'dns/promises':{lookup:async()=>addresses},http:transport,https:transport});
+ const endpoint={url:'https://cancel.internal/actions',tokenEnv:'FORCE_CANCEL_TOKEN_FIXTURE',revision:1};
+ try{
+  for(const url of ['http://127.0.0.1/actions','http://[::1]/actions','http://169.254.169.254/actions','http://2130706433/actions','https://user:pass@cancel.internal/actions','https://cancel.internal/actions?token=x','file:///tmp/a'])assert.throws(()=>api.validateCancelEndpoint({url,tokenEnv:''}));
+  assert.throws(()=>api.validateCancelEndpoint({url:'http://cancel.internal/actions',tokenEnv:'FORCE_CANCEL_TOKEN_FIXTURE'}));assert.throws(()=>api.validateCancelEndpoint({url:endpoint.url,tokenEnv:'UNRELATED_SECRET'}));
+  process.env.FORCE_CANCEL_ALLOWED_HOSTS='different.internal';assert.throws(()=>api.validateCancelEndpoint(endpoint));delete process.env.FORCE_CANCEL_ALLOWED_HOSTS;
+  const result=await api.postCancelPayload(endpoint,[{orderID:1,actions:[3],repeatPerformedActions:true}]);assert.equal(result.httpStatus,200);assert.equal(result.body,'[{"orderID":1}]');assert.equal(options.method,'POST');assert.equal(options.hostname,'10.20.30.40');assert.equal(options.servername,'cancel.internal');assert.equal(options.rejectUnauthorized,true);assert.equal(options.agent,false);assert.equal(options.headers.Host,'cancel.internal');assert.equal(options.headers.Authorization,'Bearer fixture-credential-not-logged');assert.equal(options.headers.Cookie,undefined);assert.deepEqual(JSON.parse(requestBody),[{orderID:1,actions:[3],repeatPerformedActions:true}]);
+  const before=calls;addresses=[{address:'10.20.30.40',family:4},{address:'127.0.0.1',family:4}];await assert.rejects(api.postCancelPayload(endpoint,[]),e=>e.dispatched===false);assert.equal(calls,before);addresses=[{address:'10.20.30.40',family:4}];
+  mode='redirect';const count=calls;assert.equal((await api.postCancelPayload(endpoint,[])).httpStatus,302);assert.equal(calls,count+1);
+  mode='error-status';const errorStatus=await api.postCancelPayload(endpoint,[]);assert.equal(errorStatus.httpStatus,400);assert.equal(errorStatus.body,'bad request');
+  for(const next of ['large','encoded','error']){mode=next;await assert.rejects(api.postCancelPayload(endpoint,[]),e=>e.dispatched===true&&!e.message.includes('sensitive'));}
+  const original=global.setTimeout;global.setTimeout=(fn,ms,...args)=>original(fn,ms===30000?5:ms,...args);try{mode='timeout';await assert.rejects(api.postCancelPayload(endpoint,[]),e=>e.dispatched===true&&e.message.includes('timed out'));}finally{global.setTimeout=original;}
+ }finally{if(oldAllowed===undefined)delete process.env.FORCE_CANCEL_ALLOWED_HOSTS;else process.env.FORCE_CANCEL_ALLOWED_HOSTS=oldAllowed;if(oldToken===undefined)delete process.env.FORCE_CANCEL_TOKEN_FIXTURE;else process.env.FORCE_CANCEL_TOKEN_FIXTURE=oldToken;}
+ console.log('Cancellation transport: pinned DNS/TLS, SSRF rejection, private bearer handling, exact POST, status/body preservation, no redirects/retries and bounded failure outcomes passed.');
+})().catch(e=>{console.error(e);process.exitCode=1});

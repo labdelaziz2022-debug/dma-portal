@@ -1,5 +1,5 @@
 export interface ChangeReview {
-  action: 'Insert' | 'Update' | 'Delete';
+  action: 'Insert' | 'Update' | 'Delete' | 'Cancel orders';
   area: string;
   record: string;
   fields: { name: string; value: string }[];
@@ -27,7 +27,7 @@ export function describeChange(path:string,method:string,body:unknown):ChangeRev
   if(path==='/api/screens/user-settings'||path==='/api/screens/service-management/test')return null;
   if(path.endsWith('/acknowledge')||/^\/api\/screens\/monitoring\/cards\/[^/]+\/mute$/.test(path))return null;
   if(/^\/api\/screens\/account-codes\/(search|export|coverage)$/.test(path))return null;
-  const action=method==='DELETE'||path.endsWith('/manage/delete')||/^\/api\/screens\/b2broker\/[^/]+\/manage\/[^/]+\/delete$/.test(path)?'Delete':path.endsWith('/create')||path.endsWith('/import')||(method==='POST'&&['/api/screens/tasks','/api/screens/service-management','/api/admin/users','/api/screens/access-control/client-list-groups'].includes(path))?'Insert':'Update';
+  const action=path==='/api/screens/force-cancel/send'&&method==='POST'?'Cancel orders':method==='DELETE'||path.endsWith('/manage/delete')||/^\/api\/screens\/b2broker\/[^/]+\/manage\/[^/]+\/delete$/.test(path)?'Delete':path.endsWith('/create')||path.endsWith('/import')||(method==='POST'&&['/api/screens/tasks','/api/screens/service-management','/api/admin/users','/api/screens/access-control/client-list-groups'].includes(path))?'Insert':'Update';
   const parts=path.replace(/^\/api\/(screens\/)?/,'').split('/');
   const area=parts[0]==='router'?'Routing configuration':parts[0]==='admin'?'User administration':readable(parts[0]);
   const fields:ChangeReview['fields']=[];
@@ -59,16 +59,16 @@ function showReview(review:ChangeReview,signal?:AbortSignal):Promise<boolean> {
     const dialog=document.createElement('dialog');dialog.className='portal-change-review';
     dialog.setAttribute('aria-label','Review and confirm change');
     const element=(tag:string,text:string,className?:string)=>{const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node;};
-    dialog.append(element('span','CHANGE REVIEW','portal-change-review__eyebrow'),element('h2',`${review.action==='Delete'?'Confirm deletion':'Review before saving'}`),element('p',`${review.action} · ${review.area}`,'portal-change-review__subtitle'));
+    dialog.append(element('span','CHANGE REVIEW','portal-change-review__eyebrow'),element('h2',`${review.action==='Cancel orders'?'Confirm force cancellation':review.action==='Delete'?'Confirm deletion':'Review before saving'}`),element('p',`${review.action} · ${review.area}`,'portal-change-review__subtitle'));
     dialog.append(element('p',`Record: ${review.record}`,'portal-change-review__record'));
     const details=document.createElement('dl');
     for(const field of review.fields){const row=document.createElement('div');row.append(element('dt',field.name),element('dd',field.value));details.append(row)}
     if(review.fields.length)dialog.append(details);
-    const note=review.action==='Delete'?'This will delete the selected record. Check its details before confirming.':'Check the proposed values before confirming. Server validation and permissions still apply.';
+    const note=review.action==='Cancel orders'?'This will POST force-cancellation actions for the reviewed orders to the saved API. repeatPerformedActions is true. A timeout does not prove the orders were unchanged. No automatic retries will run.':review.action==='Delete'?'This will delete the selected record. Check its details before confirming.':'Check the proposed values before confirming. Server validation and permissions still apply.';
     dialog.append(element('p',note,'portal-change-review__notice'));
     const actions=document.createElement('div');actions.className='portal-change-review__actions';
     const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.autofocus=true;
-    const confirm=document.createElement('button');confirm.type='button';confirm.textContent=review.action==='Delete'?'Confirm delete':'Confirm and save';confirm.className=review.action==='Delete'?'is-danger':'is-primary';
+    const confirm=document.createElement('button');confirm.type='button';confirm.textContent=review.action==='Cancel orders'?'Confirm and POST':review.action==='Delete'?'Confirm delete':'Confirm and save';confirm.className=review.action==='Delete'||review.action==='Cancel orders'?'is-danger':'is-primary';
     actions.append(cancel,confirm);dialog.append(actions);
     let finished=false;
     const finish=(accepted:boolean)=>{if(finished)return;finished=true;signal?.removeEventListener('abort',abort);window.removeEventListener('popstate',abort);window.removeEventListener('dma-portal.session-expired',abort);dialog.close();dialog.remove();resolve(accepted)};
