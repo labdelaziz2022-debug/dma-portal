@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {requireScreen} from '../middleware/requireScreen';
 import {canSeeSaudiIb12,describeScope,requireAuthenticatedUser} from '../lib/entitlements';
 import {clientAnalysisFilters,findClientAnalysisRecords} from '../db/brokerClientAnalysisRepository';
-import {analysisBreakdown,analysisExportRows,analysisProfile,analysisTotals,groupClientAnalysis,protectAnalysisRecords,type ClientAnalysisTab} from '../lib/brokerClientAnalysis';
+import {clientAnalysisInsights,analysisBreakdown,analysisExportRows,analysisProfile,analysisTotals,groupClientAnalysis,protectAnalysisRecords,type ClientAnalysisTab} from '../lib/brokerClientAnalysis';
 import {AppError,badRequest,forbidden,notFound} from '../lib/errors';
 import {cache} from '../lib/cache';
 import {logOperationalError} from '../lib/logging';
@@ -24,7 +24,7 @@ for(const endpoint of ['/broker-client-analysis','/broker-client-analysis/export
   if(client&&!scoped.length)throw notFound('This client is no longer in the matching results. Clear the client filter.');
   const rows=tab==='trades'?[...scoped]:groupClientAnalysis(scoped,tab as Exclude<ClientAnalysisTab,'trades'>);
   const sortKey=scalar(req.query.sortKey)||(tab==='trades'?'orderDate':'grossUsd'),sortDirection=scalar(req.query.sortDirection)||'desc';
-  if(!['nin','broker','bloomberg','market','buyUsd','sellUsd','grossUsd','netUsd','quantity','clients','securities','brokers','orderDate','direction','currency','dollarRate','system','localAmount','usdAmount'].includes(sortKey)||!['asc','desc'].includes(sortDirection))throw badRequest('Choose a valid sort column and direction.');
+  if(!['nin','broker','bloomberg','market','buyUsd','sellUsd','grossUsd','netUsd','quantity','buyQuantity','sellQuantity','netQuantity','clients','securities','brokers','orderDate','direction','currency','dollarRate','system','localAmount','usdAmount'].includes(sortKey)||!['asc','desc'].includes(sortDirection))throw badRequest('Choose a valid sort column and direction.');
   rows.sort((a,b)=>{const left=(a as unknown as Record<string,unknown>)[sortKey],right=(b as unknown as Record<string,unknown>)[sortKey];if(left==null&&right==null)return a.id.localeCompare(b.id);if(left==null)return 1;if(right==null)return -1;const compared=typeof left==='number'&&typeof right==='number'?left-right:String(left).localeCompare(String(right));return (sortDirection==='asc'?compared:-compared)||a.id.localeCompare(b.id);});
   res.setHeader('Cache-Control','no-store');
   if(endpoint.endsWith('/export')){
@@ -42,6 +42,6 @@ for(const endpoint of ['/broker-client-analysis','/broker-client-analysis/export
   const profileKey=scalar(req.query.clientKey),profile=profileKey?analysisProfile(safe,profileKey):null;
   if(profileKey&&!profile)throw notFound('This client is no longer in the matching results. Close the profile and refresh.');
   const summary=analysisTotals(scoped);
-  res.json({data:rows.slice((page-1)*50,page*50),totalCount:rows.length,page,pageSize:50,summary,profile,brokerBreakdown:analysisBreakdown(scoped,'broker'),marketBreakdown:analysisBreakdown(scoped,'market'),dailyBreakdown:analysisBreakdown(scoped,'orderDate'),topSecurities:groupClientAnalysis(scoped,'securities').slice(0,8),options:{brokers:[...new Set(records.map(row=>row.broker))].sort(),markets:[...new Set(records.map(row=>row.market))].sort(),currencies:[...new Set(records.map(row=>row.currency))].sort(),systems:[...new Set(records.map(row=>row.system))].sort()},canRevealNin:user.entitlements.canRevealNin,lastUpdatedUtc:snapshot.asOf,appliedScope:{...describeScope(user),filters},warnings:summary.grossUsd===null?['USD totals are unavailable because matching records have missing USD values. Local currency totals remain separate.']:[]});
+  res.json({data:rows.slice((page-1)*50,page*50),totalCount:rows.length,page,pageSize:50,summary,profile,insights:clientAnalysisInsights(scoped),historicalSourceConfigured:!!(process.env.SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW?.trim()||process.env.SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE?.trim()),brokerBreakdown:analysisBreakdown(scoped,'broker'),marketBreakdown:analysisBreakdown(scoped,'market'),dailyBreakdown:analysisBreakdown(scoped,'orderDate'),topSecurities:groupClientAnalysis(scoped,'securities').slice(0,8),options:{brokers:[...new Set(records.map(row=>row.broker))].sort(),markets:[...new Set(records.map(row=>row.market))].sort(),currencies:[...new Set(records.map(row=>row.currency))].sort(),systems:[...new Set(records.map(row=>row.system))].sort()},canRevealNin:user.entitlements.canRevealNin,lastUpdatedUtc:snapshot.asOf,appliedScope:{...describeScope(user),filters},warnings:summary.grossUsd===null?['USD totals are unavailable because matching records have missing USD values. Local currency totals remain separate.']:[]});
  }catch(error){if(error instanceof AppError)return next(error);logOperationalError('broker_client_analysis_failed',error);next(new AppError(503,'Broker & Client Analysis is temporarily unavailable. Check the configured view and reporting connection.'));}
 });

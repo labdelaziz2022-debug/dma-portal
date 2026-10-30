@@ -34,7 +34,8 @@ export default function App() {
         <Route path="/atdl-analysis" element={<ProtectedRoute screen="atdl-analysis"><AtdlAnalysisPage /></ProtectedRoute>} />
         <Route path="/service-monitoring" element={<ProtectedRoute screen="service-monitoring"><ServiceMonitoringPage /></ProtectedRoute>} />
         <Route path="/service-management" element={<ProtectedRoute screen="service-management"><ServiceManagementPage /></ProtectedRoute>} />
-        <Route path="/broker-client-analysis" element={<ProtectedRoute screen="broker-client-analysis"><BrokerClientAnalysisPage /></ProtectedRoute>} />
+        <Route path="/broker-client-analysis/historical" element={<ProtectedRoute screen="broker-client-analysis"><BrokerClientAnalysisPage key="historical" initialPeriod="historical" /></ProtectedRoute>} />
+        <Route path="/broker-client-analysis" element={<ProtectedRoute screen="broker-client-analysis"><BrokerClientAnalysisPage key="today" /></ProtectedRoute>} />
         <Route path="/router/rules" element={<ProtectedRoute screen="router"><RoutingRulesPage key="rules" kind="rules" /></ProtectedRoute>} />
         <Route path="/router/brokers" element={<ProtectedRoute screen="router"><RoutingRulesPage key="brokers" kind="brokers" /></ProtectedRoute>} />
         <Route path="/clients" element={<ProtectedRoute screen="codes"><AccountCodesPage /></ProtectedRoute>} />

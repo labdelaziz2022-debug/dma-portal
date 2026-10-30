@@ -2,10 +2,11 @@ import {createHmac,randomBytes} from 'node:crypto';
 import type {ExecutionAnalysisRecord} from '../db/brokerClientAnalysisRepository';
 import {reportNinResolver} from './entitlements';
 import type {User} from '../mockData/users';
+import {executionInsights} from './executionInsights';
 const secret=randomBytes(32);
 export type ClientAnalysisTab='clients'|'securities'|'brokers'|'trades';
-export interface SafeAnalysisRecord extends ExecutionAnalysisRecord {id:string;clientKey:string;ninMasked:boolean}
-export interface AnalysisTotals {buyUsd:number|null;sellUsd:number|null;grossUsd:number|null;netUsd:number|null;quantity:number;recordCount:number;clients:number;securities:number;brokers:number;activeDays:number;localTotals:Record<string,number>}
+export interface SafeAnalysisRecord extends ExecutionAnalysisRecord {id:string;clientKey:string;ninMasked:boolean;buyQuantity:number;sellQuantity:number;netQuantity:number}
+export interface AnalysisTotals {buyUsd:number|null;sellUsd:number|null;grossUsd:number|null;netUsd:number|null;quantity:number;buyQuantity:number;sellQuantity:number;netQuantity:number;recordCount:number;clients:number;securities:number;brokers:number;activeDays:number;localTotals:Record<string,number>}
 export interface ClientAnalysisGroup extends AnalysisTotals {id:string;clientKey:string;nin:string;broker:string;bloomberg:string;market:string}
 const token=(user:User,value:unknown)=>createHmac('sha256',secret).update(JSON.stringify([user.userId,value])).digest('hex');
 export function protectAnalysisRecords(rows:ExecutionAnalysisRecord[],user:User,reveal:boolean):SafeAnalysisRecord[]{
@@ -14,16 +15,21 @@ export function protectAnalysisRecords(rows:ExecutionAnalysisRecord[],user:User,
  return rows.map((row,index)=>{
   if(row.nin&&!labels.has(row.nin))labels.set(row.nin,resolve(row.nin));
   const label=labels.get(row.nin);
-  return {...row,id:token(user,[row,index]),clientKey:row.nin?token(user,['client',row.nin]):'',nin:label?.value||'Not supplied',ninMasked:label?.masked??true};
+  return {...row,buyQuantity:row.direction==='Buy'?row.quantity:0,sellQuantity:row.direction==='Sell'?row.quantity:0,netQuantity:row.direction==='Buy'?row.quantity:-row.quantity,id:token(user,[row,index]),clientKey:row.nin?token(user,['client',row.nin]):'',nin:label?.value||'Not supplied',ninMasked:label?.masked??true};
  });
 }
 export function analysisTotals(rows:SafeAnalysisRecord[]):AnalysisTotals {
  const valid=rows.every(row=>row.usdAmount!==null);
  const buy=rows.filter(row=>row.direction==='Buy').reduce((sum,row)=>sum+(row.usdAmount??0),0);
  const sell=rows.filter(row=>row.direction==='Sell').reduce((sum,row)=>sum+(row.usdAmount??0),0);
+ const buyQuantity=rows.filter(row=>row.direction==='Buy').reduce((sum,row)=>sum+row.quantity,0),sellQuantity=rows.filter(row=>row.direction==='Sell').reduce((sum,row)=>sum+row.quantity,0);
  const localTotals:Record<string,number>=Object.create(null);
  for(const row of rows)localTotals[row.currency||'Unknown']=(localTotals[row.currency||'Unknown']??0)+row.localAmount;
- return {buyUsd:valid?buy:null,sellUsd:valid?sell:null,grossUsd:valid?buy+sell:null,netUsd:valid?buy-sell:null,quantity:rows.reduce((sum,row)=>sum+row.quantity,0),recordCount:rows.length,clients:new Set(rows.map(row=>row.clientKey).filter(Boolean)).size,securities:new Set(rows.filter(row=>row.bloomberg).map(row=>JSON.stringify([row.market,row.bloomberg]))).size,brokers:new Set(rows.map(row=>row.broker).filter(Boolean)).size,activeDays:new Set(rows.map(row=>row.orderDate)).size,localTotals};
+ return {buyUsd:valid?buy:null,sellUsd:valid?sell:null,grossUsd:valid?buy+sell:null,netUsd:valid?buy-sell:null,quantity:rows.reduce((sum,row)=>sum+row.quantity,0),buyQuantity,sellQuantity,netQuantity:buyQuantity-sellQuantity,recordCount:rows.length,clients:new Set(rows.map(row=>row.clientKey).filter(Boolean)).size,securities:new Set(rows.filter(row=>row.bloomberg).map(row=>JSON.stringify([row.market,row.bloomberg]))).size,brokers:new Set(rows.map(row=>row.broker).filter(Boolean)).size,activeDays:new Set(rows.map(row=>row.orderDate)).size,localTotals};
+}
+export function clientAnalysisInsights(rows:SafeAnalysisRecord[]){
+ const clients=new Map<string,SafeAnalysisRecord[]>();for(const row of rows){if(!row.clientKey)continue;const items=clients.get(row.clientKey)??[];items.push(row);clients.set(row.clientKey,items);}
+ return{...executionInsights(rows.map(row=>({date:row.orderDate,broker:row.broker,security:row.bloomberg?JSON.stringify([row.market,row.bloomberg]):'',client:row.clientKey,value:row.usdAmount}))),topClients:[...clients].map(([clientKey,items])=>({clientKey,nin:items[0].nin,...analysisTotals(items)})).sort((a,b)=>(b.grossUsd??-Infinity)-(a.grossUsd??-Infinity)||a.clientKey.localeCompare(b.clientKey)).slice(0,8)};
 }
 export function groupClientAnalysis(rows:SafeAnalysisRecord[],tab:Exclude<ClientAnalysisTab,'trades'>):ClientAnalysisGroup[]{
  const groups=new Map<string,SafeAnalysisRecord[]>();

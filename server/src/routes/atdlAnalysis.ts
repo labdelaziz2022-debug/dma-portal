@@ -3,7 +3,7 @@ import { createHash } from 'crypto';
 import { requireScreen } from '../middleware/requireScreen';
 import { requireAuthenticatedUser, describeScope } from '../lib/entitlements';
 import { atdlFilters, findAtdlRecords } from '../db/atdlAnalysisRepository';
-import { atdlTotals, enrichAtdlRecords, filterAtdlRows, groupAtdlRows, type AtdlTab } from '../lib/atdlAnalysis';
+import { atdlInsights, atdlTotals, enrichAtdlRecords, filterAtdlRows, groupAtdlRows, type AtdlTab } from '../lib/atdlAnalysis';
 import { getAtdlReferenceCache } from '../lib/atdlReferenceScheduler';
 import { cache } from '../lib/cache';
 import { AppError, badRequest, forbidden } from '../lib/errors';
@@ -18,7 +18,7 @@ for (const endpoint of ['/atdl-analysis','/atdl-analysis/export']) atdlAnalysisR
     const tab=scalar(req.query.tab)||'details';
     if (!['details','brokers','securities','markets','accounts','daily'].includes(tab)) throw badRequest('Choose a valid ATDL view.');
     const sortKey=scalar(req.query.sortKey)||'orderDate',sortDirection=scalar(req.query.sortDirection)||'desc';
-    if (!['orderDate','broker','currency','accessCode','tradingCode','market','isin','bloomberg','codeType','orderCount','executionCount','quantity','localAmount','usdAmount','coveredUsd','mapping','conversion','dollarRate','securities','accounts','groups'].includes(sortKey)||!['asc','desc'].includes(sortDirection))throw badRequest('Choose a valid sort column/direction.');
+    if (!['orderDate','broker','currency','accessCode','tradingCode','market','isin','bloomberg','codeType','orderCount','executionCount','quantity','buyQuantity','sellQuantity','netQuantity','direction','localAmount','usdAmount','coveredUsd','mapping','conversion','dollarRate','securities','accounts','groups'].includes(sortKey)||!['asc','desc'].includes(sortDirection))throw badRequest('Choose a valid sort column/direction.');
     const page=Number(scalar(req.query.page)||1);
     if (!Number.isSafeInteger(page)||page<1||page>100000)throw badRequest('Choose a valid page.');
     const key=createHash('sha256').update(JSON.stringify([user.userId,user.entitlements.desks,filters,scalar(req.query.refresh)])).digest('hex');
@@ -35,7 +35,8 @@ for (const endpoint of ['/atdl-analysis','/atdl-analysis/export']) atdlAnalysisR
     if(enriched.excluded)warnings.push('Saudi or unresolved-market records were excluded by your data permissions.');
     if(summary.unmapped)warnings.push('Some ISINs have missing or ambiguous Bloomberg mappings; original identifiers remain visible.');
     if(summary.unconverted)warnings.push('USD coverage is partial. Covered USD excludes records without a usable current rate; local amounts remain separated by currency.');
-    const metadata={summary,warnings,lastUpdatedUtc:result.asOf,reference:{fetchedAtUtc:reference.snapshot?.fetchedAtUtc??null,stale:reference.stale,rateBasis:'latest'},canRevealAccounts:user.entitlements.canRevealNin,appliedScope:{...describeScope(user),basis:'order date',rateBasis:'latest'}};
+    if(summary.unknownDirectionGroups)warnings.push('Buy/sell quantities are unavailable where the source direction is missing or unmapped.');
+    const metadata={summary,insights:atdlInsights(rows),directionConfigured:!!process.env.SQL_ATDL_DIRECTION_COLUMN?.trim(),warnings,lastUpdatedUtc:result.asOf,reference:{fetchedAtUtc:reference.snapshot?.fetchedAtUtc??null,stale:reference.stale,rateBasis:'latest'},canRevealAccounts:user.entitlements.canRevealNin,appliedScope:{...describeScope(user),basis:'order date',rateBasis:'latest'}};
     res.setHeader('Cache-Control','no-store');
     if(endpoint.endsWith('/export')){
       const scope=scalar(req.query.scope)||'current';
@@ -48,6 +49,6 @@ for (const endpoint of ['/atdl-analysis','/atdl-analysis/export']) atdlAnalysisR
       }
       res.json({...metadata,data:output.map(row=>({...Object.fromEntries(Object.entries(row).filter(([key])=>!['id','accountKey'].includes(key))),rateBasis:'latest',referenceFetchedAtUtc:reference.snapshot?.fetchedAtUtc??null}))});return;
     }
-    res.json({...metadata,data:grouped.slice((page-1)*50,page*50),totalCount:grouped.length,page,pageSize:50,topBrokers:groupAtdlRows(rows,'brokers').sort((a,b)=>Number(b.coveredUsd??0)-Number(a.coveredUsd??0)).slice(0,7),daily:groupAtdlRows(rows,'daily').sort((a,b)=>String(a.orderDate??'').localeCompare(String(b.orderDate??'')))});
+    res.json({...metadata,data:grouped.slice((page-1)*50,page*50),totalCount:grouped.length,page,pageSize:50,topAccounts:groupAtdlRows(rows,'accounts').sort((a,b)=>Number(b.coveredUsd??0)-Number(a.coveredUsd??0)).slice(0,7),topSecurities:groupAtdlRows(rows,'securities').sort((a,b)=>Number(b.coveredUsd??0)-Number(a.coveredUsd??0)).slice(0,7),topBrokers:groupAtdlRows(rows,'brokers').sort((a,b)=>Number(b.coveredUsd??0)-Number(a.coveredUsd??0)).slice(0,7),daily:groupAtdlRows(rows,'daily').sort((a,b)=>String(a.orderDate??'').localeCompare(String(b.orderDate??'')))});
   }catch(error){if(error instanceof AppError)return next(error);logOperationalError('atdl_analysis_failed',error);next(new AppError(503,'ATDL analysis is unavailable. Verify Windows read access to the configured PostTrade server and database.'));}
 });

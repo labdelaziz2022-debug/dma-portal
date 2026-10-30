@@ -28,4 +28,44 @@ Client/server builds and lint, regression tests for auto-authorized disclosure/d
 
 ## Reporting periods and profile navigation
 
-Broker & Client Analysis now defaults to **Today**, using the Cairo business date and an enforced single-day server range. **Historical** enables a past-date range (default previous seven days, maximum 366 days); it queries the same configured reporting view. Existing API clients without the new source option retain their explicit date behavior. Exports and client profiles use the selected period. A client profile loads separately in a modeless slide-in panel, leaving the table, its width and page scroll position intact. Escape/Close restores focus without scrolling.
+Broker & Client Analysis now defaults to **Today**, using the Cairo business date and an enforced single-day server range. **Historical** enables a past-date range (default previous seven days, maximum 366 days); it opens `/broker-client-analysis/historical` and can use a separate historical reporting view/database. Existing shared-view installations remain compatible when that view retains older records. Existing API clients without the new source option retain their explicit date behavior. Exports and client profiles use the selected period. A client profile loads separately in a modeless slide-in panel, leaving the table, its width and page scroll position intact. Escape/Close restores focus without scrolling.
+
+## Directional quantities and deeper insights
+
+Broker & Client Analysis now returns buy, sell and net executed quantities in full-match
+summaries, client/security/broker groups, individual execution-analysis records, client
+profiles and selected-column exports. Net quantity is Buy minus Sell execution activity,
+not a position, holding or profit. Concentration cards use complete gross USD, not the
+visible page, and become unavailable with missing/negative USD. The most active client
+panel aggregates each NIN across its brokers/securities. Opaque client keys keep identical
+masked labels separate and support the existing smooth profile drawer without a scroll jump.
+
+The historical screen has its own sidebar entry, bookmarkable URL and past-date controls.
+`SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE` and `SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW` can
+point to a verified historical source with the existing report columns. Today keeps the
+existing source. If the overrides are absent, the shared source remains supported, with
+an explicit empty-history notice: a view restricted to today cannot supply older data.
+No archive view/table was invented and no production configuration was changed. The
+actual historical database/view still needs confirmation from the operator.
+
+ATDL adds broker/security/account-pair concentration, conversion and mapping coverage,
+average converted value per executed order, execution rows per executed order and safe
+account-pair drill-down. Monetary metrics label covered USD explicitly; average order
+value uses only orders with usable FX, not all orders as a denominator. Account pairs
+are source identifiers, not verified end-client identities.
+
+ATDL direction is optional because the supplied query had no side field. After verifying
+the real `pti.Orders` column, configure `SQL_ATDL_DIRECTION_COLUMN`,
+`ATDL_BUY_SIDE_VALUE` and `ATDL_SELL_SIDE_VALUE`. The column must be a plain SQL identifier;
+values are normalized exact matches and SQL filters are parameterized. With no column,
+directions remain unknown. With a configured column, default mappings recognize literal
+Buy/Sell text only; numeric side codes are never guessed. Unknown/unmapped direction
+withholds buy/sell/net quantity totals rather than reporting false zeroes, and shows
+unknown-direction quantity/group counts in the API. Direction filters, grouped views
+and exports use the same full-match results. The actual source mapping remains to be
+confirmed; P&L and positions are still not inferred.
+
+Verification includes quantity reconciliation, masked-label collisions, history-source
+selection, optional direction extraction, unknown-side handling, coverage/average maths,
+opaque account drill-down, full-dataset sorting/export and historical navigation fixtures.
+Production SQL and data-source configuration were not accessed or changed.

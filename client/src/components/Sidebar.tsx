@@ -49,7 +49,7 @@ export function Sidebar({ isOpen, onNavigate, collapsed = false }: SidebarProps)
           <li key={item.path}>
             <NavLink
               to={item.path}
-              end={item.path === "/"}
+              end={item.path === "/" || item.path === "/broker-client-analysis"}
               onClick={onNavigate}
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>

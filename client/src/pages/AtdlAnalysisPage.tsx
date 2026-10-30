@@ -1,4 +1,5 @@
-import {AnalysisBreakdown,AnalysisContext} from '../components/AnalysisWorkspace';
+import {brokerReportingDay} from '../lib/brokerAnalysisPeriod';
+import {AnalysisInsightCards,AnalysisBreakdown,AnalysisContext} from '../components/AnalysisWorkspace';
 import {ActiveFilterSummary} from '../components/OperationsWorkspace';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -14,10 +15,10 @@ import { formatNumber, formatDecimal } from '../lib/format';
 import { downloadClientAnalysis } from '../lib/clientAnalysisExport';
 import './AtdlAnalysis.css';
 
-const defaults = (): AtdlFilters => ({fromDate:new Date(Date.now()-6*86400000).toISOString().slice(0,10),toDate:new Date().toISOString().slice(0,10),broker:'',currency:'',market:'',accessCode:'',tradingCode:'',isin:'',bloomberg:'',codeType:'',mapping:'',conversion:'',search:'',minUsd:'',maxUsd:''});
+const defaults = (): AtdlFilters => ({account:'',side:'',fromDate:new Date(Date.parse(brokerReportingDay())-6*86400000).toISOString().slice(0,10),toDate:brokerReportingDay(),broker:'',currency:'',market:'',accessCode:'',tradingCode:'',isin:'',bloomberg:'',codeType:'',mapping:'',conversion:'',search:'',minUsd:'',maxUsd:''});
 const tabs: {key:AtdlTab;label:string}[]=[{key:'details',label:'Execution details'},{key:'brokers',label:'Brokers'},{key:'securities',label:'Securities'},{key:'markets',label:'Markets'},{key:'accounts',label:'Account codes'},{key:'daily',label:'Daily trend'}];
-const detailKeys=['orderDate','broker','bloomberg','market','currency','localAmount','usdAmount','orderCount','quantity','executionCount','isin','accessCode','tradingCode','dollarRate','mapping','conversion','codeType'];
-const labels:Record<string,string>={orderDate:'Order date',broker:'B2B broker',market:'Market code',bloomberg:'Bloomberg',isin:'Source ISIN',currency:'Currency',accessCode:'Access code',tradingCode:'Trading code',orderCount:'Executed orders',executionCount:'Execution rows',quantity:'Executed quantity',localAmount:'Amount local',usdAmount:'Amount USD',coveredUsd:'Covered USD',dollarRate:'Local units / USD',mapping:'Bloomberg mapping',conversion:'USD conversion',codeType:'Source identifier type',rateBasis:'Valuation basis',referenceFetchedAtUtc:'Reference snapshot UTC',localTotals:'Local totals by currency',securities:'Securities',accounts:'Account pairs',groups:'Detail groups'};
+const detailKeys=['orderDate','broker','bloomberg','market','currency','localAmount','usdAmount','orderCount','direction','buyQuantity','sellQuantity','netQuantity','quantity','executionCount','isin','accessCode','tradingCode','dollarRate','mapping','conversion','codeType'];
+const labels:Record<string,string>={account:'Account pair',side:'Direction',direction:'Direction',buyQuantity:'Buy quantity',sellQuantity:'Sell quantity',netQuantity:'Net executed quantity',orderDate:'Order date',broker:'B2B broker',market:'Market code',bloomberg:'Bloomberg',isin:'Source ISIN',currency:'Currency',accessCode:'Access code',tradingCode:'Trading code',orderCount:'Executed orders',executionCount:'Execution rows',quantity:'Executed quantity',localAmount:'Amount local',usdAmount:'Amount USD',coveredUsd:'Covered USD',dollarRate:'Local units / USD',mapping:'Bloomberg mapping',conversion:'USD conversion',codeType:'Source identifier type',rateBasis:'Valuation basis',referenceFetchedAtUtc:'Reference snapshot UTC',localTotals:'Local totals by currency',securities:'Securities',accounts:'Account pairs',groups:'Detail groups'};
 const dimensions:Record<Exclude<AtdlTab,'details'>,string[]>={brokers:['broker'],securities:['isin','bloomberg','market','mapping'],markets:['market'],accounts:['accessCode','tradingCode'],daily:['orderDate']};
 const usd=(value:number|null|undefined)=>value==null?'Unavailable':`$${formatDecimal(value)}`;
 const local=(value:Record<string,number>|undefined)=>Object.entries(value??{}).map(([currency,amount])=>`${currency} ${formatDecimal(amount)}`).join(' · ')||'—';
@@ -34,13 +35,14 @@ export function AtdlAnalysisPage() {
   const query=useQuery({queryKey:['atdl-analysis',user?.id,user?.role,user?.desks,params],queryFn:({signal})=>fetchAtdlReport(params,signal),staleTime:20000});
   const report=query.data;
   const canRevealAccounts=report?.canRevealAccounts??Boolean(user?.canRevealNin);
-  const keys=tab==='details'?detailKeys:[...dimensions[tab],'orderCount','executionCount','quantity','coveredUsd','usdAmount','localTotals',...(tab==='securities'?[]:['securities']),...(tab==='accounts'?[]:['accounts'])];
+  const keys=tab==='details'?detailKeys:[...dimensions[tab],'orderCount','executionCount','buyQuantity','sellQuantity','netQuantity','quantity','coveredUsd','usdAmount','localTotals',...(tab==='securities'?[]:['securities']),...(tab==='accounts'?[]:['accounts'])];
   const exportKeys=[...(scope==='details'?detailKeys:keys),'rateBasis','referenceFetchedAtUtc'];
   const chosen=exportKeys.filter(key=>!excluded.includes(key));
   const visibleKeys=keys.filter(key=>!hidden.includes(key));
   const columns:ColumnDef<AtdlRow>[]=visibleKeys.map(key=>({key,label:labels[key],render:row=>{
     const value=(row as unknown as Record<string,unknown>)[key];
     if(key==='mapping'||key==='conversion')return <Badge tone={value==='matched'||value==='converted'?'good':'warn'}>{String(value??'—')}</Badge>;
+    if(['buyQuantity','sellQuantity','netQuantity'].includes(key)&&value==null)return 'Unavailable';
     if(key==='localTotals')return local(row.localTotals);
     if(key==='usdAmount'||key==='coveredUsd')return usd(value as number|null);
     if(key==='localAmount')return `${row.currency??''} ${formatDecimal(Number(value))}`;
@@ -69,6 +71,7 @@ export function AtdlAnalysisPage() {
         <label>From date<input type="date" value={draft.fromDate} onChange={e=>setDraft({...draft,fromDate:e.target.value})} required/></label>
         <label>To date<input type="date" value={draft.toDate} onChange={e=>setDraft({...draft,toDate:e.target.value})} required/></label>
         <label className="atdl-search">Search matching results<SearchField label="Search ATDL results" value={draft.search} onChange={search=>setDraft({...draft,search})} placeholder="Broker, Bloomberg, ISIN, market…"/></label>
+        <label>Direction<select aria-label="ATDL direction" disabled={!report?.directionConfigured} value={draft.side} onChange={e=>setDraft({...draft,side:e.target.value})}><option value="">Buy + Sell / all available</option><option>Buy</option><option>Sell</option></select></label>
         <button className="btn btn--primary" type="submit">Apply filters</button>
         <button className="btn btn--secondary" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setFormError('');resetPage();}}>Clear filters</button>
       </div>
@@ -89,14 +92,27 @@ export function AtdlAnalysisPage() {
       </div>
       {report.warnings.length>0&&<div className="atdl-warning" role="status">{report.warnings.map(warning=><p key={warning}>{warning}</p>)}</div>}
       <AnalysisContext from={applied.fromDate} to={applied.toDate} count={report.summary.groups} basis="Order date · latest cached FX" identity={canRevealAccounts?'Full account codes · authorized access':'Masked · restricted access'}/>
-      <ActiveFilterSummary filters={Object.entries(applied).filter(([key,value])=>value&&!['fromDate','toDate'].includes(key)).map(([key,value])=>['accessCode','tradingCode'].includes(key)?`${labels[key]} filter active`:`${labels[key]??key}: ${value}`)} onReset={()=>{const next=defaults();setDraft(next);setApplied(next);resetPage();}}/>
+      <ActiveFilterSummary filters={Object.entries(applied).filter(([key,value])=>value&&!['fromDate','toDate'].includes(key)).map(([key,value])=>['accessCode','tradingCode','account'].includes(key)?`${labels[key]} filter active`:`${labels[key]??key}: ${value}`)} onReset={()=>{const next=defaults();setDraft(next);setApplied(next);resetPage();}}/>
+      {applied.account&&<button type="button" className="btn btn--secondary" onClick={()=>{const next={...applied,account:''};setDraft(next);setApplied(next);resetPage();}}>Clear account-pair drill-down ×</button>}
       <div className="analysis-flow"><span><strong>1. Overview</strong> Compare orders, quantity and covered USD.</span><span><strong>2. Explore</strong> Select a broker or date to narrow activity.</span><span><strong>3. Reconcile</strong> Review mapping and rate exceptions before exporting.</span></div>
       <div className="analysis-quality-actions" aria-label="Reference exception shortcuts">{(['missing','ambiguous'] as const).map(mapping=><button type="button" key={mapping} onClick={()=>{const next={...applied,mapping};setDraft(next);setApplied(next);switchTab('details');}}>Review {mapping} Bloomberg mappings ↗</button>)}<button type="button" onClick={()=>{const next={...applied,conversion:'missing-rate'};setDraft(next);setApplied(next);switchTab('details');}}>Review missing currency rates ↗</button><button type="button" onClick={()=>{const next={...applied,conversion:'stale-rate'};setDraft(next);setApplied(next);switchTab('details');}}>Review stale rates ↗</button></div>
       <section className="atdl-kpis" aria-label="All matching ATDL results">
         {[['Covered executed USD',usd(report.summary.coveredUsd),report.summary.unconverted?`${report.summary.unconverted} groups excluded from USD`:'Complete conversion coverage'],['Executed orders',formatNumber(report.summary.orderCount),'Distinct orders, including all result pages'],['Execution rows',formatNumber(report.summary.executionCount),'Execution records in the supplied source'],['Executed quantity',formatNumber(report.summary.quantity),'Across all matching results'],['Securities',formatNumber(report.summary.securities),'Distinct source ISIN / market pairs'],['Mapping exceptions',formatNumber(report.summary.unmapped),'Missing or ambiguous Bloomberg mappings']].map(([label,value,hint])=><article key={label}><span>{label}</span><strong>{value}</strong><small>{hint}</small></article>)}
       </section>
+      <section className="analysis-turnover" aria-label="ATDL buy and sell quantity">{[['Buy quantity',report.summary.buyQuantity],['Sell quantity',report.summary.sellQuantity],['Net executed quantity',report.summary.netQuantity]].map(([label,value])=><div key={String(label)}><span>{label}</span><strong>{value==null?'Unavailable':formatNumber(Number(value))}</strong><small>{label==='Net executed quantity'?'Buy − Sell activity; not holdings':'Across all matching results'}</small></div>)}</section>
+      {report.insights&&<AnalysisInsightCards items={[
+        {label:'Average converted order value',value:usd(report.insights.averageCoveredOrderUsd),hint:'Covered USD / executed orders with usable FX'},
+        {label:'Execution rows per order',value:report.insights.executionRowsPerOrder==null?'Unavailable':report.insights.executionRowsPerOrder.toFixed(2),hint:'All matching execution rows / executed orders'},
+        {label:'Top broker concentration',value:report.insights.topBrokerShare==null?'Unavailable':`${report.insights.topBrokerShare.toFixed(1)}%`,hint:'Largest broker share of covered USD'},
+        {label:'Top security concentration',value:report.insights.topSecurityShare==null?'Unavailable':`${report.insights.topSecurityShare.toFixed(1)}%`,hint:'Largest source ISIN/market share of covered USD'},
+        {label:'USD conversion coverage',value:report.insights.conversionCoverage==null?'Unavailable':`${report.insights.conversionCoverage.toFixed(1)}%`,hint:'Detail groups with usable current rates'},
+        {label:'Bloomberg mapping coverage',value:report.insights.mappingCoverage==null?'Unavailable':`${report.insights.mappingCoverage.toFixed(1)}%`,hint:'Detail groups with one unambiguous mapping'}]}/>}
       <section className="atdl-local" aria-label="Local currency totals"><b>Local executed value</b><span>{local(report.summary.localTotals)}</span></section>
       <div className="analysis-insights">
+        <AnalysisBreakdown title="Account-pair concentration · covered USD" description="Access/trading code pairs across all matching brokers and securities. Labels follow your disclosure permissions." items={(report.topAccounts??[]).map(row=>({id:row.id,selection:row.accountKey,label:`${row.accessCode||'No access code'} / ${row.tradingCode||'No trading code'}`,value:row.coveredUsd,detail:`${formatNumber(row.orderCount)} executed orders · ${formatNumber(row.quantity)} quantity`}))} onSelect={account=>{const next={...applied,account};setDraft(next);setApplied(next);switchTab('details');}}/>
+
+        <AnalysisBreakdown title="Security concentration · covered USD" description="Compare source ISIN/market activity, including explicit mapping exceptions." items={(report.topSecurities??[]).map(row=>({id:row.id,selection:row.id,label:`${row.bloomberg||row.isin||'No source ISIN'} · ${row.market||'Unknown market'}`,value:row.coveredUsd,detail:`${formatNumber(row.quantity)} quantity · ${formatNumber(row.orderCount)} orders`}))} onSelect={id=>{const row=report.topSecurities?.find(item=>item.id===id);if(!row)return;const next={...applied,isin:row.isin??'',market:row.market??''};setDraft(next);setApplied(next);switchTab('details');}}/>
+
         <AnalysisBreakdown title="Broker activity · covered USD" description="All matching detail groups. Select a broker to inspect the underlying activity." items={report.topBrokers.map(row=>({label:row.broker||'Not supplied',value:row.coveredUsd,detail:`${formatNumber(row.orderCount)} orders · ${formatNumber(row.executionCount)} execution rows`}))} onSelect={broker=>drill('broker',broker)}/>
         <AnalysisBreakdown title="Daily execution trend" description="Order-date totals across the complete filtered set. Select a date to drill down." items={report.daily.map(row=>({label:row.orderDate??'',value:row.coveredUsd,detail:`${formatNumber(row.orderCount)} orders · ${formatNumber(row.quantity)} quantity`}))} onSelect={date=>drill('fromDate',date)}/>
       </div>
@@ -114,6 +130,6 @@ export function AtdlAnalysisPage() {
         <nav className="atdl-pagination" aria-label="ATDL pagination"><span>{formatNumber(report.totalCount)} matching rows · {selected.size} selected</span><button className="btn btn--ghost" disabled={!report.data.length} onClick={()=>setSelected(new Set(report.data.map(row=>row.id)))}>Select page</button><button className="btn btn--ghost" disabled={!selected.size} onClick={()=>setSelected(new Set())}>Clear selection</button><button className="btn btn--secondary" disabled={page<=1||query.isFetching} onClick={()=>{setPage(value=>value-1);setSelected(new Set());}}>Previous</button><span>{page} / {Math.max(1,Math.ceil(report.totalCount/50))}</span><button className="btn btn--secondary" disabled={page*50>=report.totalCount||query.isFetching} onClick={()=>{setPage(value=>value+1);setSelected(new Set());}}>Next</button></nav>
       </section>
     </>}
-    <p className="atdl-basis">Source: pti.Orders + pti.Executions · Amount = Σ(LastShares × execution Price). Only executed orders are included. Quantities span securities; local values stay separated by currency. USD uses latest cached rates, not historical trade-date FX. Direction and profit are not supplied by this source.</p>
+    <p className="atdl-basis">Source: pti.Orders + pti.Executions · Amount = Σ(LastShares × execution Price). Only executed orders are included. Quantities span securities; local values stay separated by currency. USD uses latest cached rates, not historical trade-date FX. Buy/sell metrics require a verified source direction mapping. Unknown directions are not treated as zero. Account pairs are not verified end-client identities. Net quantity is execution activity, not holdings or profit.</p>
   </div>;
 }

@@ -1,7 +1,7 @@
 import {downloadCsv} from './format';
-export const executionColumns=['orderDate','nin','broker','bloomberg','direction','market','currency','dollarRate','system','localAmount','usdAmount','quantity'];
-export const summaryColumns=['nin','broker','bloomberg','market','buyUsd','sellUsd','grossUsd','netUsd','quantity','recordCount','clients','securities','brokers','activeDays','localTotals'];
-export const analysisColumnLabel=(key:string)=>({nin:'NIN',bloomberg:'Bloomberg',buyUsd:'Buy USD',sellUsd:'Sell USD',grossUsd:'Gross USD',netUsd:'Net buying USD',usdAmount:'Executed value USD',localAmount:'Local executed value',localTotals:'Local totals by currency',recordCount:'Analysis records',system:'Internal system',orderDate:'Order date',dollarRate:'Dollar rate'}[key]??key.replace(/([a-z])([A-Z])/g,'$1 $2'));
+export const executionColumns=['orderDate','nin','broker','bloomberg','direction','market','currency','dollarRate','system','localAmount','usdAmount','buyQuantity','sellQuantity','netQuantity','quantity'];
+export const summaryColumns=['nin','broker','bloomberg','market','buyUsd','sellUsd','grossUsd','netUsd','buyQuantity','sellQuantity','netQuantity','quantity','recordCount','clients','securities','brokers','activeDays','localTotals'];
+export const analysisColumnLabel=(key:string)=>({nin:'NIN',buyQuantity:'Buy quantity',sellQuantity:'Sell quantity',netQuantity:'Net executed quantity',bloomberg:'Bloomberg',buyUsd:'Buy USD',sellUsd:'Sell USD',grossUsd:'Gross USD',netUsd:'Net buying USD',usdAmount:'Executed value USD',localAmount:'Local executed value',localTotals:'Local totals by currency',recordCount:'Analysis records',system:'Internal system',orderDate:'Order date',dollarRate:'Dollar rate'}[key]??key.replace(/([a-z])([A-Z])/g,'$1 $2'));
 const value=(raw:unknown)=>raw&&typeof raw==='object'?JSON.stringify(raw):raw??'';
 export function analysisCsv(rows:Record<string,unknown>[],columns:readonly string[]):string {
  const cell=(input:unknown)=>{const text=String(value(input));return `"${(/^[\s\uFEFF]*[=+@-]/.test(text)?"'":'')+text.replace(/"/g,'""')}"`;};

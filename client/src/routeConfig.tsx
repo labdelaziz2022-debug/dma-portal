@@ -15,6 +15,7 @@ export const ROUTE_DEFS: RouteDef[] = [
   { screen: "tasks", path: "/tasks", label: "Team Tasks", icon: "✓" },
   { screen: "investigation", path: "/investigation", label: "Investigation", icon: "⌕" },
   { screen: "analysis", path: "/analysis", label: "DMA Trade Analysis", icon: "◔" },
+  { screen: "broker-client-analysis", path: "/broker-client-analysis/historical", label: "Broker & Client History", icon: "◔" },
   { screen: "broker-client-analysis", path: "/broker-client-analysis", label: "Broker & Client Analysis", icon: "◔" },
   { screen: "atdl-analysis", path: "/atdl-analysis", label: "ATDL Trade Analysis", icon: "◔" },
   { screen: "performance", path: "/performance", label: "DMA Performance", icon: "↗" },

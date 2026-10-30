@@ -4,8 +4,8 @@ import { getSqlPool, ordersDatabase, tradeAnalysisUseSqlServer } from './sqlServ
 export interface ClientAnalysisFilters {source?:'today'|'historical';fromDate:string;toDate:string;broker:string;market:string;side:string;nin:string;security:string;currency:string;system:string;minUsd:string}
 export interface ExecutionAnalysisRecord {orderDate:string;broker:string;bloomberg:string;direction:'Buy'|'Sell';nin:string;market:string;currency:string;dollarRate:number|null;system:string;localAmount:number;usdAmount:number|null;quantity:number}
 export const CLIENT_ANALYSIS_LIMIT=50000;
-export function clientAnalysisView():string {
- const name=process.env.SQL_CLIENT_ANALYSIS_VIEW?.trim()||'dbo.VW_MIS_DMA_TradesAnalysis';
+export function clientAnalysisView(source?:'today'|'historical'):string {
+ const name=(source==='historical'?process.env.SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW?.trim():undefined)||process.env.SQL_CLIENT_ANALYSIS_VIEW?.trim()||'dbo.VW_MIS_DMA_TradesAnalysis';
  const parts=name.split('.').map(part=>part.startsWith('[')&&part.endsWith(']')?part.slice(1,-1):part);
  if(parts.length<2||parts.length>4||parts.some(part=>!/^\w[\w-]*$/.test(part)))throw new AppError(503,'SQL_CLIENT_ANALYSIS_VIEW must be a valid two-, three- or four-part view name.');
  return parts.map(part=>`[${part}]`).join('.');
@@ -29,7 +29,7 @@ export function clientAnalysisFilters(query:Record<string,unknown>):ClientAnalys
 }
 export async function findClientAnalysisRecords(filters:ClientAnalysisFilters,saudi:boolean):Promise<ExecutionAnalysisRecord[]> {
  if(!tradeAnalysisUseSqlServer())throw new AppError(503,'Broker & Client Analysis requires the configured SQL reporting connection.');
- const database=process.env.SQL_CLIENT_ANALYSIS_DATABASE?.trim()||ordersDatabase();
+ const database=(filters.source==='historical'?process.env.SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE?.trim():undefined)||process.env.SQL_CLIENT_ANALYSIS_DATABASE?.trim()||ordersDatabase();
  const pool=await getSqlPool(database),request=pool.request();
  request.input('From',sql.VarChar(10),filters.fromDate).input('To',sql.VarChar(10),new Date(Date.parse(filters.toDate)+86400000).toISOString().slice(0,10));
  const predicates=['[OrderDate]>=CONVERT(date,@From,23)','[OrderDate]<CONVERT(date,@To,23)'];
@@ -45,7 +45,7 @@ export async function findClientAnalysisRecords(filters:ClientAnalysisFilters,sa
  [OrderDate] AS orderDate,[Broker] AS broker,[Bloomberg] AS bloomberg,[Direction] AS direction,
  CONVERT(nvarchar(200),[NIN]) AS nin,[Market Name] AS market,[Currency Code] AS currency,[DollarRate] AS dollarRate,
  [Internal System] AS system,[Total Amount Local Currency] AS localAmount,[Total Amount USD] AS usdAmount,[quantity] AS quantity
- FROM ${clientAnalysisView()} WHERE ${predicates.join(' AND ')}
+ FROM ${clientAnalysisView(filters.source)} WHERE ${predicates.join(' AND ')}
  ORDER BY [OrderDate] DESC,[Broker],[NIN],[Bloomberg],[Direction],[Market Name],[Currency Code],[Internal System],[DollarRate],[Total Amount Local Currency],[Total Amount USD],[quantity];`);
  if(result.recordset.length>CLIENT_ANALYSIS_LIMIT)throw new AppError(422,`More than ${CLIENT_ANALYSIS_LIMIT.toLocaleString()} matching analysis records. Narrow the date range or filters before viewing or exporting.`);
  const text=(value:unknown)=>value==null?'':String(value).trim();
