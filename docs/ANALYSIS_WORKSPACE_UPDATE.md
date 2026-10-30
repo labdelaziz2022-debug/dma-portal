@@ -28,7 +28,7 @@ Client/server builds and lint, regression tests for auto-authorized disclosure/d
 
 ## Reporting periods and profile navigation
 
-Broker & Client Analysis now defaults to **Today**, using the Cairo business date and an enforced single-day server range. **Historical** enables a past-date range (default previous seven days, maximum 366 days); it opens `/broker-client-analysis/historical` and can use a separate historical reporting view/database. Existing shared-view installations remain compatible when that view retains older records. Existing API clients without the new source option retain their explicit date behavior. Exports and client profiles use the selected period. A client profile loads separately in a modeless slide-in panel, leaving the table, its width and page scroll position intact. Escape/Close restores focus without scrolling.
+Broker & Client Analysis now defaults to **Today**, using the Cairo business date and an enforced single-day server range. **Historical** enables a past-date range (default previous seven days, maximum 366 days); it opens `/broker-client-analysis/historical` and reads archived transactions from `Arch_dma` by default. An explicitly configured historical view remains supported. Existing API clients without the new source option retain their explicit date behavior. Exports and client profiles use the selected period. A client profile loads separately in a modeless slide-in panel, leaving the table, its width and page scroll position intact. Escape/Close restores focus without scrolling.
 
 ## Directional quantities and deeper insights
 
@@ -41,12 +41,20 @@ panel aggregates each NIN across its brokers/securities. Opaque client keys keep
 masked labels separate and support the existing smooth profile drawer without a scroll jump.
 
 The historical screen has its own sidebar entry, bookmarkable URL and past-date controls.
-`SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE` and `SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW` can
-point to a verified historical source with the existing report columns. Today keeps the
-existing source. If the overrides are absent, the shared source remains supported, with
-an explicit empty-history notice: a view restricted to today cannot supply older data.
-No archive view/table was invented and no production configuration was changed. The
-actual historical database/view still needs confirmation from the operator.
+History reads `DMA.Orders` and `DMA.ExecutedQuantities` in `SQL_DATABASE_TRADE_ARCHIVE`
+(default `Arch_dma`), confirmed by the operator. Live `DMA` supplies broker, security,
+Bloomberg code, currency and side lookups, matching the existing Trade Analysis pattern.
+Dates are bound half-open predicates on `OrderDateTime`; results group by day, broker,
+NIN, security, side, market and currency. Only positive executed turnover is included.
+Bloomberg codes and FX rates are reduced before joins so duplicate lookup rows do not
+multiply executions. Missing/duplicate/nonpositive FX yields unavailable USD, not zero.
+FX uses the existing **latest** currency-rate view, not historical trade-date rates.
+Broker label mappings follow the supplied report SQL. Search, desk restrictions,
+quantities, full-match exports and the explicit 50,000-row cap remain in force.
+`SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE` optionally overrides the archive database;
+`SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW` optionally replaces the table query with a report
+view exposing the existing columns. Today keeps its current view/database. No production
+configuration or database writes were made. Live SQL connectivity still requires deployment verification.
 
 ATDL adds broker/security/account-pair concentration, conversion and mapping coverage,
 average converted value per executed order, execution rows per executed order and safe
