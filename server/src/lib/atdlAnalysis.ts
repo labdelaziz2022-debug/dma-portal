@@ -57,17 +57,18 @@ export function filterAtdlRows(rows: AtdlRow[], filters: AtdlFilters): AtdlRow[]
     (!filters.mapping || row.mapping===filters.mapping) && (!filters.conversion || row.conversion===filters.conversion) &&
     (!filters.minUsd || (row.usdAmount!==null && row.usdAmount>=Number(filters.minUsd))) &&
     (!filters.maxUsd || (row.usdAmount!==null && row.usdAmount<=Number(filters.maxUsd))) &&
-    (!needle || [row.orderDate,row.broker,row.market,row.currency,row.isin,row.bloomberg,row.accessCode,row.tradingCode,row.mapping,row.conversion].join(' ').toLowerCase().includes(needle)));
+    (!needle || [row.orderDate,row.broker,row.market,row.currency,row.isin,row.bloomberg,row.accessCode,row.tradingCode,row.mapping,row.conversion,row.direction].join(' ').toLowerCase().includes(needle)));
 }
 export function atdlTotals(rows: AtdlRow[]) {
   const localTotals: Record<string,number> = Object.create(null);
   for (const row of rows) localTotals[row.currency||'Unknown']=(localTotals[row.currency||'Unknown']??0)+row.localAmount;
   const coveredUsd = rows.reduce((sum,row)=>sum+(row.usdAmount??0),0);
-  const unknownDirectionGroups=rows.filter(row=>row.direction!=='Buy'&&row.direction!=='Sell').length,unknownDirectionQuantity=rows.filter(row=>row.direction!=='Buy'&&row.direction!=='Sell').reduce((sum,row)=>sum+row.quantity,0);
+  const unknownDirectionGroups=rows.filter(row=>!['Buy','Sell','Short sell'].includes(row.direction??'')).length,unknownDirectionQuantity=rows.filter(row=>!['Buy','Sell','Short sell'].includes(row.direction??'')).reduce((sum,row)=>sum+row.quantity,0);
   const buyQuantity=unknownDirectionGroups?null:rows.filter(row=>row.direction==='Buy').reduce((sum,row)=>sum+row.quantity,0),sellQuantity=unknownDirectionGroups?null:rows.filter(row=>row.direction==='Sell').reduce((sum,row)=>sum+row.quantity,0);
+  const shortSellQuantity=unknownDirectionGroups?null:rows.filter(row=>row.direction==='Short sell').reduce((sum,row)=>sum+row.quantity,0);
   const result = {orderCount:rows.reduce((sum,row)=>sum+row.orderCount,0),executionCount:rows.reduce((sum,row)=>sum+row.executionCount,0),quantity:rows.reduce((sum,row)=>sum+row.quantity,0),coveredUsd,usdAmount:rows.every(row=>row.usdAmount!==null)?coveredUsd:null,localTotals,groups:rows.length,securities:new Set(rows.map(row=>JSON.stringify([row.market,row.isin]))).size,brokers:new Set(rows.map(row=>row.broker)).size,accounts:new Set(rows.map(row=>row.accountKey)).size,unmapped:rows.filter(row=>row.mapping!=='matched').length,unconverted:rows.filter(row=>row.usdAmount===null).length};
   if (![result.orderCount,result.executionCount,result.quantity,result.coveredUsd,...Object.values(localTotals)].every(Number.isFinite) || !Number.isSafeInteger(result.orderCount) || !Number.isSafeInteger(result.executionCount)) throw new AppError(503,'ATDL totals exceed the supported numeric range. Narrow the report.');
-  return{...result,buyQuantity,sellQuantity,netQuantity:buyQuantity!==null&&sellQuantity!==null?buyQuantity-sellQuantity:null,unknownDirectionGroups,unknownDirectionQuantity};
+  return{...result,buyQuantity,sellQuantity,shortSellQuantity,netQuantity:buyQuantity!==null&&sellQuantity!==null&&shortSellQuantity!==null?buyQuantity-sellQuantity-shortSellQuantity:null,unknownDirectionGroups,unknownDirectionQuantity};
 }
 export function atdlInsights(rows:AtdlRow[]){
  const summary=atdlTotals(rows),covered=rows.filter(row=>row.usdAmount!==null),coveredOrders=covered.reduce((sum,row)=>sum+row.orderCount,0);
@@ -75,7 +76,7 @@ export function atdlInsights(rows:AtdlRow[]){
 }
 export type AtdlTab = 'details'|'brokers'|'securities'|'markets'|'accounts'|'daily';
 export function groupAtdlRows(rows: AtdlRow[], tab: AtdlTab) {
-  if (tab==='details') return rows.map(row=>({...row,buyQuantity:row.direction?row.direction==='Buy'?row.quantity:0:null,sellQuantity:row.direction?row.direction==='Sell'?row.quantity:0:null,netQuantity:row.direction?row.direction==='Buy'?row.quantity:-row.quantity:null,localTotals:{[row.currency]:row.localAmount},coveredUsd:row.usdAmount}));
+  if (tab==='details') return rows.map(row=>({...row,buyQuantity:row.direction?row.direction==='Buy'?row.quantity:0:null,sellQuantity:row.direction?row.direction==='Sell'?row.quantity:0:null,shortSellQuantity:row.direction?row.direction==='Short sell'?row.quantity:0:null,netQuantity:row.direction?row.direction==='Buy'?row.quantity:-row.quantity:null,localTotals:{[row.currency]:row.localAmount},coveredUsd:row.usdAmount}));
   const groups = new Map<string,AtdlRow[]>();
   const dimensions: Record<Exclude<AtdlTab,'details'>, (keyof AtdlRow)[]> = {brokers:['broker'],securities:['isin','bloomberg','market','mapping'],markets:['market'],accounts:['accountKey','accessCode','tradingCode'],daily:['orderDate']};
   for (const row of rows) {const key=JSON.stringify(dimensions[tab].map(column=>row[column]));const items=groups.get(key)??[];items.push(row);groups.set(key,items);}

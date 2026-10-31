@@ -5,14 +5,14 @@ export interface AtdlFilters {
 }
 export type AtdlTab='details'|'brokers'|'securities'|'markets'|'accounts'|'daily';
 export interface AtdlRow {
-  buyQuantity?:number|null;sellQuantity?:number|null;netQuantity?:number|null;direction?:'Buy'|'Sell'|null;
+  buyQuantity?:number|null;sellQuantity?:number|null;shortSellQuantity?:number|null;netQuantity?:number|null;direction?:'Buy'|'Sell'|'Short sell'|null;
   accountKey?:string;id:string; orderDate?:string; broker?:string; currency?:string; accessCode?:string; tradingCode?:string;
   market?:string; isin?:string; bloomberg?:string; codeType?:string; mapping?:string; conversion?:string;
   dollarRate?:number|null; localAmount?:number; localTotals:Record<string,number>; usdAmount:number|null; coveredUsd:number|null;
   orderCount:number; executionCount:number; quantity:number; securities?:number; accounts?:number; groups?:number;
 }
 export interface AtdlSummary {
-  buyQuantity:number|null;sellQuantity:number|null;netQuantity:number|null;unknownDirectionGroups:number;unknownDirectionQuantity:number;
+  buyQuantity:number|null;sellQuantity:number|null;shortSellQuantity:number|null;netQuantity:number|null;unknownDirectionGroups:number;unknownDirectionQuantity:number;
   orderCount:number; executionCount:number; quantity:number; coveredUsd:number; usdAmount:number|null;
   localTotals:Record<string,number>; groups:number; securities:number; brokers:number; accounts:number; unmapped:number; unconverted:number;
 }

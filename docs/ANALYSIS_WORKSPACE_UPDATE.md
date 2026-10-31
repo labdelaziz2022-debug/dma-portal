@@ -62,16 +62,21 @@ account-pair drill-down. Monetary metrics label covered USD explicitly; average 
 value uses only orders with usable FX, not all orders as a denominator. Account pairs
 are source identifiers, not verified end-client identities.
 
-ATDL direction is optional because the supplied query had no side field. After verifying
-the real `pti.Orders` column, configure `SQL_ATDL_DIRECTION_COLUMN`,
-`ATDL_BUY_SIDE_VALUE` and `ATDL_SELL_SIDE_VALUE`. The column must be a plain SQL identifier;
-values are normalized exact matches and SQL filters are parameterized. With no column,
-directions remain unknown. With a configured column, default mappings recognize literal
-Buy/Sell text only; numeric side codes are never guessed. Unknown/unmapped direction
-withholds buy/sell/net quantity totals rather than reporting false zeroes, and shows
-unknown-direction quantity/group counts in the API. Direction filters, grouped views
-and exports use the same full-match results. The actual source mapping remains to be
-confirmed; P&L and positions are still not inferred.
+ATDL now defaults to **Today** on the Cairo reporting calendar, both in the UI and for
+API requests without explicit dates. Other date ranges remain available (maximum 366 days).
+The operator confirmed `pti.Orders.OrderSideID`: **1 = Buy, 2 = Sell, ELSE = Short sell**.
+The same CASE expression is used in SELECT, GROUP BY and bound direction filters, so
+other IDs (including NULL, following the supplied SQL) form one Short sell category.
+Quantity is `SUM(e.LastShares)` and local amount is `SUM(e.LastShares * e.Price)`.
+Buy, Sell and Short sell quantities remain separate in summaries, all grouped views,
+details and selectable CSV/Excel columns. Net quantity is Buy − Sell − Short sell,
+representing execution activity rather than holdings or profit.
+
+Existing custom sources remain supported using `SQL_ATDL_DIRECTION_COLUMN`,
+`ATDL_BUY_SIDE_VALUE` and `ATDL_SELL_SIDE_VALUE`. Identifiers are validated and filters
+are parameterized. For custom mappings, unrecognized directions remain unknown and
+withhold directional totals; Short sell filtering requires the verified native mapping.
+No production environment variables or database rows were changed.
 
 Verification includes quantity reconciliation, masked-label collisions, history-source
 selection, optional direction extraction, unknown-side handling, coverage/average maths,

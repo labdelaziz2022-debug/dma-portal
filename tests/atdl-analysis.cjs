@@ -37,7 +37,7 @@ const assert=require('node:assert/strict'),express=require('../server/node_modul
  assert.equal(lib.groupAtdlRows(enriched,'brokers').length,1);
  assert.equal(lib.groupAtdlRows(enriched,'brokers')[0].orderCount,3);
  process.env.ATDL_MARKET_MAP='{"EG":1,"SA":14}';
- const recordsForHttp=Array.from({length:63},(_,i)=>({...base,orderDate:'2026-10-21',broker:i<60?'ABC':'ZZZ',localAmount:500+i,accessCode:String(100123+i)}));
+ const recordsForHttp=Array.from({length:63},(_,i)=>({...base,orderDate:'2026-10-21',broker:i<60?'ABC':'ZZZ',direction:['Buy','Sell','Short sell'][i%3],quantity:i+1,localAmount:500+i,accessCode:String(100123+i)}));
  let queries=0;
  const routes=load('server/src/routes/atdlAnalysis.ts',{
   '../db/atdlAnalysisRepository':{atdlFilters:repo.atdlFilters,findAtdlRecords:async f=>{queries++;return recordsForHttp.filter(r=>!f.broker||r.broker===f.broker)}},
@@ -52,14 +52,16 @@ const assert=require('node:assert/strict'),express=require('../server/node_modul
  try {
  assert.equal((await get('',{})).status,401);assert.equal((await get('',{Authorization:'fixture','x-role':'et_member'})).status,403);assert.equal(queries,0);
  const response=await get('?fromDate=2026-10-21&toDate=2026-10-21&sortKey=localAmount&sortDirection=desc');assert.equal(response.status,200);const first=await response.json();
- assert.equal(first.totalCount,63);assert.equal(first.data.length,50);assert.equal(first.data[0].localAmount,562);assert.equal(first.summary.orderCount,63);assert.equal(first.summary.executionCount,189);assert.equal(first.summary.coveredUsd,recordsForHttp.reduce((sum,r)=>sum+r.localAmount/50,0));assert(!JSON.stringify(first).includes('100123'));
+ assert.equal(first.totalCount,63);assert.equal(first.data.length,50);assert.equal(first.data[0].localAmount,562);assert.equal(first.summary.orderCount,63);assert.equal(first.summary.executionCount,189);assert.equal(first.directionConfigured,true);assert.equal(first.summary.shortSellQuantity,693);assert.equal(first.summary.buyQuantity,651);assert.equal(first.summary.sellQuantity,672);assert.equal(first.summary.netQuantity,-714);assert.equal(first.summary.coveredUsd,recordsForHttp.reduce((sum,r)=>sum+r.localAmount/50,0));assert(!JSON.stringify(first).includes('100123'));
  const second=await(await get('?page=2&sortKey=localAmount&sortDirection=desc')).json();assert.equal(second.data.length,13);assert.equal(second.summary.orderCount,63);
- const exportRows=await(await get('/export?scope=details')).json();assert.equal(exportRows.data.length,63);assert(!JSON.stringify(exportRows).includes('100123'));assert(!('id' in exportRows.data[0]));assert(!('accountKey' in exportRows.data[0]));assert.equal(exportRows.data[0].rateBasis,'latest');assert.equal(exportRows.data[0].referenceFetchedAtUtc,refs.fetchedAtUtc);
+ const exportRows=await(await get('/export?scope=details')).json();assert.equal(exportRows.data.length,63);assert(!JSON.stringify(exportRows).includes('100123'));assert(!('id' in exportRows.data[0]));assert(!('accountKey' in exportRows.data[0]));assert.equal(exportRows.data[0].rateBasis,'latest');assert.equal(exportRows.data[2].direction,'Short sell');assert.equal(exportRows.data[2].shortSellQuantity,3);assert.equal(exportRows.data[2].netQuantity,-3);assert.equal(exportRows.data[2].sellQuantity,0);assert.equal(exportRows.data[0].referenceFetchedAtUtc,refs.fetchedAtUtc);
  assert.equal((await get('/export?scope=selected&ids=forged')).status,400);
  const selected=await(await get('/export?scope=selected&sortKey=localAmount&sortDirection=desc&ids='+first.data[0].id)).json();assert.equal(selected.data.length,1);assert.equal(selected.data[0].localAmount,562);
  const reveal=await(await get('?sortKey=accessCode&sortDirection=asc',{Authorization:'fixture','x-reveal':'yes'})).json();assert.equal(reveal.data.find(r=>r.accessCode==='100123').tradingCode,'200456');
  const autoExport=await(await get('/export?scope=details',{Authorization:'fixture','x-reveal':'yes'})).json();assert(autoExport.data.some(row=>row.accessCode==='100123'));
  assert.equal((await get('?accessCode=100123')).status,403);assert.equal((await get('?sortKey=DROP')).status,400);
+ const short=await(await get('?side=Short%20sell')).json();assert.equal(short.totalCount,21);assert.equal(short.summary.shortSellQuantity,693);assert(short.data.every(row=>row.direction==='Short sell'));
+ const shortExport=await(await get('/export?scope=details&side=Short%20sell')).json();assert.equal(shortExport.data.length,21);assert(shortExport.data.every(row=>row.shortSellQuantity===row.quantity));
  const broker=await(await get('?broker=ZZZ')).json();assert.equal(broker.summary.orderCount,3);
  const empty=await(await get('?bloomberg=unfindable')).json();assert.equal(empty.data.length,0);assert.equal(empty.totalCount,0);
  }finally{await new Promise(resolve=>server.close(resolve));}

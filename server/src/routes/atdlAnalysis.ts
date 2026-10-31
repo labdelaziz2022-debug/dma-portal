@@ -18,7 +18,7 @@ for (const endpoint of ['/atdl-analysis','/atdl-analysis/export']) atdlAnalysisR
     const tab=scalar(req.query.tab)||'details';
     if (!['details','brokers','securities','markets','accounts','daily'].includes(tab)) throw badRequest('Choose a valid ATDL view.');
     const sortKey=scalar(req.query.sortKey)||'orderDate',sortDirection=scalar(req.query.sortDirection)||'desc';
-    if (!['orderDate','broker','currency','accessCode','tradingCode','market','isin','bloomberg','codeType','orderCount','executionCount','quantity','buyQuantity','sellQuantity','netQuantity','direction','localAmount','usdAmount','coveredUsd','mapping','conversion','dollarRate','securities','accounts','groups'].includes(sortKey)||!['asc','desc'].includes(sortDirection))throw badRequest('Choose a valid sort column/direction.');
+    if (!['orderDate','broker','currency','accessCode','tradingCode','market','isin','bloomberg','codeType','orderCount','executionCount','quantity','buyQuantity','sellQuantity','shortSellQuantity','netQuantity','direction','localAmount','usdAmount','coveredUsd','mapping','conversion','dollarRate','securities','accounts','groups'].includes(sortKey)||!['asc','desc'].includes(sortDirection))throw badRequest('Choose a valid sort column/direction.');
     const page=Number(scalar(req.query.page)||1);
     if (!Number.isSafeInteger(page)||page<1||page>100000)throw badRequest('Choose a valid page.');
     const key=createHash('sha256').update(JSON.stringify([user.userId,user.entitlements.desks,filters,scalar(req.query.refresh)])).digest('hex');
@@ -36,12 +36,12 @@ for (const endpoint of ['/atdl-analysis','/atdl-analysis/export']) atdlAnalysisR
     if(summary.unmapped)warnings.push('Some ISINs have missing or ambiguous Bloomberg mappings; original identifiers remain visible.');
     if(summary.unconverted)warnings.push('USD coverage is partial. Covered USD excludes records without a usable current rate; local amounts remain separated by currency.');
     if(summary.unknownDirectionGroups)warnings.push('Buy/sell quantities are unavailable where the source direction is missing or unmapped.');
-    const metadata={summary,insights:atdlInsights(rows),directionConfigured:!!process.env.SQL_ATDL_DIRECTION_COLUMN?.trim(),warnings,lastUpdatedUtc:result.asOf,reference:{fetchedAtUtc:reference.snapshot?.fetchedAtUtc??null,stale:reference.stale,rateBasis:'latest'},canRevealAccounts:user.entitlements.canRevealNin,appliedScope:{...describeScope(user),basis:'order date',rateBasis:'latest'}};
+    const metadata={summary,insights:atdlInsights(rows),directionConfigured:true,warnings,lastUpdatedUtc:result.asOf,reference:{fetchedAtUtc:reference.snapshot?.fetchedAtUtc??null,stale:reference.stale,rateBasis:'latest'},canRevealAccounts:user.entitlements.canRevealNin,appliedScope:{...describeScope(user),basis:'order date',rateBasis:'latest'}};
     res.setHeader('Cache-Control','no-store');
     if(endpoint.endsWith('/export')){
       const scope=scalar(req.query.scope)||'current';
       if(!['current','details','selected'].includes(scope))throw badRequest('Choose a valid export scope.');
-      let output=scope==='details'?rows as unknown as Record<string,unknown>[]:grouped;
+      let output=scope==='details'?groupAtdlRows(rows,'details') as unknown as Record<string,unknown>[]:grouped;
       if(scope==='selected'){
         const ids=scalar(req.query.ids).split(',').filter(Boolean);
         if(!ids.length||ids.length>200||new Set(ids).size!==ids.length||ids.some(id=>!grouped.some(row=>row.id===id)))throw badRequest('Select 1–200 valid report rows.');
