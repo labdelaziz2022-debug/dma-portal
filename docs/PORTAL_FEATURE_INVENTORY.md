@@ -47,3 +47,11 @@ Reviewed 2026-10-21 against the current codebase, before this usability pass. Th
 ## Verification reference
 
 See [architecture/security review](PORTAL_ARCHITECTURE_SECURITY_REVIEW.md) for checks, fixed issues, dependency findings and remaining host validation. Regression suites cover trading rules, access boundaries, sorting and exports; fixture browser checks cover interactions without production writes.
+
+- Access Control → APIs & integrations: administrator-managed OrderFIXMessages,
+  RejectedOrders/count, the existing cancellation endpoint and service metrics settings.
+- Current-day order expansion: lazy, SQL-authorized API FIX metadata and permission-aware
+  expandable raw/parsed messages; executions and historical workflows remain available.
+- Card Monitor → API monitoring: independent RejectedOrders count/detail card, 30-second
+  foreground refresh, scoped details and separate API-reported vs verified counts.
+  See [integration setup and limitations](PORTAL_API_INTEGRATIONS.md).

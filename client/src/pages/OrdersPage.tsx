@@ -1,3 +1,4 @@
+import {OrderApiFixMessages} from '../components/OrderApiFixMessages';
 import {escapeCsvCell as csvCell} from "../lib/csv";
 import { DataFreshness } from "../components/DataFreshness";
 import { MonitoringColumnEditor, useMonitoringColumns } from "../components/MonitoringViewControls";
@@ -494,6 +495,7 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
           )}
         </div>
       </div>
+      <OrderApiFixMessages orderId={orderId} source={source} orderTime={order.orderTime}/>
     </section>
   );
 }
@@ -549,8 +551,7 @@ export function OrdersPage() {
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
-      setApplied((current) => ({
-        ...current,
+      const liveFilters = {
         orderId: draft.orderId,
         orderIdMode: draft.orderIdMode,
         orderDate: draft.orderDate,
@@ -580,12 +581,15 @@ export function OrdersPage() {
         rejectionReasonSearch: draft.rejectionReasonSearch,
         rejectionReasonSearchMode: draft.rejectionReasonSearchMode,
         executionState: draft.executionState,
-      }));
+      };
+      if (Object.entries(liveFilters).every(([key,value]) => applied[key as keyof OrdersFilters] === value)) return;
+      setApplied((current) => ({...current,...liveFilters}));
       setPage(1);
       setExpandedRowId(null);
     }, 450);
     return () => window.clearTimeout(timeout);
   }, [
+    applied,
     draft.orderId,
     draft.orderIdMode,
     draft.orderDate,

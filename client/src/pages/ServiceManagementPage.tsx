@@ -8,7 +8,7 @@ import { SearchField } from '../components/SearchField';
 import { ErrorBanner } from '../components/ErrorBanner';
 import './ServiceMonitoring.css';
 const defaults=():ServiceConfig=>({id:'',revision:0,name:'',category:'General',url:'',metric:'',selectors:{},tokenEnv:'',intervalSeconds:10,reminderSeconds:60,enabled:true,allDay:true,from:'08:00',to:'17:00',timeZone:'Africa/Cairo',days:[0,1,2,3,4,5,6],sound:true,notifications:true});
-export function ServiceManagementPage(){
+export function ServiceManagementPage({embedded=false}:{embedded?:boolean}={}){
  const {user}=useAuth(),queryClient=useQueryClient();
  const query=useQuery({queryKey:['service-management',user?.id],queryFn:({signal})=>fetchServiceManagement(signal),refetchInterval:10000,staleTime:2000});
  const [search,setSearch]=useState(''),[category,setCategory]=useState(''),[draft,setDraft]=useState<ServiceConfig|null>(null),[labels,setLabels]=useState('{}'),[error,setError]=useState(''),[message,setMessage]=useState(''),[testResult,setTestResult]=useState(''),[busy,setBusy]=useState(false);
@@ -21,7 +21,7 @@ export function ServiceManagementPage(){
  const test=async()=>{setBusy(true);setError('');setTestResult('');try{const result=await testService(payload());setTestResult(`Metric found · value ${result.value} · ${statusLabel(result.status)}`);}catch(e){setError(e instanceof Error?e.message:'Endpoint test failed.');}finally{setBusy(false);}};
  const remove=async(service:MonitoredService)=>{setBusy(true);setError('');try{await deleteService(service);if(draft?.id===service.id)setDraft(null);await refresh();setMessage(`${service.name} deleted; its prior status changes remain in history.`);}catch(e){setError(e instanceof Error?e.message:'Delete failed.');}finally{setBusy(false);}};
  return <div className="service-page operations-workspace">
-  <ScreenHeader title="Manage Services" lastUpdatedUtc={query.data?.lastUpdatedUtc} isRefreshing={query.isFetching} onRefresh={()=>void query.refetch()}/>
+  {!embedded&&<ScreenHeader title="Manage Services" lastUpdatedUtc={query.data?.lastUpdatedUtc} isRefreshing={query.isFetching} onRefresh={()=>void query.refetch()}/>}
   <p className="service-intro">Configure metrics endpoints, categories, monitoring windows and immediate outage alerts. Settings persist on the backend.</p>
   <div className="service-toolbar"><SearchField label="Search managed services" value={search} onChange={setSearch} placeholder="Name, category or metric…"/><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">All categories</option>{query.data?.categories.map(value=><option key={value}>{value}</option>)}</select></label><Link className="btn btn--secondary" to="/service-monitoring">Live monitoring</Link><button className="btn btn--primary" onClick={()=>edit()}>+ Add service</button></div>
   {(error||query.error)&&<ErrorBanner message={error||(query.error instanceof Error?query.error.message:'Service configuration is unavailable.')}/>}{message&&<p className="service-notice" role="status">{message}</p>}

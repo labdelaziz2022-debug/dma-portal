@@ -1,3 +1,4 @@
+import {ApiRejectedOrdersCard} from '../components/ApiRejectedOrdersCard';
 import { SearchField } from "../components/SearchField";
 import { CompactCardResults } from "../components/CompactCardResults";
 import { DataFreshness } from "../components/DataFreshness";
@@ -180,12 +181,14 @@ export function MonitoringPage() {
         <div><strong>{cards.length}</strong><span>Cards watched</span></div>
       </section>
 
+      <section className="monitor-api-section" aria-label="API monitoring"><h2>API monitoring</h2><p>API cards refresh separately. The alert inbox and database-card schedules below retain their existing behavior.</p><div className="monitor-api-grid"><ApiRejectedOrdersCard/></div></section>
+
       {!compact&&<MonitoringColumnEditor view={columnView} />}
       <p className="monitor-live-status" role="status">{pollingError ? "Updates disconnected — retrying automatically" : "Live alert checks every 4 seconds"} · {cards.filter(card => card.monitoringEnabled).length}/{cards.length} monitors enabled · Card schedules use UTC</p>
       {pollingError && <ErrorBanner message="Automatic alert updates are disconnected. Reconnecting automatically; displayed results may be stale." />}
       {(refreshMutation.isError || cardRefresh.isError || settingsQuery.isError || settingsMutation.isError) && <ErrorBanner message="The alert inbox could not be fully synchronized. The latest loaded alerts are still shown." />}
       {isLoading && cards.length === 0 && <LoadingSkeleton rows={4} />}
-      {!isLoading && cards.length === 0 && <EmptyState message="No monitoring cards are visible. An administrator can import cards from Access Control." />}
+      {!isLoading && cards.length === 0 && <EmptyState message="No database monitoring cards are visible. An administrator can import cards from Access Control." />}
       {cards.length > 0 && filteredCards.length === 0 && <EmptyState message="No cards match these alert filters." />}
 
       <div className="monitor-layout-toolbar"><span>{filteredCards.length} of {cards.length} cards</span><SearchField label="Search monitoring cards" placeholder="Search cards…" value={search} onChange={setSearch}/>      <details className="monitor-filter-disclosure"><summary className="btn btn--secondary">Filters · {filteredCards.length} shown</summary><section className="monitor-inbox-toolbar" aria-label="Alert filters">

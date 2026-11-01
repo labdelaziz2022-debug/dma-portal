@@ -1,0 +1,11 @@
+import {useQuery} from '@tanstack/react-query';
+import {fetchOrderApiFixMessages} from '../api/screens/portalApis';
+import {useAuth} from '../context/AuthContext';
+import {parseFixTags,formatRawFix,FIX_MESSAGE_TYPES} from '../lib/fixParser';
+import {brokerReportingDay} from '../lib/brokerAnalysisPeriod';
+import {ActionIcon} from './ActionIcon';
+import './PortalApis.css';
+export function OrderApiFixMessages({orderId,source,orderTime}:{orderId:string;source:'today'|'historical';orderTime:string}){
+ const {user}=useAuth(),today=source==='today'&&orderTime.slice(0,10)===brokerReportingDay(),query=useQuery({queryKey:['order-api-fix',user?.id,user?.role,user?.desks,user?.canRevealNin,source,brokerReportingDay(),orderId],enabled:today,queryFn:({signal})=>fetchOrderApiFixMessages(orderId,signal),staleTime:10000,retry:false});
+ return <section className="order-api-fix" aria-label={`FIX messages for order ${orderId}`}><header><h3>FIX messages · Today</h3>{today&&<button type="button" className="btn btn--secondary" disabled={query.isFetching} onClick={()=>void query.refetch()}><ActionIcon name="refresh"/>Refresh FIX messages</button>}</header>{!today?<p>The OrderFIXMessages API supports current-day orders only.</p>:<>{query.isPending&&<p>Loading order FIX messages…</p>}{query.error&&<p role="alert">{query.error.message}</p>}{query.data&&!query.data.data.length&&<p>No FIX messages were returned for this order.</p>}{query.data&&!query.data.rawFixAvailable&&<p>Raw FIX and client order IDs require account-reveal permission. Message metadata remains visible.</p>}{query.data?.data.map(message=><details className="api-fix-message" key={message.id}><summary><strong>{message.direction} · {FIX_MESSAGE_TYPES[message.messageType]??message.messageType}</strong> · {message.timestamp} · {message.b2BBrokerCode} · {message.clOrdID??'Client order ID restricted'}</summary>{message.fixMessage?<><pre>{formatRawFix(message.fixMessage)}</pre><div className="api-fix-tags">{parseFixTags(message.fixMessage).map((tag,index)=><div key={`${tag.tag}-${index}`}><strong>{tag.tag} · {tag.name}</strong><div>{tag.value}</div>{tag.valueDescription&&<small>{tag.valueDescription}</small>}</div>)}</div></>:<p>Raw FIX is restricted by your account permissions.</p>}</details>)}</>}</section>;
+}

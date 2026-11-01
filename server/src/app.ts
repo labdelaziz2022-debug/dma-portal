@@ -16,6 +16,7 @@ import { authRouter } from './routes/auth';
 import { marketMetricsRouter } from './routes/marketMetrics';
 import { overviewRouter } from './routes/overview';
 import { ordersRouter } from './routes/orders';
+import {portalApisRouter} from './routes/portalApis';
 import { forceCancelRouter } from './routes/forceCancel';
 import { brokerClientAnalysisRouter } from './routes/brokerClientAnalysis';
 import { analysisRouter } from './routes/analysis';
@@ -56,6 +57,7 @@ export function createApp() {
   app.use('/api/screens', marketMetricsRouter);
   app.use('/api/screens', ordersRouter);
   app.use('/api/screens', forceCancelRouter);
+  app.use('/api/screens', portalApisRouter);
   app.use('/api/screens', analysisRouter);
   app.use('/api/screens', brokerClientAnalysisRouter);
   app.use('/api/screens', atdlAnalysisRouter);

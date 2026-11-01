@@ -1,4 +1,5 @@
 import "../components/OperationsWorkspace.css";
+import {PortalApiManagement} from "../components/PortalApiManagement";
 import { DatabaseConnectionPanel } from "../components/DatabaseConnectionPanel";
 import { UserAdministration } from "../components/UserAdministration";
 import { useEffect, useState } from "react";
@@ -43,7 +44,7 @@ export function AccessControlPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const section = params.has('monitorCardId') ? 'monitoring' : params.get('section') ?? 'permissions';
-  const sections = [...(user?.isSuperAdmin ? [{id:'users',label:'Users & sign-in',hint:'Manage AD access'},{id:'database',label:'Database',hint:'Test Windows connection'}] : []),{id:'permissions',label:'Screen permissions',hint:'Control role access'},{id:'monitoring',label:'Cards & alerts',hint:'Schedules, sounds & rules'},{id:'groups',label:'Broker groups',hint:'Manage client lists'},{id:'refresh',label:'Refresh schedules',hint:'Your screen refresh settings'}];
+  const sections = [...(user?.isSuperAdmin ? [{id:'users',label:'Users & sign-in',hint:'Manage AD access'},{id:'database',label:'Database',hint:'Test Windows connection'}] : []),{id:'apis',label:'APIs & integrations',hint:'Endpoints & credentials'},{id:'permissions',label:'Screen permissions',hint:'Control role access'},{id:'monitoring',label:'Cards & alerts',hint:'Schedules, sounds & rules'},{id:'groups',label:'Broker groups',hint:'Manage client lists'},{id:'refresh',label:'Refresh schedules',hint:'Your screen refresh settings'}];
   const [screenSearch, setScreenSearch] = useState('');
   const [groupSearch, setGroupSearch] = useState('');
   const roleLabel = (role: Role) => ({admin:'Administrator',et_member:'ET team',brokerage_support:'Brokerage support'})[role];
@@ -143,6 +144,7 @@ export function AccessControlPage() {
       </nav>
       {section==='database' && user?.isSuperAdmin && <DatabaseConnectionPanel />}
       {section==='users' && user?.isSuperAdmin && <UserAdministration />}
+      {section==='apis' && <PortalApiManagement/>}
       {section==='permissions' && <section className="access-panel">
       <div className="access-panel-heading"><div><h2>Screen permissions</h2><p>Choose which screens each role can open. Save to apply your changes.</p></div><label className="field"><span className="field__label">Find a screen</span><input value={screenSearch} onChange={e=>setScreenSearch(e.target.value)} placeholder="Orders, accounts, tasks…" /></label></div>
 

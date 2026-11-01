@@ -32,3 +32,6 @@ certificates/
 **/service-monitor.json
 **/service-monitor.json.*.tmp
 **/force-cancel-api.json
+
+# Private administrator-configured reporting API endpoints.
+**/portal-apis.json
