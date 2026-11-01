@@ -1,3 +1,5 @@
+import {clientListGroupsState} from '../mockData/accessControl';
+import {brokerIdentityApply,clientIdentityApply} from './etIdentitySql';
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError } from '../lib/errors';
@@ -22,6 +24,7 @@ export interface AnalysisSqlFilters {
 
 export interface SqlAnalysisRow {
   broker: string;
+  accountCode?:string|null;clientName?:string|null;internationalBrokerName?:string|null;adviserName?:string|null;
   rawB2BrokerCode: string;
   b2bBrokerId: number;
   accountsBrokerId: number;
@@ -111,13 +114,31 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
     predicates.push('s.MarketID <> 14');
   }
 
+  const ibText=filters.ibOrClientList?.trim();
+  if(ibText){
+    const group=ibText.match(/^auto:(ib|ibfm):(\d+)(?::(\d+))?$/);
+    if(ibText.startsWith('auto:')){
+      if(!group||(group[1]==='ibfm')!==!!group[3]||[group[2],group[3]].filter(Boolean).some(id=>Number(id)<1||Number(id)>2147483647))throw new AppError(400,'Choose a valid automatic broker group.');
+      request.input('GroupIB',sql.Int,Number(group[2]));predicates.push('etBroker.internationalBrokerId=@GroupIB');
+      if(group[3]){request.input('GroupAdviser',sql.Int,Number(group[3]));predicates.push('etBroker.adviserId=@GroupAdviser');}
+    }else if(Number.isSafeInteger(Number(ibText))&&Number(ibText)>=-2147483648&&Number(ibText)<=2147483647){request.input('IBNumeric',sql.Int,Number(ibText));predicates.push('(b.B2BBrokerID=@IBNumeric OR etBroker.internationalBrokerId=@IBNumeric)');}
+    else{
+      request.input('IBText',sql.NVarChar(512),`%${ibText.replace(/[~%_[]/g,'~$&')}%`);
+      const manualCodes=[...new Set(clientListGroupsState.filter(g=>g.name.toLowerCase().includes(ibText.toLowerCase())).flatMap(g=>g.rawCodes))];
+      request.input('ManualGroupCodes',sql.NVarChar(sql.MAX),JSON.stringify(manualCodes));
+      const legacy="CASE WHEN b.Code LIKE 'JPMO%' THEN 'JPMO' WHEN b.Code LIKE 'MS%' THEN 'MS' WHEN b.Code LIKE 'GSP%' THEN 'GS' WHEN b.Code LIKE 'MLROR%' THEN 'BAML' WHEN b.Code LIKE 'INETOM%' THEN 'Instinet' WHEN b.Code LIKE 'BNP%' THEN 'BNP' WHEN b.Code LIKE 'Instinet%' THEN 'INETOM' WHEN b.Code LIKE 'Cowen%' THEN 'COWENEFG' WHEN b.Code LIKE 'EFGDMAOUT%' THEN 'Brokerage' ELSE b.Code END";
+      predicates.push(`(b.Code LIKE @IBText ESCAPE '~' OR (${legacy}) LIKE @IBText ESCAPE '~' OR etBroker.internationalBrokerName LIKE @IBText ESCAPE '~' OR etBroker.adviserName LIKE @IBText ESCAPE '~' OR CONCAT(etBroker.internationalBrokerName,N' · ',etBroker.adviserName) LIKE @IBText ESCAPE '~' OR b.Code IN(SELECT value FROM OPENJSON(@ManualGroupCodes)))`);
+    }
+  }
+  if(filters.fundManagerId!==undefined){request.input('AdviserFilter',sql.Int,filters.fundManagerId);predicates.push('etBroker.adviserId=@AdviserFilter');}
+
   const result = await request.query<UnknownRow>(`
     WITH Rates AS (
       SELECT shortnamee, COUNT_BIG(*) AS rateCount, MIN(CONVERT(decimal(28,12),DollarRate)) AS DollarRate
       FROM ${ratesView} GROUP BY shortnamee
     )
-    SELECT
-      b.Code AS rawB2BrokerCode,
+    SELECT TOP (50001)
+      o.RequestAccountCode AS accountCode,b.Code AS rawB2BrokerCode, etBroker.internationalBrokerId,etBroker.adviserId,etBroker.internationalBrokerName,etBroker.adviserName,etClient.clientName,
       b.B2BBrokerID AS b2bBrokerId,
       s.SecurityID AS securityId,
       s.MarketID AS marketId,
@@ -144,13 +165,16 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
       WHERE sc.SecurityID = o.SecurityID
         AND sc.SecurityCodeTypeID = 10
     ) codes
+    ${brokerIdentityApply('b.Code')}
+    ${clientIdentityApply('o.RequestAccountCode','s.MarketID',liveReferenceDb)}
     WHERE ${predicates.join('\n      AND ')}
     GROUP BY
-      b.Code, b.B2BBrokerID, s.SecurityID, s.MarketID, side.NameE, codes.bloomberg, c.ISOCode, cr.DollarRate, cr.rateCount
+      o.RequestAccountCode,etBroker.internationalBrokerId,etBroker.adviserId,etBroker.internationalBrokerName,etBroker.adviserName,etClient.clientName,b.Code, b.B2BBrokerID, s.SecurityID, s.MarketID, side.NameE, codes.bloomberg, c.ISOCode, cr.DollarRate, cr.rateCount
     HAVING SUM(eq.CummulativeAmount) > 0
     OPTION (RECOMPILE)
   `);
 
+  if(result.recordset.length>50000)throw new AppError(422,'More than 50,000 client/broker/security flow groups. Narrow the dates, market or broker before viewing/exporting. No partial totals were returned.');
   let rows = result.recordset.map((row): SqlAnalysisRow => {
     const marketId = numberValue(row.marketId);
     const market = markets.find((item) => item.marketId === marketId);
@@ -162,14 +186,13 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
     const totalAmountLocalCurrency = numberValue(row.totalAmountLocalCurrency);
     const rawB2BrokerCode = textValue(row.rawB2BrokerCode, '—');
     return {
-      broker: normalizeBrokerLabel(rawB2BrokerCode),
+      broker:row.internationalBrokerName?textValue(row.internationalBrokerName):normalizeBrokerLabel(rawB2BrokerCode),
       rawB2BrokerCode,
       b2bBrokerId: numberValue(row.b2bBrokerId),
-      // The production DMA.B2BBrokers table does not expose the historical
-      // AccountsBroker mapping. Keep the live connection id as the stable
-      // grouping key instead of fabricating an account-master relationship.
-      accountsBrokerId: numberValue(row.b2bBrokerId),
-      accountsAdviserId: null,
+      // Local ET tables supply real parent identities; zero means unresolved, never a fabricated B2B parent ID.
+      accountsBrokerId: numberValue(row.internationalBrokerId),
+      internationalBrokerName:row.internationalBrokerName==null?null:textValue(row.internationalBrokerName),adviserName:row.adviserName==null?null:textValue(row.adviserName),clientName:row.clientName==null?null:textValue(row.clientName),accountCode:row.accountCode==null?null:textValue(row.accountCode),
+      accountsAdviserId: row.adviserId==null?null:numberValue(row.adviserId),
       bloomberg: textValue(row.bloomberg),
       securityId: numberValue(row.securityId),
       direction: textValue(row.direction).toLowerCase() === 'sell' ? 'Sell' : 'Buy',
@@ -186,16 +209,15 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
   const listText = filters.ibOrClientList?.trim().toLowerCase();
   if (listText) {
     const listNumber = Number(listText);
-    rows = rows.filter((row) =>
+    rows = rows.filter((row) => (row.internationalBrokerName&&filters.ibOrClientList===`auto:ib:${row.accountsBrokerId}`)||(row.internationalBrokerName&&row.adviserName&&filters.ibOrClientList===`auto:ibfm:${row.accountsBrokerId}:${row.accountsAdviserId}`)|| (
       Number.isFinite(listNumber)
-        ? row.b2bBrokerId === listNumber
-        : row.rawB2BrokerCode.toLowerCase().includes(listText) || row.broker.toLowerCase().includes(listText)
+        ? row.b2bBrokerId === listNumber || row.accountsBrokerId===listNumber
+        : row.rawB2BrokerCode.toLowerCase().includes(listText) || row.broker.toLowerCase().includes(listText) || (row.internationalBrokerName??'').toLowerCase().includes(listText) || (row.adviserName??'').toLowerCase().includes(listText) || `${row.internationalBrokerName??''} · ${row.adviserName??''}`.toLowerCase().includes(listText) || clientListGroupsState.some(group=>group.name.toLowerCase().includes(listText)&&group.rawCodes.includes(row.rawB2BrokerCode)))
     );
   }
   if (filters.fundManagerId !== undefined) {
-    // There is no AccountsAdviserID relationship in this production schema.
-    // A requested fund-manager filter therefore returns no misleading rows.
-    rows = [];
+    // Adviser IDs now come from the confirmed local ET mapping.
+    rows = rows.filter(row=>row.accountsAdviserId===filters.fundManagerId);
   }
 
   return rows.sort(
@@ -210,10 +232,11 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
   for(let start=filters.fromUtc.getTime();start<filters.toUtc.getTime();start+=step) {
     const rows=await findTradeAnalysisChunk({...filters,fromUtc:new Date(start),toUtc:new Date(Math.min(start+step,filters.toUtc.getTime()))});
     for(const row of rows) {
-      const key=JSON.stringify([row.b2bBrokerId,row.securityId,row.marketId,row.direction,row.currencyCode,row.dollarRate,row.bloomberg]);
+      const key=JSON.stringify([row.b2bBrokerId,row.securityId,row.marketId,row.direction,row.currencyCode,row.dollarRate,row.bloomberg,row.clientName,row.accountCode]);
       const existing=grouped.get(key);
       if(existing){existing.quantity+=row.quantity;existing.totalAmountLocalCurrency+=row.totalAmountLocalCurrency;existing.totalAmountUSD+=row.totalAmountUSD;}
       else grouped.set(key,{...row});
+      if(grouped.size>50000)throw new AppError(422,'More than 50,000 matching client/broker/security flow groups. Narrow the range or filters. No partial totals were returned.');
     }
   }
   return [...grouped.values()].sort((a,b)=>b.totalAmountUSD-a.totalAmountUSD||a.broker.localeCompare(b.broker)||a.bloomberg.localeCompare(b.bloomberg));

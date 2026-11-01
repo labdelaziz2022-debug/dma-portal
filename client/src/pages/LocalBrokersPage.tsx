@@ -1,3 +1,4 @@
+import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters, OperationsExport, OperationsRecord } from "../components/OperationsWorkspace";
@@ -22,6 +23,7 @@ type DefaultFilter = "all" | "default" | "non-default";
 
 export function LocalBrokersPage() {
   const {user} = useAuth();
+  const brokerDirectory=useBrokerIdentities();
   const isAdmin = user?.role==='admin';
   const referenceQuery = useQuery({queryKey:['local-broker-reference'],queryFn:({signal})=>fetchLocalBrokerReference(signal),enabled:isAdmin});
   const reference=referenceQuery.data?.data[0];
@@ -65,8 +67,8 @@ export function LocalBrokersPage() {
     && (!localBrokerId || row.localBrokerId === localBrokerId)
     && (!b2bBrokerId || (b2bBrokerId === "unassigned" ? !row.b2bBrokerId : row.b2bBrokerId === b2bBrokerId))
     && (defaultFilter === "all" || row.isDefault === (defaultFilter === "default"))
-    && (!search||`${row.market} ${row.marketName} ${row.localBrokerCode} ${row.localBrokerId} ${row.b2bBroker??''} ${row.b2bBrokerId??''}`.toLowerCase().includes(search.toLowerCase()))
-  ), [b2bBrokerId, defaultFilter, localBrokerId, marketId, rows,search]);
+    && (!search||`${row.market} ${row.marketName} ${row.localBrokerCode} ${row.localBrokerId} ${row.b2bBroker??''} ${row.b2bBrokerId??''}`.toLowerCase().includes(search.toLowerCase())||!!row.b2bBroker&&brokerDirectory.matches(row.b2bBroker,search))
+  ), [b2bBrokerId, defaultFilter, localBrokerId, marketId, rows,search,brokerDirectory]);
 
   const marketSummary = useMemo(() => markets.map((market) => {
     const assignments = rows.filter((row) => row.marketId === market.id);

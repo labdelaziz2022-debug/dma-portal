@@ -88,14 +88,6 @@ validated as a single read-only `SELECT`/CTE statement and result sets are cappe
 
 ## Production schema notes
 
-- `DMA.B2BBrokers` does not expose `AccountsBrokerID` or
-  `AccountsAdviserID`. Live trade analysis groups by the stable B2B connection
-  id/code; a requested fund-manager filter returns no inferred rows.
-- The non-Saudi production scope conservatively excludes KSA because the
-  account-master mapping required to isolate IB12 is not present in DMA.
-- `DMAServicesMessages.ProcessingTime` is the indexed, interactive latency
-  measurement used by DMA Performance. The raw four-leg correlation join is
-  not run interactively because the correlation columns are not indexed.
-- Inbound Router, B2Broker Configuration, and DMA Securities are deliberately
-  independent read-only workspaces. They do not expose broker-to-security,
-  security-to-order, or broker-to-order navigation relationships.
+- Parent broker/adviser identities and end-client names now use the operator-created
+  local BS ET tables. See [lookup rules, permissions and grouping](../../../docs/ET_IDENTITY_LOOKUPS.md).
+  The live DMA.B2BBrokers schema itself is not assumed to expose those parent fields.

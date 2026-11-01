@@ -1,3 +1,4 @@
+import {BrokerIdentityProvider} from './context/BrokerIdentityContext';
 import { ServiceMonitoringProvider } from './context/ServiceMonitoringContext';
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -30,7 +31,7 @@ createRoot(rootEl).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <AuthProvider>
+        <AuthProvider><BrokerIdentityProvider>
           <AlertsProvider>
             <WorkspaceProvider>
               <MonitoringAlertsProvider>
@@ -40,7 +41,7 @@ createRoot(rootEl).render(
               </MonitoringAlertsProvider>
             </WorkspaceProvider>
           </AlertsProvider>
-        </AuthProvider>
+        </BrokerIdentityProvider></AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

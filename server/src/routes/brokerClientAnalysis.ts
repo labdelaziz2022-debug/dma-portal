@@ -24,7 +24,7 @@ for(const endpoint of ['/broker-client-analysis','/broker-client-analysis/export
   if(client&&!scoped.length)throw notFound('This client is no longer in the matching results. Clear the client filter.');
   const rows=tab==='trades'?[...scoped]:groupClientAnalysis(scoped,tab as Exclude<ClientAnalysisTab,'trades'>);
   const sortKey=scalar(req.query.sortKey)||(tab==='trades'?'orderDate':'grossUsd'),sortDirection=scalar(req.query.sortDirection)||'desc';
-  if(!['nin','broker','bloomberg','market','buyUsd','sellUsd','grossUsd','netUsd','quantity','buyQuantity','sellQuantity','netQuantity','clients','securities','brokers','orderDate','direction','currency','dollarRate','system','localAmount','usdAmount'].includes(sortKey)||!['asc','desc'].includes(sortDirection))throw badRequest('Choose a valid sort column and direction.');
+  if(!['clientName','nin','broker','bloomberg','market','buyUsd','sellUsd','grossUsd','netUsd','quantity','buyQuantity','sellQuantity','netQuantity','clients','securities','brokers','orderDate','direction','currency','dollarRate','system','localAmount','usdAmount'].includes(sortKey)||!['asc','desc'].includes(sortDirection))throw badRequest('Choose a valid sort column and direction.');
   rows.sort((a,b)=>{const left=(a as unknown as Record<string,unknown>)[sortKey],right=(b as unknown as Record<string,unknown>)[sortKey];if(left==null&&right==null)return a.id.localeCompare(b.id);if(left==null)return 1;if(right==null)return -1;const compared=typeof left==='number'&&typeof right==='number'?left-right:String(left).localeCompare(String(right));return (sortDirection==='asc'?compared:-compared)||a.id.localeCompare(b.id);});
   res.setHeader('Cache-Control','no-store');
   if(endpoint.endsWith('/export')){

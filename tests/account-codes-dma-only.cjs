@@ -9,12 +9,13 @@ new Function('require','module','exports',fs.readFileSync(file,'utf8'))(name=>na
  await repo.searchAccountCodes(filters);
  assert.ok(queryText.includes('FROM dma.AccountCodes code'));
  assert.ok(queryText.includes('CONVERT(nvarchar(30), code.AccountID) = @ClientQuery'));
- assert.equal(/NameE|\[BS\]|\.Clients|ClientState|ClientCategory|clientName|clientSuspended|clientActivated/i.test(queryText),false);
+ assert.equal(/EGY-BROKDBN3|\.Clients|ClientState|ClientCategory|clientSuspended|clientActivated/i.test(queryText),false);
+ assert(queryText.includes('[BS].dbo.ETclients'));
  await repo.loadAccountCodeReference();assert.equal(/Category|NameE|\.Clients/i.test(queryText),false);
  await repo.loadAccountCodeCoverage({issue:'duplicate',clientSearch:'123',page:1,pageSize:100});
  assert.ok(queryText.includes("IN ('marketcode', 'cpa')"));
  assert.ok(queryText.includes("= 'marketcode' THEN '' ELSE code.Value END"));
  assert.equal(/Templates|Category|NameE|\.Clients/i.test(queryText),false);
  await repo.loadAccountCodeDuplicateAlert();assert.ok(queryText.includes("= 'marketcode' THEN '' ELSE code.Value END"));
- console.log('Passed: DMA-only account queries; Client ID reverse lookup; reference independence; MarketCode uniqueness / different CPA grouping policy. Live SQL execution remains environment-dependent.');
+ console.log('Passed: DMA account queries with local ET client-name lookup; Client ID reverse lookup; reference independence; MarketCode uniqueness / different CPA grouping policy. Live SQL execution remains environment-dependent.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

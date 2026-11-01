@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),express=require('../server/node_modul
  const filters=repo.atdlFilters({fromDate:'2026-10-21',toDate:'2026-10-22'});
  assert.throws(()=>repo.atdlFilters({fromDate:'2026-02-30'}));assert.throws(()=>repo.atdlFilters({mapping:'invalid'}));assert.throws(()=>repo.atdlFilters({broker:['ABC']}));assert.throws(()=>repo.atdlFilters({fromDate:'2025-01-01',toDate:'2026-10-21'}));assert.throws(()=>repo.atdlFilters({...filters,minUsd:'2',maxUsd:'1'}));
  const calls=[];
- const repository=load('server/src/db/atdlAnalysisRepository.ts',{
+ const repository=load('server/src/db/atdlAnalysisRepository.ts',{'./etBrokerGroups':{brokerCodesForName:async()=>[]},
   './sqlServer':{getSqlPool:async(database,host,port)=>{
    assert.equal(database,'PostTrade');assert.equal(host,'EFGHorizonDB-AG.uae.efg-Hermes.local');assert.equal(port,null);
    const params={};
@@ -40,6 +40,7 @@ const assert=require('node:assert/strict'),express=require('../server/node_modul
  const recordsForHttp=Array.from({length:63},(_,i)=>({...base,orderDate:'2026-10-21',broker:i<60?'ABC':'ZZZ',direction:['Buy','Sell','Short sell'][i%3],quantity:i+1,localAmount:500+i,accessCode:String(100123+i)}));
  let queries=0;
  const routes=load('server/src/routes/atdlAnalysis.ts',{
+  '../db/etClientNames':{loadAccountPairClientNames:async()=>new Map()},
   '../db/atdlAnalysisRepository':{atdlFilters:repo.atdlFilters,findAtdlRecords:async f=>{queries++;return recordsForHttp.filter(r=>!f.broker||r.broker===f.broker)}},
   '../lib/atdlReferenceScheduler':{getAtdlReferenceCache:()=>({read:async()=>({snapshot:refs,stale:false,error:null})})},
   '../lib/cache':{cache:{getOrSet:(_key,_ttl,fn)=>fn()}},

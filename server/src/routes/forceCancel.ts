@@ -1,3 +1,4 @@
+import {loadClientNamesForOrders} from '../db/etClientNames';
 import { Router } from 'express';
 import { requireScreen } from '../middleware/requireScreen';
 import { canSeeSaudiIb12, requireAuthenticatedUser, reportNinResolver } from '../lib/entitlements';
@@ -35,8 +36,9 @@ forceCancelRouter.get('/force-cancel/orders',requireScreen('orders'),async(req,r
   try{
     const user=requireAuthenticatedUser(req),brokerId=forceCancelSelection(req.query.brokerId),marketId=forceCancelSelection(req.query.marketId),hubId=forceCancelSelection(req.query.hubId===undefined?'all':req.query.hubId);
     const rows=await findForceCancelOrders(brokerId,marketId,!canSeeSaudiIb12(user),hubId);
+    const clientNames=user.entitlements.canRevealNin?await loadClientNamesForOrders(rows.map(row=>row.orderID),!canSeeSaudiIb12(user)):new Map<number,string>();
     const resolveAccount=reportNinResolver(user,user.entitlements.canRevealNin,'orders');
-    const data=rows.map(row=>({...row,account:resolveAccount(row.account??'').value,newOrderFIXMessage:user.entitlements.canRevealNin?row.newOrderFIXMessage:null}));
+    const data=rows.map(row=>({...row,clientName:clientNames.get(row.orderID)??null,account:resolveAccount(row.account??'').value,newOrderFIXMessage:user.entitlements.canRevealNin?row.newOrderFIXMessage:null}));
     res.setHeader('Cache-Control','no-store');res.json({data,totalCount:data.length,brokerId,marketId,hubId,lastUpdatedUtc:new Date().toISOString(),rawFixAvailable:user.entitlements.canRevealNin});
   }catch(error){next(error instanceof AppError?error:asOrdersDatabaseError(error));}
 });

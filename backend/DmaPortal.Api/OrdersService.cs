@@ -43,7 +43,7 @@ public sealed class OrdersService(SqlDatabase database, IWebHostEnvironment envi
         var rows=await Find(query,user,5000,0,ct);foreach(var row in rows) Normalize(row);
         string[] keys=["orderId","orderTime","b2bBroker","market","bloombergCode","orderType","account","quantity","executedQuantity","price","orderStatus","rejectReason"];
         if(query.ContainsKey("columns")) {
-            var allowed=new HashSet<string>(new[]{"orderId","marketId","securityId","orderType","hubName","b2bBroker","localBrokerCode","account","market","stock","quantity","price","executedQuantity","executionCount","orderStatus","fixStatus","orderExpiryTerm","expiryDate","executionTerm","orderTime","bloombergCode","reutersId","sedol","isin","exchangeSymbol","rejectReason"},StringComparer.Ordinal);
+            var allowed=new HashSet<string>(new[]{"orderId","marketId","securityId","orderType","hubName","b2bBroker","localBrokerCode","account","clientName","internationalBrokerName","adviserName","market","stock","quantity","price","executedQuantity","executionCount","orderStatus","fixStatus","orderExpiryTerm","expiryDate","executionTerm","orderTime","bloombergCode","reutersId","sedol","isin","exchangeSymbol","rejectReason"},StringComparer.Ordinal);
             var selected=Get(query,"columns").Split(',');
             if(selected.Length==0 || selected.Distinct().Count()!=selected.Length || selected.Any(key=>!allowed.Contains(key)))throw new ApiException(400,"Choose valid export columns.");
             keys=selected;
@@ -55,7 +55,7 @@ public sealed class OrdersService(SqlDatabase database, IWebHostEnvironment envi
     {
         var range=Range(q);
         if(!database.Enabled) return Demo(q,user,limit,offset,range);
-        var parameters=new Dictionary<string,object?> { ["FromUtc"]=range.From,["ToUtc"]=range.To,["FetchLimit"]=limit,["Offset"]=offset };
+        var parameters=new Dictionary<string,object?> { ["FromUtc"]=range.From,["ToUtc"]=range.To,["FetchLimit"]=limit,["Offset"]=offset,["ShowClientNames"]=user.CanRevealNin?1:0 };
         var predicates=new List<string> { "o.OrderDateTime>=@FromUtc", "o.OrderDateTime<@ToUtc" };
         if(!user.Desks.Contains("saudi")) predicates.Add("s.MarketID<>14");
         string bind(object value) { var name="Filter"+parameters.Count;parameters[name]=value;return "@"+name; }
@@ -70,7 +70,7 @@ public sealed class OrdersService(SqlDatabase database, IWebHostEnvironment envi
             var mode=Get(q,key+"Mode","contains");if(mode is not ("contains" or "in" or "exclude"))throw new ApiException(400,"Invalid text filter mode.");
             var values=(mode=="contains"?new[]{value}:value.Split(',').Select(v=>v.Trim()).Where(v=>v!="").Take(50).ToArray());
             var ps=values.Select(v=>bind(mode=="in"?v:"%"+v+"%")).ToArray();if(ps.Length==0)continue;
-            predicates.Add(mode=="in"?$"{col} IN ({string.Join(',',ps)})":mode=="exclude"?$"({col} IS NULL OR ({string.Join(" AND ",ps.Select(p=>$"{col} NOT LIKE {p}"))}))":$"{col} LIKE {ps[0]}");
+            predicates.Add(mode=="in"?$"{col} IN ({string.Join(',',ps)})":mode=="exclude"?$"({col} IS NULL OR ({string.Join(" AND ",ps.Select(p=>$"{col} NOT LIKE {p}"))}))":$"{(key=="b2bBrokerSearch"?"CONCAT(b.Code,N' ',etBroker.internationalBrokerName,N' ',etBroker.adviserName)":col)} LIKE {ps[0]}");
         }
         foreach(var(key,col) in new Dictionary<string,string>{["quantity"]="o.Quantity",["executedQuantity"]="ISNULL(executions.executedQuantity,0)",["price"]="o.Price"}) {
             var value=Get(q,key);if(value=="")continue;var mode=Get(q,key+"Mode","equals");
@@ -89,14 +89,15 @@ public sealed class OrdersService(SqlDatabase database, IWebHostEnvironment envi
         }
         if(Get(q,"search") is {Length:>0} search) {var p=bind("%"+search+"%");predicates.Add("("+string.Join(" OR ",new[]{"CONVERT(varchar(30),o.OrderID)","b.Code","o.RequestAccountCode","codes.bloombergCode","codes.exchangeSymbol","codes.isin","codes.sedol","localBroker.Code","f.NameE","o.RejectReason"}.Select(c=>$"{c} LIKE {p}"))+")");}
         var template=await File.ReadAllTextAsync(Path.Combine(environment.ContentRootPath,"Sql","Orders.sql"),ct);
-        var sql=template.Replace("{{REFERENCE_DATABASE}}",database.ReferenceDatabase).Replace("{{PREDICATES}}",string.Join(" AND ",predicates)).Replace("{{SORT}}",SortSql(Get(q,"sortKey",Get(q,"sortBy","orderId")),Get(q,"sortDirection",Get(q,"sortDir","desc"))));
+        var sql=template.Replace("{{REFERENCE_DATABASE}}",database.ReferenceDatabase).Replace("{{ET_DATABASE}}",IdentityDatabase()).Replace("{{PREDICATES}}",string.Join(" AND ",predicates)).Replace("{{SORT}}",SortSql(Get(q,"sortKey",Get(q,"sortBy","orderId")),Get(q,"sortDirection",Get(q,"sortDir","desc"))));
         return await database.Query(range.Source=="historical"?"Archive":"Reporting",sql,parameters,ct);
     }
+    public static string IdentityDatabase(){var configured=Environment.GetEnvironmentVariable("SQL_CLIENTS_LOCAL_DATABASE");var name=string.IsNullOrWhiteSpace(configured)?"BS":configured.Trim();if(!System.Text.RegularExpressions.Regex.IsMatch(name,"^[A-Za-z0-9_]+$"))throw new ApiException(503,"Invalid local identity database identifier.");return "["+name+"]";}
     public static int Number(IQueryCollection q,string key,int fallback,int min,int max) => int.TryParse(Get(q,key),out var n)?Math.Clamp(n,min,max):fallback;
     private static void Normalize(Dictionary<string,object?> row) {
         row["orderId"]=Convert.ToString(row["orderId"],CultureInfo.InvariantCulture);
         var marketId=Convert.ToInt32(row.GetValueOrDefault("marketId")??0);row["market"]=Markets.GetValueOrDefault(marketId,marketId.ToString(CultureInfo.InvariantCulture));
-        row["clientName"]="";row["stock"]=row.GetValueOrDefault("bloombergCode")??row.GetValueOrDefault("exchangeSymbol")??"";row["ib"]="";
+        if(row.GetValueOrDefault("clientName") is null)row["clientName"]="";row["stock"]=row.GetValueOrDefault("bloombergCode")??row.GetValueOrDefault("exchangeSymbol")??"";row["ib"]="";
         foreach(var key in row.Keys.Where(k=>k.StartsWith("total",StringComparison.Ordinal)).ToArray())row.Remove(key);
     }
     public static readonly Dictionary<int,string> Markets=new(){[1]="EGX",[2]="GDR",[3]="ADX",[4]="DFM",[7]="KWT",[9]="NASDAQ",[10]="OMAN",[11]="QSE",[14]="KSA",[18]="Nile"};

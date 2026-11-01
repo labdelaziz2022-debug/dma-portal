@@ -1,3 +1,4 @@
+import {automaticBrokerGroups,loadEtBrokerIdentities} from '../db/etBrokerGroups';
 import { describeSqlConnection, ordersUseSqlServer } from "../db/sqlServer";
 /**
  * Access control screen — admin-only. Role -> screen permission matrix and
@@ -51,10 +52,10 @@ accessControlRouter.put('/access-control/role-matrix', requireScreen('access-con
   }
 });
 
-accessControlRouter.get('/access-control/client-list-groups', requireScreen('access-control'), (req, res, next) => {
+accessControlRouter.get('/access-control/client-list-groups', requireScreen('access-control'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    res.json(buildEnvelope({ data: clientListGroupsState, appliedScope: describeScope(user) }));
+    res.json(buildEnvelope({ data: [...clientListGroupsState,...automaticBrokerGroups(await loadEtBrokerIdentities())], appliedScope: describeScope(user) }));
   } catch (err) {
     next(err);
   }

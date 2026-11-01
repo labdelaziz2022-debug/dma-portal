@@ -176,6 +176,9 @@ function toSqlFilters(
       )
     : undefined;
 
+  const automatic=!clientListGroup&&clientListScope?.startsWith('auto:')?clientListScope.match(/^auto:(ib|ibfm):(\d+)(?::(\d+))?$/):null;
+  if(!clientListGroup&&clientListScope?.startsWith('auto:')&&(!automatic||(automatic[1]==='ibfm')!==!!automatic[3]||[automatic[2],automatic[3]].filter(Boolean).some(id=>Number(id)<1||Number(id)>2147483647)))throw badRequest('Choose a valid automatic broker group.');
+
   return {
     source: ordersSource(query),
     fromUtc: range.fromUtc,
@@ -221,8 +224,9 @@ function toSqlFilters(
       ? query.executionState
       : undefined,
     brokerCodes: clientListGroup?.rawCodes,
-    // The real B2BBrokers table has no AccountsBrokerID column. Until that
-    // mapping is supplied, hiding all KSA rows is safer than leaking IB12 flow.
+    automaticBrokerId:automatic?Number(automatic[2]):undefined,automaticAdviserId:automatic?.[3]?Number(automatic[3]):undefined,
+    // Preserve the existing conservative Saudi scope independently of the
+    // optional ET parent lookup; missing mappings must never widen access.
     excludeSaudiMarket: !canSeeSaudiIb12(user)
   };
 }
@@ -409,7 +413,7 @@ ordersRouter.get('/orders', requireScreen('orders'), async (req, res, next) => {
       const hasMore = offset + result.rows.length < result.totalCount;
       res.json({
         ...buildEnvelope({
-          data: result.rows,
+          data: result.rows.map(row=>({...row,clientName:user.entitlements.canRevealNin?row.clientName:''})),
           hasMore,
           totalCount: result.totalCount,
           appliedScope: {
@@ -687,6 +691,7 @@ ordersRouter.get('/orders/export.csv', requireScreen('orders'), async (req, res,
       'b2bBroker',
       'localBrokerCode',
       'account',
+      'clientName','internationalBrokerName','adviserName',
       'market',
       'stock',
       'quantity',
@@ -708,7 +713,7 @@ ordersRouter.get('/orders/export.csv', requireScreen('orders'), async (req, res,
     }
     const lines = [
       headers.join(','),
-      ...exportRows.map((row) => headers.map((header) => csvEscape(row[header])).join(','))
+      ...exportRows.map((row) => headers.map((header) => csvEscape(header==='clientName'&&!user.entitlements.canRevealNin?'':row[header])).join(','))
     ];
 
     if (truncated) {

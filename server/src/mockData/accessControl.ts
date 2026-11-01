@@ -129,6 +129,7 @@ export function defaultRoleMatrix(): RoleMatrix {
 export const roleMatrixState: RoleMatrix = defaultRoleMatrix();
 
 export interface ClientListGroup {
+  automatic?: boolean;
   id: string;
   name: string;
   side: 'buy' | 'sell';

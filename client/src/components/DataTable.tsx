@@ -1,3 +1,4 @@
+import {BrokerParentCaption} from './BrokerParentCaption';
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {TableText} from './TableText';
 
@@ -15,6 +16,7 @@ interface DataTableProps<T> {
   columns: ColumnDef<T>[];
   rows: T[];
   getRowId: (row: T) => string;
+  showBrokerParents?:boolean;
   onRowClick?: (row: T) => void;
   expandedRowId?: string | null;
   renderExpandedRow?: (row: T) => ReactNode;
@@ -34,6 +36,7 @@ export function DataTable<T>({
   columns,
   rows,
   getRowId,
+  showBrokerParents=true,
   onRowClick,
   expandedRowId,
   renderExpandedRow,
@@ -177,7 +180,7 @@ export function DataTable<T>({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {(()=>{const content=col.render(row);return typeof content==='string'?<TableText value={content}/>:content;})()}
+                      {(()=>{const content=col.render(row);const brokerColumn=/^(broker|b2bbroker|b2bbrokercode|rawb2brokercode|brokercode)$/i.test(col.key.replace(/[^a-z0-9]/gi,''));return <>{typeof content==='string'?<TableText value={content}/>:content}{showBrokerParents&&brokerColumn&&typeof content==='string'&&<BrokerParentCaption code={content}/>}</>;})()}
                     </td>
                   ))}
                 </tr>

@@ -55,3 +55,8 @@ See [architecture/security review](PORTAL_ARCHITECTURE_SECURITY_REVIEW.md) for c
 - Card Monitor → API monitoring: independent RejectedOrders count/detail card, 30-second
   foreground refresh, scoped details and separate API-reported vs verified counts.
   See [integration setup and limitations](PORTAL_API_INTEGRATIONS.md).
+
+- Local BS identity references: end-client names through AccountCodes.AccountID;
+  shared broker-parent lookup/search; read-only automatic IB and IB+adviser groups beside
+  manual groups. Broker & Client view adviser mapping is skipped until raw codes exist.
+  See [ET identity rules and deployment prerequisites](ET_IDENTITY_LOOKUPS.md).

@@ -57,7 +57,7 @@ export function filterAtdlRows(rows: AtdlRow[], filters: AtdlFilters): AtdlRow[]
     (!filters.mapping || row.mapping===filters.mapping) && (!filters.conversion || row.conversion===filters.conversion) &&
     (!filters.minUsd || (row.usdAmount!==null && row.usdAmount>=Number(filters.minUsd))) &&
     (!filters.maxUsd || (row.usdAmount!==null && row.usdAmount<=Number(filters.maxUsd))) &&
-    (!needle || [row.orderDate,row.broker,row.market,row.currency,row.isin,row.bloomberg,row.accessCode,row.tradingCode,row.mapping,row.conversion,row.direction].join(' ').toLowerCase().includes(needle)));
+    (!needle || [row.orderDate,row.broker,row.market,row.currency,row.isin,row.bloomberg,row.accessCode,row.tradingCode,row.mapping,row.conversion,row.direction,row.clientName].join(' ').toLowerCase().includes(needle)));
 }
 export function atdlTotals(rows: AtdlRow[]) {
   const localTotals: Record<string,number> = Object.create(null);
@@ -80,5 +80,5 @@ export function groupAtdlRows(rows: AtdlRow[], tab: AtdlTab) {
   const groups = new Map<string,AtdlRow[]>();
   const dimensions: Record<Exclude<AtdlTab,'details'>, (keyof AtdlRow)[]> = {brokers:['broker'],securities:['isin','bloomberg','market','mapping'],markets:['market'],accounts:['accountKey','accessCode','tradingCode'],daily:['orderDate']};
   for (const row of rows) {const key=JSON.stringify(dimensions[tab].map(column=>row[column]));const items=groups.get(key)??[];items.push(row);groups.set(key,items);}
-  return [...groups].map(([key,items])=>Object.assign({id:token([tab,key]),...atdlTotals(items)},Object.fromEntries(dimensions[tab].map(column=>[column,items[0][column]]))));
+  return [...groups].map(([key,items])=>Object.assign({id:token([tab,key]),clientName:items.every(row=>row.clientName&&row.clientName===items[0].clientName)?items[0].clientName:null,...atdlTotals(items)},Object.fromEntries(dimensions[tab].map(column=>[column,items[0][column]]))));
 }

@@ -53,6 +53,9 @@ const ORDER_EXPORT_COLUMNS = [
   "b2bBroker",
   "localBrokerCode",
   "account",
+  "clientName",
+  "internationalBrokerName",
+  "adviserName",
   "market",
   "stock",
   "quantity",
@@ -422,6 +425,7 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
             <div><dt>ISIN</dt><dd className="mono">{order.isin ?? "—"}</dd></div>
             <div><dt>Exchange symbol</dt><dd className="mono">{order.exchangeSymbol ?? "—"}</dd></div>
             <div><dt>Bloomberg</dt><dd className="mono">{order.bloombergCode ?? "—"}</dd></div>
+            <div><dt>End client</dt><dd>{order.clientName||"—"}</dd></div>
             <div><dt>Request account</dt><dd className="mono">{order.account}</dd></div>
             <div><dt>B2B broker</dt><dd className="mono">{order.b2bBroker}</dd></div>
             <div><dt>Local broker</dt><dd className="mono">{order.localBrokerCode ?? "—"}</dd></div>
@@ -729,6 +733,9 @@ export function OrdersPage() {
 
   const columns = useMemo<ColumnDef<OrderRow>[]>(
     () => [
+      {key:"clientName",label:"End client",render:row=>row.clientName||"—"},
+      {key:"internationalBrokerName",label:"International broker",render:row=>row.internationalBrokerName||"—"},
+      {key:"adviserName",label:"Adviser",render:row=>row.adviserName||"—"},
       {
         key: "orderId",
         label: "Order",

@@ -10,7 +10,8 @@
       s.SecurityID AS securityId,
       oss.NameE AS orderType,
       h.Name AS hubName,
-      b.Code AS b2bBroker,
+      b.Code AS b2bBroker,etBroker.internationalBrokerName,etBroker.adviserName,
+      CASE WHEN @ShowClientNames=1 THEN etClient.clientName END AS clientName,
       localBroker.Code AS localBrokerCode,
       o.RequestAccountCode AS account,
       o.Quantity AS quantity,
@@ -75,6 +76,14 @@
       FROM {{REFERENCE_DATABASE}}.dma.SecurityCodes sc
       WHERE sc.SecurityID = o.SecurityID
     ) codes
+    OUTER APPLY(SELECT CASE WHEN COUNT(*)=1 THEN MAX(ib.name) END AS internationalBrokerName,
+      CASE WHEN COUNT(*)=1 THEN MAX(adv.name) END AS adviserName
+      FROM (SELECT DISTINCT B2BBrokerID,AccountsBrokerID,AccountsAdviserID FROM {{ET_DATABASE}}.dbo.ETB2bbrokers WHERE Code COLLATE DATABASE_DEFAULT=b.Code COLLATE DATABASE_DEFAULT) mapping
+      OUTER APPLY(SELECT CASE WHEN COUNT(DISTINCT NameE)=1 THEN MIN(NameE) END name FROM {{ET_DATABASE}}.dbo.ETAccountsBrokers WHERE AccountsBrokerID=mapping.AccountsBrokerID) ib
+      OUTER APPLY(SELECT CASE WHEN COUNT(DISTINCT NameE)=1 THEN MIN(NameE) END name FROM {{ET_DATABASE}}.dbo.ETAccountsAdvisers WHERE AccountsAdviserID=mapping.AccountsAdviserID) adv) etBroker
+    OUTER APPLY(SELECT CASE WHEN COUNT(DISTINCT ac.AccountID)=1 THEN MIN(ac.AccountID) END clientId FROM {{REFERENCE_DATABASE}}.DMA.AccountCodes ac
+      WHERE ac.Value COLLATE DATABASE_DEFAULT=o.RequestAccountCode COLLATE DATABASE_DEFAULT AND (ac.MarketID=s.MarketID OR ac.MarketID IS NULL)) etClientKey
+    OUTER APPLY(SELECT CASE WHEN COUNT(DISTINCT ec.NameE)=1 THEN MIN(ec.NameE) END clientName FROM {{ET_DATABASE}}.dbo.ETclients ec WHERE ec.ClientID=etClientKey.clientId) etClient
     WHERE {{PREDICATES}}
     ORDER BY {{SORT}}
     OFFSET @Offset ROWS FETCH NEXT @FetchLimit ROWS ONLY

@@ -65,6 +65,7 @@ export function AccountCodesPage() {
   { key:'input', label:'Requested value', render: row => row.requestedValue },
   { key:'status', label:'Match', render: row => <Badge tone={row.matchStatus === 'Missing' ? 'bad' : row.matchStatus === 'Duplicate slot' ? 'warn' : 'good'}>{row.matchStatus}</Badge> },
   { key:'code', label:'Account code', render:row=>row.accountCodeValue??'—', sortAccessor:row=>row.accountCodeValue??'' },
+  { key:'clientName', label:'End client',render:row=>row.clientName??'—'},
   { key:'client', label:'Client ID', render:row=>clientLink(row.clientId), sortAccessor:row=>row.clientId??'' },
   { key:'type', label:'Code type', render:row=>row.accountCodeType??'—' },
   { key:'market', label:'Market', render:row=>row.market },

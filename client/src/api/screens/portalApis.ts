@@ -4,7 +4,7 @@ export interface PortalApi {id:PortalApiId;revision:number;url:string;method:'GE
 export const fetchPortalApis=(signal?:AbortSignal)=>apiRequest<{data:PortalApi[]}>('/api/screens/portal-apis',{signal});
 export const savePortalApi=(config:PortalApi)=>apiRequest<{data:PortalApi}>(`/api/screens/portal-apis/${config.id}`,{method:'PUT',body:config});
 export interface OrderApiFixMessage {id:string;fixMessage:string|null;b2BBrokerCode:string;clOrdID:string|null;direction:string;messageType:string;timestamp:string}
-export interface ApiRejection {dmaServiceMessageID:number;orderID:number;rejectionFIXMessage:string|null;b2BBrokerCode:string;rejectionReason:string;accountCode:string;isinCode:string;bloombergCode:string;ricCode:string;quantity:number;price:number;orderDateTime:string}
+export interface ApiRejection {clientName?:string|null;dmaServiceMessageID:number;orderID:number;rejectionFIXMessage:string|null;b2BBrokerCode:string;rejectionReason:string;accountCode:string;isinCode:string;bloombergCode:string;ricCode:string;quantity:number;price:number;orderDateTime:string}
 export interface ApiRejectionsReport {configured:boolean;data:ApiRejection[];totalCount:number;reportedCount:number|null;warnings:string[];lastUpdatedUtc:string|null}
 export const fetchOrderApiFixMessages=(orderId:string,signal?:AbortSignal)=>apiRequest<{data:OrderApiFixMessage[];rawFixAvailable:boolean;lastUpdatedUtc:string}>(`/api/screens/orders/${encodeURIComponent(orderId)}/fix-messages`,{params:{source:'today'},signal});
 export const fetchApiRejections=(signal?:AbortSignal)=>apiRequest<ApiRejectionsReport>('/api/screens/monitoring/api-rejected-orders',{signal});

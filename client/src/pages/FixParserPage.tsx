@@ -1,3 +1,4 @@
+import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import {escapeCsvCell} from "../lib/csv";
 import { sumLastShares } from "../lib/fixMessageTotals";
 import { describeActiveFilters } from "../lib/filterSummary";
@@ -67,6 +68,7 @@ function downloadCsv(rows: readonly FixMessage[]) {
 }
 
 export function FixParserPage() {
+  const brokerDirectory=useBrokerIdentities();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [files, setFiles] = useState<ParsedFixFile[]>([]);
   const [isParsing, setIsParsing] = useState(false);
@@ -109,14 +111,14 @@ export function FixParserPage() {
       if (sender !== "all" && message.senderCompId !== sender) return false;
       if (target !== "all" && message.targetCompId !== target) return false;
       if (onBehalfOf && getFixTagValue(message.raw,"115") !== onBehalfOf) return false;
-      if (needle && ![message.raw, message.clOrdId, message.origClOrdId, message.senderCompId, message.targetCompId, message.symbol, message.account, message.orderId, message.text, message.messageTypeName].some((value) => value.toLocaleLowerCase().includes(needle))) return false;
+      if (needle && ![message.raw, message.clOrdId, message.origClOrdId, message.senderCompId, message.targetCompId, message.symbol, message.account, message.orderId, message.text, message.messageTypeName].some((value) => value.toLocaleLowerCase().includes(needle))&&!brokerDirectory.matches(getFixTagValue(message.raw,'115')||getFixTagValue(message.raw,'128'),needle)) return false;
       if (wantedTag) {
         const actual = getFixTagValue(message.raw, wantedTag);
         if (!actual || (wantedTagValue && !actual.toLocaleLowerCase().includes(wantedTagValue))) return false;
       }
       return true;
     });
-  }, [direction, fileFilter, hideHeartbeats, messageType, messages, search, sender, tag, tagValue, target, onBehalfOf]);
+  }, [direction, fileFilter, hideHeartbeats, messageType, messages, search, sender, tag, tagValue, target, onBehalfOf,brokerDirectory]);
 
   const lastShares = useMemo(()=>sumLastShares(filtered),[filtered]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -285,7 +287,7 @@ export function FixParserPage() {
                   <label><span>Message type</span><select value={messageType} onChange={(event) => { setMessageType(event.target.value); setPage(1); }}><option value="all">All types</option>{messageTypes.map((type) => <option key={type} value={type}>{type} · {messages.find((message) => message.messageType === type)?.messageTypeName}</option>)}</select></label>
                   <label><span>Sender</span><select value={sender} onChange={(event) => { setSender(event.target.value); setPage(1); }}><option value="all">All senders</option>{senders.map((value) => <option key={value}>{value}</option>)}</select></label>
                   <label><span>Target</span><select value={target} onChange={(event) => { setTarget(event.target.value); setPage(1); }}><option value="all">All targets</option>{targets.map((value) => <option key={value}>{value}</option>)}</select></label>
-                  <details className="fix-tag115-picker"><summary>Tag 115 · {onBehalfOf||'All values'} ▾</summary><div><label><span>Search Tag 115 values</span><input type="search" aria-label="Search Tag 115 values" value={onBehalfSearch} onChange={event=>setOnBehalfSearch(event.target.value)} placeholder="Find OnBehalfOfCompID…"/></label><label><span>OnBehalfOfCompID · Tag 115</span><select aria-label="Tag 115 value" value={onBehalfOf} onChange={event=>{setOnBehalfOf(event.target.value);setPage(1);setSelectedId(null);}}><option value="">All values</option>{onBehalfOptions.filter(value=>value===onBehalfOf||value.toLocaleLowerCase().includes(onBehalfSearch.trim().toLocaleLowerCase())).map(value=><option key={value} value={value}>{value}</option>)}</select></label>{!onBehalfOptions.length&&<small>No Tag 115 values in the loaded messages.</small>}{onBehalfOptions.length>0&&!onBehalfOptions.some(value=>value.toLocaleLowerCase().includes(onBehalfSearch.trim().toLocaleLowerCase()))&&<small>No matching values. Your filter is unchanged.</small>}</div></details>
+                  <details className="fix-tag115-picker"><summary>Tag 115 · {onBehalfOf||'All values'} ▾</summary><div><label><span>Search Tag 115 values</span><input type="search" aria-label="Search Tag 115 values" value={onBehalfSearch} onChange={event=>setOnBehalfSearch(event.target.value)} placeholder="Find OnBehalfOfCompID…"/></label><label><span>OnBehalfOfCompID · Tag 115</span><select aria-label="Tag 115 value" value={onBehalfOf} onChange={event=>{setOnBehalfOf(event.target.value);setPage(1);setSelectedId(null);}}><option value="">All values</option>{onBehalfOptions.filter(value=>value===onBehalfOf||(value.toLocaleLowerCase().includes(onBehalfSearch.trim().toLocaleLowerCase())||brokerDirectory.matches(value,onBehalfSearch))).map(value=><option key={value} value={value}>{brokerDirectory.label(value)}</option>)}</select></label>{!onBehalfOptions.length&&<small>No Tag 115 values in the loaded messages.</small>}{onBehalfOptions.length>0&&!onBehalfOptions.some(value=>(value.toLocaleLowerCase().includes(onBehalfSearch.trim().toLocaleLowerCase())||brokerDirectory.matches(value,onBehalfSearch)))&&<small>No matching values. Your filter is unchanged.</small>}</div></details>
                   <label><span>FIX tag</span><input className="mono" inputMode="numeric" value={tag} onChange={(event) => { setTag(event.target.value.replace(/\D/g, "")); setPage(1); }} placeholder="e.g. 58" /></label>
                   <label><span>Tag value contains</span><input value={tagValue} disabled={!tag} onChange={(event) => { setTagValue(event.target.value); setPage(1); }} placeholder="Any value" /></label>
                   <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>

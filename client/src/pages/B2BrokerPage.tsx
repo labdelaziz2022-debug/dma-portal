@@ -1,3 +1,4 @@
+import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import { SearchField } from "../components/SearchField";
 import { BrokerConfigurationManager } from '../components/BrokerConfigurationManager';
 import { describeActiveFilters } from "../lib/filterSummary";
@@ -83,6 +84,7 @@ function groupFixTemplates(rows: readonly B2BrokerFixTemplateRow[]): FixTemplate
 }
 
 export function B2BrokerPage() {
+  const brokerDirectory=useBrokerIdentities();
   const [searchParams] = useSearchParams();
   const [draft, setDraft] = useState<B2BrokerSearchParams>(EMPTY_FILTERS);
   const [filters, setFilters] = useState<B2BrokerSearchParams>(EMPTY_FILTERS);
@@ -402,7 +404,7 @@ export function B2BrokerPage() {
                   >
                     <span className="broker-directory__avatar">{broker.code.slice(0, 2).toUpperCase()}</span>
                     <span className="broker-directory__identity">
-                      <strong className="mono">{broker.code}</strong>
+                      <strong className="mono">{broker.code}</strong><small>{brokerDirectory.label(broker.code)!==broker.code?brokerDirectory.label(broker.code).slice(broker.code.length+3):''}</small>
                       <small>{broker.hub} · ID {broker.b2bBrokerId}</small>
                     </span>
                     <Badge tone={broker.suspended ? "warn" : "good"}>{broker.suspended ? "Suspended" : "Active"}</Badge>
@@ -429,7 +431,7 @@ export function B2BrokerPage() {
                     <span>{detail.profile.code.slice(0, 2).toUpperCase()}</span>
                     <div>
                       <small>Connection / Tag 115</small>
-                      <h2 className="mono">{detail.profile.code}</h2>
+                      <h2 className="mono">{detail.profile.code}</h2>{brokerDirectory.label(detail.profile.code)!==detail.profile.code&&<p>{brokerDirectory.label(detail.profile.code).slice(detail.profile.code.length+3)}</p>}
                       <p>B2Broker ID {detail.profile.b2bBrokerId}</p>
                     </div>
                   </div>

@@ -65,6 +65,7 @@ function resolveAnalysisRange(
 
 interface BaseRow {
   broker: string;
+  accountCode?:string|null;clientName?:string|null;internationalBrokerName?:string|null;adviserName?:string|null;
   rawB2BrokerCode: string;
   b2bBrokerId: number;
   accountsBrokerId: number;
@@ -207,11 +208,10 @@ async function loadBaseRows(query: AnalysisFilters, user: User): Promise<{ rows:
       securitySearch,
       ibOrClientList,
       fundManagerId,
-      // The live schema has no AccountsBrokerID mapping. Conservatively keep
-      // KSA out of non-Saudi sessions rather than risk exposing IB12 flow.
+      // Retain the existing conservative Saudi scope; metadata never widens access.
       excludeSaudiMarket: !user.entitlements.desks.includes('saudi')
     });
-    return { rows, source, range };
+    return { rows:rows.map(row=>({...row,clientName:user.entitlements.canRevealNin?row.clientName:null,accountCode:user.entitlements.canRevealNin?row.accountCode:null})), source, range };
   } catch (error) {
     throw asTradeAnalysisDatabaseError(error);
   }
@@ -361,7 +361,7 @@ function dataSourceOf(source: 'today' | 'historical'): 'DMA' | 'Arch_dma' {
 analysisRouter.get('/analysis/base', requireScreen('analysis'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    const cacheKey = `analysis:base:${user.role}:${user.entitlements.desks.join(',')}:${TtlCache.hashFilters(req.query as Record<string, unknown>)}`;
+    const cacheKey = `analysis:base:${user.role}:${user.entitlements.canRevealNin}:${user.entitlements.desks.join(',')}:${TtlCache.hashFilters(req.query as Record<string, unknown>)}`;
     const { rows, source, range } = await cache.getOrSet(cacheKey, REPORTING_TTL_MS, () => loadBaseRows(req.query as AnalysisFilters, user));
     res.json(
       buildEnvelope({
@@ -383,7 +383,7 @@ analysisRouter.get('/analysis/base', requireScreen('analysis'), async (req, res,
 analysisRouter.get('/analysis', requireScreen('analysis'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    const cacheKey = `analysis:bundle:${user.role}:${user.entitlements.desks.join(',')}:${TtlCache.hashFilters(req.query as Record<string, unknown>)}`;
+    const cacheKey = `analysis:bundle:${user.role}:${user.entitlements.canRevealNin}:${user.entitlements.desks.join(',')}:${TtlCache.hashFilters(req.query as Record<string, unknown>)}`;
     const bundle = await cache.getOrSet(cacheKey, REPORTING_TTL_MS, async () => {
       const loaded = await loadBaseRows(req.query as AnalysisFilters, user);
       const rows = loaded.rows;
@@ -410,6 +410,7 @@ analysisRouter.get('/analysis', requireScreen('analysis'), async (req, res, next
 
 interface NinRow {
   broker: string;
+  internationalBrokerName?:string|null;adviserName?:string|null;
   rawB2BrokerCode: string;
   accountsBrokerId: number;
   accountsAdviserId: number | null;

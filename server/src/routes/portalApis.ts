@@ -1,3 +1,4 @@
+import {loadClientNamesForOrders} from '../db/etClientNames';
 import {Router} from 'express';
 import {requireScreen} from '../middleware/requireScreen';
 import {canSeeSaudiIb12,requireAuthenticatedUser,reportNinResolver} from '../lib/entitlements';
@@ -34,7 +35,8 @@ portalApisRouter.get('/monitoring/api-rejected-orders',requireScreen('monitoring
   const rows=current.filter(row=>row.orderID!==null&&allowed.has(row.orderID)),resolve=reportNinResolver(user,user.entitlements.canRevealNin,'monitoring');
   const warnings=[];if(rows.length!==snapshot.rows.length)warnings.push('Records outside the current day, enabled markets or your verified order scope were excluded.');if(!allScope)warnings.push('The global count is withheld for restricted scopes. The card shows verified visible rejections.');
   if(snapshot.countFailed)warnings.push('The count API is unavailable; the details count remains visible.');if(snapshot.reportedCount!==null&&snapshot.reportedCount!==rows.length)warnings.push('The API-reported count differs from the verified returned details. No missing details were inferred.');
-  const data=rows.map(row=>{const account=resolve(row.accountCode).value;const reason=!user.entitlements.canRevealNin&&row.accountCode?row.rejectionReason.replace(new RegExp(row.accountCode.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),()=>account):row.rejectionReason;return{...row,accountCode:account,rejectionReason:reason,rejectionFIXMessage:user.entitlements.canRevealNin?row.rejectionFIXMessage:null};});
+  const names=user.entitlements.canRevealNin?await loadClientNamesForOrders(rows.map(row=>row.orderID!),!allScope):new Map<number,string>();
+  const data=rows.map(row=>{const account=resolve(row.accountCode).value;const reason=!user.entitlements.canRevealNin&&row.accountCode?row.rejectionReason.replace(new RegExp(row.accountCode.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),()=>account):row.rejectionReason;return{...row,clientName:names.get(row.orderID!)??null,accountCode:account,rejectionReason:reason,rejectionFIXMessage:user.entitlements.canRevealNin?row.rejectionFIXMessage:null};});
   res.setHeader('Cache-Control','no-store');res.json({configured:true,data,totalCount:data.length,reportedCount:snapshot.reportedCount,warnings,lastUpdatedUtc:snapshot.at});
  }catch(e){next(safeError(e));}
 });

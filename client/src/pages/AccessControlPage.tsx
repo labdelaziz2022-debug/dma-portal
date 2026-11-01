@@ -218,7 +218,7 @@ export function AccessControlPage() {
       <p className="access-help">Screen permissions control navigation. Database data entitlements are enforced separately on the server.</p>
       </section>}
       {section==='groups' && <section className="access-panel">
-      <div className="access-panel-heading"><div><h2>Broker groups & client lists</h2><p>Organize raw broker codes into a named group.</p></div><label className="field"><span className="field__label">Find a group</span><input value={groupSearch} onChange={e=>setGroupSearch(e.target.value)} placeholder="Name or broker code" /></label></div>
+      <div className="access-panel-heading"><div><h2>Broker groups & client lists</h2><p>Automatic groups follow international broker/adviser mappings in BS. Manual groups remain available.</p></div><label className="field"><span className="field__label">Find a group</span><input value={groupSearch} onChange={e=>setGroupSearch(e.target.value)} placeholder="Name or broker code" /></label></div>
       <p style={{ maxWidth: "70ch", color: "var(--text-secondary)" }}>
         Multiple raw B2Broker codes can belong to one group. Sell-side groups key on
         International Broker alone; buy-side groups key on International Broker + Fund Manager.
@@ -250,7 +250,7 @@ export function AccessControlPage() {
             <tbody>
               {groupsQuery.data.data.filter(g=>[g.name,...g.rawCodes].join(' ').toLowerCase().includes(groupSearch.toLowerCase())).map((g) => (
                 <tr key={g.id}>
-                  <td>{g.name}</td>
+                  <td>{g.name}{g.automatic&&<small> · Automatic · BS reference tables</small>}</td>
                   <td>{g.side}</td>
                   <td className="mono">{g.groupingKey}</td>
                   <td className="mono">{g.rawCodes.join(", ") || "—"}</td>
@@ -258,7 +258,7 @@ export function AccessControlPage() {
                     <button
                       type="button"
                       className="btn btn--ghost"
-                      disabled={deleteGroupMutation.isPending}
+                      disabled={deleteGroupMutation.isPending||g.automatic}
                       onClick={() => { deleteGroupMutation.mutate(g.id); }}
                     >
                       Delete

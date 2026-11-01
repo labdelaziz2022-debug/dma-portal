@@ -1,10 +1,11 @@
+import {brokerCodesForName} from './etBrokerGroups';
 import sql from 'mssql';
 import { getSqlPool } from './sqlServer';
 import { AppError, badRequest } from '../lib/errors';
 export const ATDL_RECORD_LIMIT = 50000;
 export const ATDL_FILTER_KEYS = ['fromDate','toDate','broker','currency','market','accessCode','tradingCode','isin','bloomberg','codeType','mapping','conversion','search','minUsd','maxUsd','side','account'] as const;
 export type AtdlFilters = Record<typeof ATDL_FILTER_KEYS[number], string>;
-export interface AtdlRecord {
+export interface AtdlRecord {clientName?:string|null;
   orderDate: string; broker: string; currency: string; accessCode: string; tradingCode: string;
   market: string; isin: string; codeType: string; orderCount: number; executionCount: number; quantity: number; localAmount: number;direction?:'Buy'|'Sell'|'Short sell'|null;
 }
@@ -45,6 +46,7 @@ export async function findAtdlRecords(filters: AtdlFilters): Promise<AtdlRecord[
   const direction=atdlDirectionSource();
   const directionExpression=direction.native?"CASE WHEN o.OrderSideID = 1 THEN 'Buy' WHEN o.OrderSideID = 2 THEN 'Sell' ELSE 'Short sell' END":`CONVERT(nvarchar(200),o.[${direction.column}])`;
   if(filters.side==='Short sell'&&!direction.native)throw badRequest('Short sell filtering requires the verified OrderSideID mapping.');
+  const brokerCodes=filters.broker?await brokerCodesForName(filters.broker):[];
   const port = process.env.SQL_ATDL_PORT?.trim() ? Number(process.env.SQL_ATDL_PORT) : null;
   const pool = await getSqlPool(process.env.SQL_ATDL_DATABASE?.trim() || 'PostTrade', process.env.SQL_ATDL_SERVER?.trim() || 'EFGHorizonDB-AG.uae.efg-Hermes.local', port);
   const request = pool.request();
@@ -54,7 +56,7 @@ export async function findAtdlRecords(filters: AtdlFilters): Promise<AtdlRecord[
   for (const [key,column] of Object.entries({broker:'B2BBrokerCode',currency:'Currency',market:'MarketCode',accessCode:'AccessCode',tradingCode:'TradingCode',isin:'SecurityCodeValue',codeType:'SecurityCodeTypeID'})) {
     if (filters[key as keyof AtdlFilters]) {
       request.input(key,sql.NVarChar(200),filters[key as keyof AtdlFilters]);
-      predicates.push(`CONVERT(nvarchar(200),o.${column}) = @${key}`);
+      if(key==='broker'&&brokerCodes.length){request.input('EtBrokerCodes',sql.NVarChar(sql.MAX),JSON.stringify(brokerCodes));predicates.push(`(CONVERT(nvarchar(200),o.B2BBrokerCode)=@broker OR o.B2BBrokerCode IN(SELECT value FROM OPENJSON(@EtBrokerCodes)))`);}else predicates.push(`CONVERT(nvarchar(200),o.${column}) = @${key}`);
     }
   }
   const result = await request.query<Record<string,unknown>>(`SELECT TOP (${ATDL_RECORD_LIMIT+1})

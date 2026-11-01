@@ -97,7 +97,7 @@ accountCodesRouter.post('/account-codes/coverage', requireScreen('codes'), async
     const result = await loadAccountCodeCoverage(filters);
     res.json({
       ...buildEnvelope({
-        data: result.rows,
+        data: result.rows.map(row=>({...row,clientName:user.entitlements.canRevealNin?row.clientName:null})),
         totalCount: result.totalCount,
         hasMore: filters.page * filters.pageSize < result.totalCount,
         nextCursor: filters.page * filters.pageSize < result.totalCount ? String(filters.page + 1) : null,
@@ -129,7 +129,7 @@ accountCodesRouter.post('/account-codes/search', requireScreen('codes'), async (
     const result = await searchAccountCodes(filters);
     res.json({
       ...buildEnvelope({
-        data: result.rows,
+        data: result.rows.map(row=>({...row,clientName:user.entitlements.canRevealNin?row.clientName:null})),
         totalCount: result.totalCount,
         hasMore: filters.page * filters.pageSize < result.totalCount,
         nextCursor: filters.page * filters.pageSize < result.totalCount ? String(filters.page + 1) : null,
@@ -145,16 +145,17 @@ accountCodesRouter.post('/account-codes/search', requireScreen('codes'), async (
 
 accountCodesRouter.post('/account-codes/export', requireScreen('codes'), async (req, res, next) => {
   try {
-    requireAuthenticatedUser(req);
+    const user=requireAuthenticatedUser(req);
     const filters = parseFilters(req.body, true);
     const result = await searchAccountCodes(filters);
-    const columns = ['Requested value', 'Match status', 'Account code', 'Code type', 'Client ID', 'Market', 'All matches', 'Rows in same market/type slot', 'Clients in same market/type slot', 'Also used in other markets', 'Also used under other types', 'Duplicate input'];
+    const columns = ['Requested value', 'Match status', 'Account code', 'Code type', 'Client ID', 'End client', 'Market', 'All matches', 'Rows in same market/type slot', 'Clients in same market/type slot', 'Also used in other markets', 'Also used under other types', 'Duplicate input'];
     const lines = result.rows.map((row) => [
       row.requestedValue,
       row.matchStatus,
       row.accountCodeValue,
       row.accountCodeType,
       row.clientId,
+      user.entitlements.canRevealNin?row.clientName:null,
       row.market,
       row.matchCount,
       row.slotMatchCount,
@@ -165,7 +166,7 @@ accountCodesRouter.post('/account-codes/export', requireScreen('codes'), async (
     ].map((value) => csvCell(value)).join(','));
     res.json({
       csv: `\uFEFF${columns.map((value) => csvCell(value)).join(',')}\r\n${lines.join('\r\n')}`,
-      rows: result.rows,
+      rows: result.rows.map(row=>({...row,clientName:user.entitlements.canRevealNin?row.clientName:null})),
       summary: result.summary,
       missingCodes: [...new Set(result.rows.filter((row) => row.matchStatus === 'Missing').map((row) => row.requestedValue))],
       warnings: result.totalCount > EXPORT_LIMIT ? [`Export contains the first ${EXPORT_LIMIT} filtered rows.`] : []

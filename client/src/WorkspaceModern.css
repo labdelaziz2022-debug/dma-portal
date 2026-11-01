@@ -351,3 +351,4 @@
 .app-shell .app-shell__content .btn--danger { box-shadow:none; }
 .app-shell .app-shell__content :is(h1,.screen-title) { letter-spacing:-.02em; }
 .app-shell .sidebar__link { line-height:1.5; }
+.broker-parent-caption{display:block;margin-top:5px;color:#456779;font:600 13px/1.5 var(--font-sans);white-space:normal;overflow-wrap:anywhere}

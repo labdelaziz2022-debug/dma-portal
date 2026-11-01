@@ -133,7 +133,7 @@ export interface OverviewData {
 // 2. DMA orders
 // ---------------------------------------------------------------------------
 
-export interface OrderRow {
+export interface OrderRow {internationalBrokerName?:string|null;adviserName?:string|null;
   orderId: string;
   marketId: number;
   securityId: number;
@@ -530,7 +530,7 @@ export interface TopSecurityRow {
   executedQuantity: number;
 }
 
-export interface AnalysisBaseRow {
+export interface AnalysisBaseRow {accountCode?:string|null;clientName?:string|null;internationalBrokerName?:string|null;adviserName?:string|null;
   broker:string; rawB2BrokerCode:string; b2bBrokerId:number;
   bloomberg:string; securityId:number; direction:'Buy'|'Sell';
   marketName:string; marketId:number; currencyCode:string;
@@ -998,6 +998,7 @@ export interface BusinessLogicContent {
 export type RoleMatrix = Record<Role, Partial<Record<ScreenKey, boolean>>>;
 
 export interface ClientListGroup {
+  automatic?: boolean;
   id: string;
   name: string;
   side: "buy" | "sell";

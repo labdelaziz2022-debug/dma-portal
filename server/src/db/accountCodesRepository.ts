@@ -1,3 +1,4 @@
+import {directClientName} from './etIdentitySql';
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError } from '../lib/errors';
@@ -395,7 +396,7 @@ export async function searchAccountCodes(filters: AccountCodeSearchFilters): Pro
     END;
 
     SELECT
-      result.*,
+      result.*,${directClientName('result.clientId')} AS clientName,
       CONVERT(nvarchar(30), CASE
         WHEN result.accountCodeId IS NULL THEN 'Missing'
         WHEN result.slotMatchCount > 1 THEN 'Duplicate slot'

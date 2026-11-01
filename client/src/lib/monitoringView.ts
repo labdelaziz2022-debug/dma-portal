@@ -4,9 +4,9 @@ export const rejectionReason = (row: Record<string, unknown>) => rejectionValue(
 export const rejectionDimensions = { broker: rejectionBroker, market: rejectionMarket, security: rejectionSecurity, side: rejectionSide, reason: rejectionReason };
 export type RejectionFilters = Record<keyof typeof rejectionDimensions, string> & { search: string };
 export const emptyRejectionFilters: RejectionFilters = { broker: '', market: '', security: '', side: '', reason: '', search: '' };
-export function matchesRejection(row: Record<string, unknown>, filters: RejectionFilters): boolean {
+export function matchesRejection(row: Record<string, unknown>, filters: RejectionFilters,brokerMatches?:(code:string,term:string)=>boolean): boolean {
   return Object.entries(rejectionDimensions).every(([key, get]) => !filters[key as keyof typeof rejectionDimensions] || get(row) === filters[key as keyof typeof rejectionDimensions])
-    && (!filters.search.trim() || filters.search.trim().toLowerCase().split(/\s+/).every(term => Object.values(row).some(value => String(typeof value === 'object' ? JSON.stringify(value) : value ?? '').toLowerCase().includes(term))));
+    && (!filters.search.trim() || filters.search.trim().toLowerCase().split(/\s+/).every(term => Object.values(row).some(value => String(typeof value === 'object' ? JSON.stringify(value) : value ?? '').toLowerCase().includes(term))||brokerMatches?.(rejectionBroker(row),term)));
 }
 export function rowTime(row: Record<string, unknown>): number | null {
   const entries = Object.entries(row).filter(([key]) => /^(datetime|timestamp|operationdate|operationtime|sendingtime|receivedtime|createdat(?:utc)?|updatedat(?:utc)?|alerttime|rejecttime|date|time|transacttime)$/i.test(key.replace(/[^a-z0-9]/gi, '')));

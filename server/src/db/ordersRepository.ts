@@ -1,3 +1,4 @@
+import {brokerIdentityApply,clientIdentityApply,brokerNameSearch} from './etIdentitySql';
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError } from '../lib/errors';
@@ -53,6 +54,7 @@ export interface OrdersSqlFilters {
   rejectionReasonSearchMode?: OrderTextFilterMode;
   executionState?: 'unexecuted' | 'partial' | 'completed';
   brokerCodes?: string[];
+  automaticBrokerId?:number;automaticAdviserId?:number;
   excludeSaudiMarket?: boolean;
 }
 
@@ -66,6 +68,7 @@ export interface SqlOrderRow {
   localBrokerCode: string | null;
   account: string;
   clientName: string;
+  internationalBrokerName?:string|null;adviserName?:string|null;
   market: string;
   stock: string;
   quantity: number;
@@ -167,7 +170,9 @@ function mapOrder(row: UnknownRow): SqlOrderRow {
     b2bBroker: textValue(row.b2bBroker, '—'),
     localBrokerCode: nullableText(row.localBrokerCode),
     account: textValue(row.account, '—'),
-    clientName: '',
+    clientName: textValue(row.clientName),
+    internationalBrokerName: nullableText(row.internationalBrokerName),
+    adviserName: nullableText(row.adviserName),
     market: marketCodeOf(marketId),
     stock: exchangeSymbol ?? textValue(row.securityId),
     quantity,
@@ -284,7 +289,7 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
     request.input('Search', sql.NVarChar(256), `%${filters.search}%`);
     predicates.push(`(
       CONVERT(varchar(20), o.OrderID) LIKE @Search
-      OR b.Code LIKE @Search
+      OR b.Code LIKE @Search OR ${brokerNameSearch('b.Code','@Search')}
       OR o.RequestAccountCode LIKE @Search
       OR codes.exchangeSymbol LIKE @Search
       OR codes.bloombergCode LIKE @Search
@@ -306,13 +311,15 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
   addNumberFilter('o.Quantity', filters.quantity, filters.quantityMode, 'QuantityFilter');
   addNumberFilter('ISNULL(executions.executedQuantity, 0)', filters.executedQuantity, filters.executedQuantityMode, 'ExecutedFilter');
   addNumberFilter('o.Price', filters.price, filters.priceMode, 'PriceFilter');
-  addTextFilter('b.Code', filters.b2bBrokerSearch, filters.b2bBrokerSearchMode, 'B2BBrokerFilter');
+  if(filters.b2bBrokerSearch&&(filters.b2bBrokerSearchMode===undefined||filters.b2bBrokerSearchMode==='contains')){request.input('BrokerIdentitySearch',sql.NVarChar(256),`%${filters.b2bBrokerSearch}%`);predicates.push(`(b.Code LIKE @BrokerIdentitySearch OR ${brokerNameSearch('b.Code','@BrokerIdentitySearch')})`);}else addTextFilter('b.Code', filters.b2bBrokerSearch, filters.b2bBrokerSearchMode, 'B2BBrokerFilter');
   addTextFilter('localBroker.Code', filters.localBrokerSearch, filters.localBrokerSearchMode, 'LocalBrokerFilter');
   addTextFilter('f.NameE', filters.fixStatusSearch, filters.fixStatusSearchMode, 'FixStatusFilter');
   addTextFilter('o.RejectReason', filters.rejectionReasonSearch, filters.rejectionReasonSearchMode, 'RejectReasonFilter');
   if (filters.executionState === 'unexecuted') predicates.push('ISNULL(executions.executedQuantity, 0) = 0');
   if (filters.executionState === 'partial') predicates.push('ISNULL(executions.executedQuantity, 0) > 0 AND ISNULL(executions.executedQuantity, 0) < o.Quantity');
   if (filters.executionState === 'completed') predicates.push('o.Quantity > 0 AND ISNULL(executions.executedQuantity, 0) >= o.Quantity');
+  if(filters.automaticBrokerId!==undefined){request.input('AutomaticIB',sql.Int,filters.automaticBrokerId);predicates.push('etBroker.internationalBrokerId=@AutomaticIB');}
+  if(filters.automaticAdviserId!==undefined){request.input('AutomaticAdviser',sql.Int,filters.automaticAdviserId);predicates.push('etBroker.adviserId=@AutomaticAdviser');}
   if (filters.brokerCodes?.length) {
     const parameters = filters.brokerCodes.map((code, index) => {
       const parameter = `BrokerCode${index}`;
@@ -337,7 +344,7 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
       s.SecurityID AS securityId,
       oss.NameE AS orderType,
       h.Name AS hubName,
-      b.Code AS b2bBroker,
+      b.Code AS b2bBroker,etClient.clientName AS clientName,etBroker.internationalBrokerName,etBroker.adviserName,
       localBroker.Code AS localBrokerCode,
       o.RequestAccountCode AS account,
       o.Quantity AS quantity,
@@ -402,6 +409,8 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
       FROM ${liveReferenceDb}.dma.SecurityCodes sc
       WHERE sc.SecurityID = o.SecurityID
     ) codes
+    ${brokerIdentityApply('b.Code')}
+    ${clientIdentityApply('o.RequestAccountCode','s.MarketID',liveReferenceDb)}
     WHERE ${predicates.join('\n      AND ')}
     ORDER BY ${orderSortSql(filters.sortKey, filters.sortDirection)}
     OFFSET @Offset ROWS FETCH NEXT @FetchLimit ROWS ONLY

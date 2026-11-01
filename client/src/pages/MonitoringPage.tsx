@@ -1,3 +1,4 @@
+import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import {ApiRejectedOrdersCard} from '../components/ApiRejectedOrdersCard';
 import { SearchField } from "../components/SearchField";
 import { CompactCardResults } from "../components/CompactCardResults";
@@ -46,6 +47,7 @@ function newestEvent(events: readonly MonitoringAlertEvent[]): MonitoringAlertEv
 }
 
 export function MonitoringPage() {
+  const brokerDirectory=useBrokerIdentities();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -139,7 +141,7 @@ export function MonitoringPage() {
         return (!normalized || card.title.toLocaleLowerCase().includes(normalized) || card.id.includes(normalized))
           && (severity === "all" || card.severity === severity)
           && matchesState
-          && (!Object.values(rejectionFilters).some(Boolean) || card.rows.some(row => matchesRejection(row, rejectionFilters)));
+          && (!Object.values(rejectionFilters).some(Boolean) || card.rows.some(row => matchesRejection(row, rejectionFilters,brokerDirectory.matches)));
       })
       .sort((left, right) => {
         const leftOrder=cardOrder.indexOf(left.id),rightOrder=cardOrder.indexOf(right.id);
@@ -151,7 +153,7 @@ export function MonitoringPage() {
         );
         return latest(right) - latest(left) || Number(right.pendingAlertCount > 0) - Number(left.pendingAlertCount > 0) || left.title.localeCompare(right.title);
       });
-  }, [cards, events, search, severity, stateFilter, rejectionFilters, cardOrder]);
+  }, [cards, events, search, severity, stateFilter, rejectionFilters, cardOrder,brokerDirectory]);
 
   const latestUpdate = cards.map((card) => card.updatedAtUtc).filter((value): value is string => Boolean(value)).sort().at(-1);
   const detailPath = (cardId: string, eventId?: string) => {
@@ -213,7 +215,7 @@ export function MonitoringPage() {
           const active = card.effectiveRowCount > 0 && !card.error;
           const thresholdReached = active && card.effectiveRowCount >= card.threshold;
           const columns = columnView.visible.filter(column => card.columns.includes(column.key));
-          const previewRows = newestRows(card.rows).filter(row => matchesRejection(row, rejectionFilters));
+          const previewRows = newestRows(card.rows).filter(row => matchesRejection(row, rejectionFilters,brokerDirectory.matches));
           const mutedToday = Boolean(card.mutedUntilUtc && Date.parse(card.mutedUntilUtc) > Date.now());
           return (
             <article key={card.id} onDragOver={event=>{if(arranging)event.preventDefault();}} onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData("text/plain");if(arranging&&cards.some(item=>item.id===id)&&id!==card.id)moveCard(id,card.id);}} className={`monitor-alert-card monitor-alert-card--${card.severity}${hasNewAlert ? " monitor-alert-card--active monitor-alert-card--new" : " monitor-alert-card--acknowledged"}${starred ? " monitor-alert-card--star" : ""}`}>

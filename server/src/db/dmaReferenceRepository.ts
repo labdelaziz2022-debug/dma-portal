@@ -1,3 +1,4 @@
+import {brokerNameSearch,brokerIdentityApply} from './etIdentitySql';
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError,badRequest } from '../lib/errors';
@@ -116,7 +117,7 @@ export async function findInboundActivity(filters: RouterFilters) {
     request.input('Query', sql.NVarChar(256), `%${filters.query}%`);
     predicates.push(`(
       CONVERT(varchar(32), o.OrderID) LIKE @Query
-      OR b.Code LIKE @Query
+      OR b.Code LIKE @Query OR ${brokerNameSearch('b.Code','@Query')}
       OR o.RequestAccountCode LIKE @Query
       OR CONVERT(varchar(32), s.SecurityID) LIKE @Query
     )`);
@@ -238,7 +239,7 @@ export async function findRouterMappings(filters: RouterMappingFilters) {
   if (filters.query) {
     request.input('Query', sql.NVarChar(256), `%${filters.query}%`);
     predicates.push(`(
-      B2BBrokerCode LIKE @Query
+      B2BBrokerCode LIKE @Query OR ${brokerNameSearch('B2BBrokerCode','@Query')}
       OR CONVERT(nvarchar(100), MarketCode) LIKE @Query
       OR SecurityCode LIKE @Query
       OR AccountCode LIKE @Query
@@ -314,7 +315,7 @@ export async function findB2Brokers(filters: B2BrokerFilters) {
 
   if (filters.query) {
     request.input('Query', sql.NVarChar(256), `%${filters.query}%`);
-    predicates.push('(b.Code LIKE @Query OR CONVERT(varchar(20), b.B2BBrokerID) LIKE @Query)');
+    predicates.push(`(b.Code LIKE @Query OR CONVERT(varchar(20), b.B2BBrokerID) LIKE @Query OR ${brokerNameSearch('b.Code','@Query')})`);
   }
   if (filters.hubId !== undefined) {
     request.input('HubID', sql.SmallInt, filters.hubId);
@@ -332,7 +333,7 @@ export async function findB2Brokers(filters: B2BrokerFilters) {
   const result = await request.query<UnknownRow>(`
     SELECT TOP (500)
       b.B2BBrokerID AS b2bBrokerId,
-      b.Code AS code,
+      b.Code AS code,etBroker.internationalBrokerName,etBroker.adviserName,
       b.IsSuspended AS suspended,
       b.B2BHubID AS hubId,
       h.Name AS hub,
@@ -344,13 +345,14 @@ export async function findB2Brokers(filters: B2BrokerFilters) {
     LEFT JOIN DMA.B2BHubs h ON h.B2BHubID = b.B2BHubID
     LEFT JOIN DMA._MarketCodeTypes mct ON mct.MarketCodeTypeID = b.MarketCodeTypeID
     LEFT JOIN DMA._ProtocolVersions pv ON pv.FIXProtocolVersionID = b.FIXProtocolVersionID
+    ${brokerIdentityApply('b.Code')}
     ${predicates.length ? `WHERE ${predicates.join('\n      AND ')}` : ''}
     ORDER BY b.Code, b.B2BBrokerID
   `);
 
   return result.recordset.map((row) => ({
     b2bBrokerId: textValue(row.b2bBrokerId),
-    code: textValue(row.code),
+    code: textValue(row.code),internationalBrokerName:nullableText(row.internationalBrokerName),adviserName:nullableText(row.adviserName),
     hubId: textValue(row.hubId),
     hub: textValue(row.hub, '—'),
     hubCode: textValue(row.hubCode, '—'),

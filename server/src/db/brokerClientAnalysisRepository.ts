@@ -1,9 +1,10 @@
+import {clientIdentityApply,quoteIdentityDatabase} from './etIdentitySql';
 import sql from 'mssql';
 import { currencyRatesView } from './analysisRepository';
 import { AppError, badRequest } from '../lib/errors';
 import { getSqlPool, ordersDatabase, tradeAnalysisUseSqlServer, tradeAnalysisDatabase } from './sqlServer';
 export interface ClientAnalysisFilters {source?:'today'|'historical';fromDate:string;toDate:string;broker:string;market:string;side:string;nin:string;security:string;currency:string;system:string;minUsd:string}
-export interface ExecutionAnalysisRecord {orderDate:string;broker:string;bloomberg:string;direction:'Buy'|'Sell';nin:string;market:string;currency:string;dollarRate:number|null;system:string;localAmount:number;usdAmount:number|null;quantity:number}
+export interface ExecutionAnalysisRecord {clientName?:string|null;orderDate:string;broker:string;bloomberg:string;direction:'Buy'|'Sell';nin:string;market:string;currency:string;dollarRate:number|null;system:string;localAmount:number;usdAmount:number|null;quantity:number}
 export const CLIENT_ANALYSIS_LIMIT=50000;
 export function clientAnalysisView(source?:'today'|'historical'):string {
  const name=(source==='historical'?process.env.SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW?.trim():undefined)||process.env.SQL_CLIENT_ANALYSIS_VIEW?.trim()||'dbo.VW_MIS_DMA_TradesAnalysis';
@@ -79,10 +80,11 @@ export async function findClientAnalysisRecords(filters:ClientAnalysisFilters,sa
  // The view has no AccountsBrokerID; conservatively exclude Saudi flow for non-Saudi sessions.
  if(!saudi)predicates.push("UPPER(LTRIM(RTRIM([Market Name]))) NOT IN ('KSA','SAUDI','SAUDI ARABIA','TADAWUL','14') AND UPPER([Market Name]) NOT LIKE '%SAUDI%'");
  const result=await request.query<Record<string,unknown>>(`SELECT TOP (${CLIENT_ANALYSIS_LIMIT+1})
- [OrderDate] AS orderDate,[Broker] AS broker,[Bloomberg] AS bloomberg,[Direction] AS direction,
+ etClient.clientName, [OrderDate] AS orderDate,[Broker] AS broker,[Bloomberg] AS bloomberg,[Direction] AS direction,
  CONVERT(nvarchar(200),[NIN]) AS nin,[Market Name] AS market,[Currency Code] AS currency,[DollarRate] AS dollarRate,
  [Internal System] AS system,[Total Amount Local Currency] AS localAmount,[Total Amount USD] AS usdAmount,[quantity] AS quantity
- FROM ${source} WHERE ${predicates.join(' AND ')}
+ FROM ${source}
+ ${clientIdentityApply('[NIN]',"CASE [Market Name] WHEN 'EGX' THEN 1 WHEN 'ADX' THEN 3 WHEN 'DFM' THEN 4 WHEN 'KWT' THEN 7 WHEN 'NASDAQ' THEN 9 WHEN 'MSM' THEN 10 WHEN 'OMAN' THEN 10 WHEN 'QSE' THEN 11 WHEN 'KSA' THEN 14 WHEN 'GDR' THEN 2 WHEN 'NILE' THEN 18 ELSE TRY_CONVERT(int,[Market Name]) END",quoteIdentityDatabase(ordersDatabase()))} WHERE ${predicates.join(' AND ')}
  ORDER BY [OrderDate] DESC,[Broker],[NIN],[Bloomberg],[Direction],[Market Name],[Currency Code],[Internal System],[DollarRate],[Total Amount Local Currency],[Total Amount USD],[quantity];`);
  if(result.recordset.length>CLIENT_ANALYSIS_LIMIT)throw new AppError(422,`More than ${CLIENT_ANALYSIS_LIMIT.toLocaleString()} matching analysis records. Narrow the date range or filters before viewing or exporting.`);
  const text=(value:unknown)=>value==null?'':String(value).trim();
@@ -90,6 +92,6 @@ export async function findClientAnalysisRecords(filters:ClientAnalysisFilters,sa
  return result.recordset.map(row=>{
   const direction=text(row.direction).toLowerCase();if(direction!=='buy'&&direction!=='sell')throw new AppError(503,'The analysis view returned an unsupported direction. Expected Buy or Sell.');
   const date=row.orderDate instanceof Date?row.orderDate:new Date(text(row.orderDate));if(!Number.isFinite(date.getTime()))throw new AppError(503,'The analysis view returned an invalid order date.');
-  return {orderDate:date.toISOString().slice(0,10),broker:text(row.broker),bloomberg:text(row.bloomberg),direction:direction==='buy'?'Buy':'Sell',nin:text(row.nin),market:text(row.market),currency:text(row.currency),dollarRate:row.dollarRate==null?null:numeric(row.dollarRate),system:text(row.system),localAmount:numeric(row.localAmount),usdAmount:row.usdAmount==null?null:numeric(row.usdAmount),quantity:numeric(row.quantity)};
+  return {clientName:row.clientName==null?null:text(row.clientName),orderDate:date.toISOString().slice(0,10),broker:text(row.broker),bloomberg:text(row.bloomberg),direction:direction==='buy'?'Buy':'Sell',nin:text(row.nin),market:text(row.market),currency:text(row.currency),dollarRate:row.dollarRate==null?null:numeric(row.dollarRate),system:text(row.system),localAmount:numeric(row.localAmount),usdAmount:row.usdAmount==null?null:numeric(row.usdAmount),quantity:numeric(row.quantity)};
  });
 }

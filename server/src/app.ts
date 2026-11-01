@@ -1,3 +1,4 @@
+import {etIdentitiesRouter} from './routes/etIdentities';
 import { serviceMonitorRouter } from './routes/serviceMonitor';
 import { atdlAnalysisRouter } from './routes/atdlAnalysis';
 
@@ -58,6 +59,7 @@ export function createApp() {
   app.use('/api/screens', ordersRouter);
   app.use('/api/screens', forceCancelRouter);
   app.use('/api/screens', portalApisRouter);
+  app.use('/api/screens', etIdentitiesRouter);
   app.use('/api/screens', analysisRouter);
   app.use('/api/screens', brokerClientAnalysisRouter);
   app.use('/api/screens', atdlAnalysisRouter);

@@ -4,7 +4,7 @@ export interface AtdlFilters {
   isin:string; bloomberg:string; codeType:string; mapping:string; conversion:string; search:string; minUsd:string; maxUsd:string;
 }
 export type AtdlTab='details'|'brokers'|'securities'|'markets'|'accounts'|'daily';
-export interface AtdlRow {
+export interface AtdlRow {clientName?:string|null;
   buyQuantity?:number|null;sellQuantity?:number|null;shortSellQuantity?:number|null;netQuantity?:number|null;direction?:'Buy'|'Sell'|'Short sell'|null;
   accountKey?:string;id:string; orderDate?:string; broker?:string; currency?:string; accessCode?:string; tradingCode?:string;
   market?:string; isin?:string; bloomberg?:string; codeType?:string; mapping?:string; conversion?:string;
