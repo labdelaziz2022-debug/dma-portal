@@ -149,3 +149,31 @@ replay/restart/concurrency guards, disk-failure safety, pinned DNS/TLS and bound
 unknown outcomes. Browser fixtures cover manual URL save/cancel, explicit POST
 confirmation, partial action results, HTTP 200 with reason 3, raw response download
 and no automatic retries. All outbound tests use mocks. Production SQL and cancellation APIs were not contacted.
+
+
+## Eligible-order filters and hub scope
+
+The reference endpoint now returns hubs, brokers and markets derived from the same
+eligible order joins and predicates as the preview: Active, executed quantity different
+from order quantity, DMA-enabled market and all four required identifier types. Hubs
+come from live `DMA.B2BHubs.Name` via `DMA.B2BBrokers.B2BHubID`; no Reuters/Bloomberg IDs
+or broker relationships are invented. Filter counts contain no client accounts or FIX data.
+
+The screen cascades **hub → brokers with eligible orders → their markets**. Changing an
+upstream selection clears downstream choices and invalidates the displayed payload.
+Each level supports an explicit Select all choice. Broker and market choices must still
+be made explicitly; empty/missing required selections never mean All. All hubs includes
+orders without an assigned hub; named hub choices match their exact configured ID.
+
+GET `/force-cancel/orders` and POST `/force-cancel/send` accept `hubId` (optional for
+backward compatibility, defaults to `all`), `brokerId` and `marketId`. Each is a validated
+positive SQL int string or the explicit value `all`. SQL parameters remain bound, and
+Saudi scope restrictions apply even to All requests. Existing single-broker/single-market
+requests continue working. Reference availability is capped at 50,000 combinations with
+an explicit error rather than partial options; previews remain limited to 5,000 orders.
+
+POST review includes the selected hub/broker/market scope. The server reruns eligibility
+with that exact scope and requires the entire reviewed order-ID set to match before
+sending. All selection does not change admin permissions, action IDs, saved endpoint
+validation, response handling, no-retry behavior or replay protection. Filters are a
+snapshot; no production query/post is performed by tests or during development here.

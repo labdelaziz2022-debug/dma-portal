@@ -3,7 +3,7 @@ import { requireScreen } from '../middleware/requireScreen';
 import { canSeeSaudiIb12, requireAuthenticatedUser, reportNinResolver } from '../lib/entitlements';
 import { AppError, forbidden } from '../lib/errors';
 import { cancelSubmission, getForceCancelDelivery } from '../lib/forceCancelDelivery';
-import { forceCancelId, forceCancelReference, findForceCancelOrders } from '../db/forceCancelRepository';
+import { forceCancelSelection, forceCancelReference, findForceCancelOrders } from '../db/forceCancelRepository';
 import { asOrdersDatabaseError } from '../db/ordersRepository';
 
 export const forceCancelRouter=Router();
@@ -21,22 +21,22 @@ forceCancelRouter.put('/force-cancel/configuration',requireScreen('orders'),requ
 forceCancelRouter.post('/force-cancel/send',requireScreen('orders'),requireScreen('access-control'),async(req,res,next)=>{
   try{
     const user=cancellationAdmin(req);if(!postingEnabled())throw forbidden('Cancellation API posting is disabled on the backend. Copy JSON remains available.');
-    const input=cancelSubmission(req.body),broker=forceCancelId(input.brokerId),market=forceCancelId(input.marketId);
-    const result=await getForceCancelDelivery().send(input,user.userId,async()=> (await findForceCancelOrders(broker,market,!canSeeSaudiIb12(user))).map(row=>row.orderID));
+    const input=cancelSubmission(req.body),broker=forceCancelSelection(input.brokerId),market=forceCancelSelection(input.marketId),hub=forceCancelSelection(input.hubId===undefined?'all':input.hubId);
+    const result=await getForceCancelDelivery().send(input,user.userId,async()=> (await findForceCancelOrders(broker,market,!canSeeSaudiIb12(user),hub)).map(row=>row.orderID));
     console.info(JSON.stringify({event:'force_cancel_submission',actor:user.userId,attemptId:result.attemptId,count:result.submittedCount,outcome:result.outcome,httpStatus:result.httpStatus}));
     res.setHeader('Cache-Control','no-store');res.json(result);
   }catch(error){next(error instanceof AppError?error:new AppError(503,'Cancellation submission could not be completed. Check its outcome before submitting again; no automatic retry was attempted.'));}
 });
 forceCancelRouter.get('/force-cancel/reference',requireScreen('orders'),async(req,res,next)=>{
-  try{const user=requireAuthenticatedUser(req);res.json({data:[await forceCancelReference(!canSeeSaudiIb12(user))]});}
+  try{const user=requireAuthenticatedUser(req);res.setHeader('Cache-Control','no-store');res.json({data:[await forceCancelReference(!canSeeSaudiIb12(user))]});}
   catch(error){next(error instanceof AppError?error:asOrdersDatabaseError(error));}
 });
 forceCancelRouter.get('/force-cancel/orders',requireScreen('orders'),async(req,res,next)=>{
   try{
-    const user=requireAuthenticatedUser(req),brokerId=forceCancelId(req.query.brokerId),marketId=forceCancelId(req.query.marketId);
-    const rows=await findForceCancelOrders(brokerId,marketId,!canSeeSaudiIb12(user));
+    const user=requireAuthenticatedUser(req),brokerId=forceCancelSelection(req.query.brokerId),marketId=forceCancelSelection(req.query.marketId),hubId=forceCancelSelection(req.query.hubId===undefined?'all':req.query.hubId);
+    const rows=await findForceCancelOrders(brokerId,marketId,!canSeeSaudiIb12(user),hubId);
     const resolveAccount=reportNinResolver(user,user.entitlements.canRevealNin,'orders');
     const data=rows.map(row=>({...row,account:resolveAccount(row.account??'').value,newOrderFIXMessage:user.entitlements.canRevealNin?row.newOrderFIXMessage:null}));
-    res.setHeader('Cache-Control','no-store');res.json({data,totalCount:data.length,brokerId,marketId,lastUpdatedUtc:new Date().toISOString(),rawFixAvailable:user.entitlements.canRevealNin});
+    res.setHeader('Cache-Control','no-store');res.json({data,totalCount:data.length,brokerId,marketId,hubId,lastUpdatedUtc:new Date().toISOString(),rawFixAvailable:user.entitlements.canRevealNin});
   }catch(error){next(error instanceof AppError?error:asOrdersDatabaseError(error));}
 });

@@ -2,3 +2,18 @@
 
 .force-cancel-results pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
 .force-cancel-filters input,.force-cancel-response-search input{box-sizing:border-box;width:100%;min-height:40px;padding:10px;border:1px solid #bdcfdc;border-radius:7px;background:#fff;color:#17364b}.force-cancel-delivery>.force-cancel-filters{background:#f5f9fc}.force-cancel-post{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:20px 0;padding:16px;background:#fff8e8;border:1px solid #eed8a1;border-radius:10px}.force-cancel-post>span{font-size:12px;color:#735c22}.force-cancel-response{margin-top:24px;padding-top:22px;border-top:1px solid #d8e4ec}.force-cancel-response>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px}.force-cancel-response>p{overflow-wrap:anywhere}.force-cancel-response-search{display:grid;gap:7px;max-width:480px;font-size:13px;margin:18px 0}.force-cancel-response>.data-table{width:100%;margin:16px 0}
+.force-cancel-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:18px; align-items:end; background:linear-gradient(135deg,#fff,#f6fafc); }
+.force-cancel-filter-heading { grid-column:1/-1; display:flex; gap:12px; align-items:flex-start; border-bottom:1px solid #dce7ef; padding-bottom:14px; }
+.force-cancel-filter-heading>svg { width:22px; height:22px; color:#08776f; margin-top:3px; }
+.force-cancel-filter-heading h2 { margin:0 0 6px; }
+.force-cancel-filter-heading p { margin:0; font-size:14px; line-height:1.6; color:#526b7f; }
+.force-cancel-filters label { min-width:0; font-size:15px; font-weight:600; color:#354d63; }
+.force-cancel-filters label small { font-size:13px; color:#587386; font-weight:500; }
+.force-cancel-filter-note { grid-column:1/-1; margin:0; font-size:14px; color:#486578; line-height:1.6; }
+.force-cancel-filters select { width:100%; }
+.force-cancel-filter-heading .portal-action-icon { flex-basis:22px; }
+.force-cancel-results>header>div:last-child { flex-wrap:wrap; }
+.force-cancel-http-status { max-width:100%; overflow:auto; margin:16px 0; }
+.force-cancel-http-status>.data-table { min-width:0; width:100%; table-layout:fixed; }
+.force-cancel-http-status :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
+.force-cancel-pagination { flex-wrap:wrap; }

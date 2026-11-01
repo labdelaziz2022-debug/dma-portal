@@ -1,6 +1,6 @@
 /* Portal-wide reading scale. Operational pages retain their data and interaction styles. */
 :root {
-  --font-body:"Inter","Segoe UI",Arial,sans-serif;
+  --font-body:"Open Sans","Segoe UI",Arial,sans-serif;
   --font-sans:var(--font-body);
   --font-serif:var(--font-body);
   --portal-text:#21334b;

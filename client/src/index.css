@@ -1,7 +1,7 @@
-@import "@fontsource/inter/400.css";
-@import "@fontsource/inter/500.css";
-@import "@fontsource/inter/600.css";
-@import "@fontsource/inter/700.css";
+@import "@fontsource/open-sans/latin-400.css";
+@import "@fontsource/open-sans/latin-500.css";
+@import "@fontsource/open-sans/latin-600.css";
+@import "@fontsource/open-sans/latin-700.css";
 
 :root {
   --navy-950: #052b20;
@@ -28,8 +28,8 @@
   --coral: #db5f5b;
   --coral-bg: #ffebea;
 
-  --font-serif: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", monospace;
 
   --radius: 16px;
@@ -7332,7 +7332,7 @@ kbd {
 
 /* Readability and available-width layout. */
 :root {
-  --font-sans: "Segoe UI", Arial, "Inter", sans-serif;
+  --font-sans: "Open Sans", "Segoe UI", Arial, sans-serif;
   --font-serif: var(--font-sans);
   --sidebar-width: 240px;
   --text-secondary: #465e53;

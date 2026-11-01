@@ -1,3 +1,4 @@
+import {ActionIcon} from './ActionIcon';
 import { DataFreshness } from "./DataFreshness";
 import { useId, useState, type ReactNode } from 'react';
 import { exportWorkspaceRows } from '../lib/workspaceExport';
@@ -17,12 +18,12 @@ const descriptions:Record<string,string>={
 };
 
 export function OperationsHeader({title,lastUpdatedUtc,isRefreshing,onRefresh,children,error}:{title:string;lastUpdatedUtc:string|null|undefined;isRefreshing:boolean;onRefresh:()=>void;children?:ReactNode;error?:boolean}) {
- return <header className="operations-header"><div className="operations-header__main"><div className="operations-header__identity"><span className="workspace-eyebrow">Operations workspace</span><h1>{title}</h1>{descriptions[title]&&<p>{descriptions[title]}</p>}</div><div className="operations-header__refresh"><DataFreshness screenTitle={title} updatedAtUtc={lastUpdatedUtc} fetching={isRefreshing} error={error}/><button type="button" className="btn btn--secondary" onClick={onRefresh} disabled={isRefreshing} aria-busy={isRefreshing}>{isRefreshing?'Refreshing…':'↻ Refresh'}</button></div></div>{children}</header>;
+ return <header className="operations-header"><div className="operations-header__main"><div className="operations-header__identity"><span className="workspace-eyebrow">Operations workspace</span><h1>{title}</h1>{descriptions[title]&&<p>{descriptions[title]}</p>}</div><div className="operations-header__refresh"><DataFreshness screenTitle={title} updatedAtUtc={lastUpdatedUtc} fetching={isRefreshing} error={error}/><button type="button" className="btn btn--secondary" onClick={onRefresh} disabled={isRefreshing} aria-busy={isRefreshing}><ActionIcon name="refresh"/>{isRefreshing?'Refreshing…':'Refresh'}</button></div></div>{children}</header>;
 }
 /** Collapsing preserves mounted controls, draft values and active filters. */
 export function ActiveFilterSummary({filters,onReset}:{filters:readonly string[];onReset?:()=>void}) {
  if(!filters.length)return null;
- return <div className="portal-active-filters" aria-label="Applied filters"><span>Applied</span>{filters.map((value,index)=><span className="portal-filter-value" key={`${value}:${index}`} title={value}>{value}</span>)}{onReset&&<button type="button" className="btn btn--ghost" onClick={onReset}>Clear filters</button>}</div>;
+ return <div className="portal-active-filters" aria-label="Applied filters"><span>Applied</span>{filters.map((value,index)=><span className="portal-filter-value" key={`${value}:${index}`} title={value}>{value}</span>)}{onReset&&<button type="button" className="btn btn--ghost" onClick={onReset}><ActionIcon name="clear"/>Clear filters</button>}</div>;
 }
 export function OperationsFilters({children,label='Filters',count,active=[],onReset}:{children:ReactNode;label?:string;count?:number;active?:readonly string[];onReset?:()=>void}){
  const id=useId();const [open,setOpen]=useState(true);
@@ -35,5 +36,5 @@ export function OperationsExport({rows,filename,label='Export loaded results'}:{
  const [excluded,setExcluded]=useState<string[]>([]);
  const columns=[...new Set(rows.flatMap(row=>Object.keys(row)))];
  const selected=columns.filter(key=>!excluded.includes(key));
- return <div className="workspace-export-options"><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {selected.length}</summary><fieldset><legend>Choose CSV columns</legend>{columns.map(key=><label key={key}><input type="checkbox" checked={!excluded.includes(key)} onChange={event=>setExcluded(current=>event.target.checked?current.filter(item=>item!==key):[...current,key])}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button className="btn btn--ghost" onClick={()=>setExcluded([])}>Select all</button></fieldset></details><button type="button" className="btn btn--secondary" disabled={!rows.length||!selected.length} onClick={()=>exportWorkspaceRows(filename,rows,selected)}>{label}</button></div>;
+ return <div className="workspace-export-options"><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {selected.length}</summary><fieldset><legend>Choose CSV columns</legend>{columns.map(key=><label key={key}><input type="checkbox" checked={!excluded.includes(key)} onChange={event=>setExcluded(current=>event.target.checked?current.filter(item=>item!==key):[...current,key])}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button className="btn btn--ghost" onClick={()=>setExcluded([])}>Select all</button></fieldset></details><button type="button" className="btn btn--secondary" disabled={!rows.length||!selected.length} onClick={()=>exportWorkspaceRows(filename,rows,selected)}><ActionIcon name="download"/>{label}</button></div>;
 }
