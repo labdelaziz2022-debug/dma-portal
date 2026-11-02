@@ -10,8 +10,9 @@
       s.SecurityID AS securityId,
       oss.NameE AS orderType,
       h.Name AS hubName,
-      b.Code AS b2bBroker,etBroker.internationalBrokerName,etBroker.adviserName,
+      b.Code AS b2bBroker,etBroker.internationalBrokerId,etBroker.internationalBrokerName,etBroker.adviserName,
       CASE WHEN @ShowClientNames=1 THEN etClient.clientName END AS clientName,
+      CASE WHEN @ShowClientNames=1 THEN etClientKey.clientId END AS clientId,
       localBroker.Code AS localBrokerCode,
       o.RequestAccountCode AS account,
       o.Quantity AS quantity,
@@ -76,7 +77,8 @@
       FROM {{REFERENCE_DATABASE}}.dma.SecurityCodes sc
       WHERE sc.SecurityID = o.SecurityID
     ) codes
-    OUTER APPLY(SELECT CASE WHEN COUNT(*)=1 THEN MAX(ib.name) END AS internationalBrokerName,
+    OUTER APPLY(SELECT CASE WHEN COUNT(*)=1 THEN MAX(mapping.AccountsBrokerID) END AS internationalBrokerId,
+      CASE WHEN COUNT(*)=1 THEN MAX(ib.name) END AS internationalBrokerName,
       CASE WHEN COUNT(*)=1 THEN MAX(adv.name) END AS adviserName
       FROM (SELECT DISTINCT B2BBrokerID,AccountsBrokerID,AccountsAdviserID FROM {{ET_DATABASE}}.dbo.ETB2bbrokers WHERE Code COLLATE DATABASE_DEFAULT=b.Code COLLATE DATABASE_DEFAULT) mapping
       OUTER APPLY(SELECT CASE WHEN COUNT(DISTINCT NameE)=1 THEN MIN(NameE) END name FROM {{ET_DATABASE}}.dbo.ETAccountsBrokers WHERE AccountsBrokerID=mapping.AccountsBrokerID) ib

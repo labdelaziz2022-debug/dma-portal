@@ -413,7 +413,7 @@ ordersRouter.get('/orders', requireScreen('orders'), async (req, res, next) => {
       const hasMore = offset + result.rows.length < result.totalCount;
       res.json({
         ...buildEnvelope({
-          data: result.rows.map(row=>({...row,clientName:user.entitlements.canRevealNin?row.clientName:''})),
+          data: result.rows.map(row=>({...row,clientName:user.entitlements.canRevealNin?row.clientName:'',clientId:user.entitlements.canRevealNin?row.clientId:null})),
           hasMore,
           totalCount: result.totalCount,
           appliedScope: {

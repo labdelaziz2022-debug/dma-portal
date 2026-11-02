@@ -68,6 +68,7 @@ export interface SqlOrderRow {
   localBrokerCode: string | null;
   account: string;
   clientName: string;
+  clientId?:number|null;internationalBrokerId?:number|null;
   internationalBrokerName?:string|null;adviserName?:string|null;
   market: string;
   stock: string;
@@ -171,6 +172,8 @@ function mapOrder(row: UnknownRow): SqlOrderRow {
     localBrokerCode: nullableText(row.localBrokerCode),
     account: textValue(row.account, '—'),
     clientName: textValue(row.clientName),
+    clientId:row.clientId==null?null:numberValue(row.clientId),
+    internationalBrokerId:row.internationalBrokerId==null?null:numberValue(row.internationalBrokerId),
     internationalBrokerName: nullableText(row.internationalBrokerName),
     adviserName: nullableText(row.adviserName),
     market: marketCodeOf(marketId),
@@ -344,7 +347,7 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
       s.SecurityID AS securityId,
       oss.NameE AS orderType,
       h.Name AS hubName,
-      b.Code AS b2bBroker,etClient.clientName AS clientName,etBroker.internationalBrokerName,etBroker.adviserName,
+      b.Code AS b2bBroker,etClient.clientName AS clientName,etClientKey.clientId,etBroker.internationalBrokerId,etBroker.internationalBrokerName,etBroker.adviserName,
       localBroker.Code AS localBrokerCode,
       o.RequestAccountCode AS account,
       o.Quantity AS quantity,

@@ -1,3 +1,4 @@
+import {OrderIdentity} from '../components/OrderIdentity';
 import {OrderApiFixMessages} from '../components/OrderApiFixMessages';
 import {escapeCsvCell as csvCell} from "../lib/csv";
 import { DataFreshness } from "../components/DataFreshness";
@@ -5,6 +6,7 @@ import { MonitoringColumnEditor, useMonitoringColumns } from "../components/Moni
 import { useAuth } from "../context/AuthContext";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "./OrdersPage.filters.css";
+import "./OrdersPage.detail.css";
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -413,6 +415,7 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
       </div>
 
       <div className="order-execution-panel__body">
+        <div className="order-execution-overview">
         <aside className="order-security-card">
           <div className="order-security-card__heading">
             <span>Order context</span>
@@ -425,7 +428,8 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
             <div><dt>ISIN</dt><dd className="mono">{order.isin ?? "—"}</dd></div>
             <div><dt>Exchange symbol</dt><dd className="mono">{order.exchangeSymbol ?? "—"}</dd></div>
             <div><dt>Bloomberg</dt><dd className="mono">{order.bloombergCode ?? "—"}</dd></div>
-            <div><dt>End client</dt><dd>{order.clientName||"—"}</dd></div>
+            <div><dt>End client</dt><dd><OrderIdentity id={order.clientId} name={order.clientName} kind="Client"/></dd></div>
+            <div><dt>International broker</dt><dd><OrderIdentity id={order.internationalBrokerId} name={order.internationalBrokerName} kind="IB"/></dd></div>
             <div><dt>Request account</dt><dd className="mono">{order.account}</dd></div>
             <div><dt>B2B broker</dt><dd className="mono">{order.b2bBroker}</dd></div>
             <div><dt>Local broker</dt><dd className="mono">{order.localBrokerCode ?? "—"}</dd></div>
@@ -498,8 +502,9 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
             </div>
           )}
         </div>
+        </div>
+        <OrderApiFixMessages orderId={orderId} source={source} orderTime={order.orderTime}/>
       </div>
-      <OrderApiFixMessages orderId={orderId} source={source} orderTime={order.orderTime}/>
     </section>
   );
 }
@@ -733,8 +738,8 @@ export function OrdersPage() {
 
   const columns = useMemo<ColumnDef<OrderRow>[]>(
     () => [
-      {key:"clientName",label:"End client",render:row=>row.clientName||"—"},
-      {key:"internationalBrokerName",label:"International broker",render:row=>row.internationalBrokerName||"—"},
+      {key:"clientName",label:"End client",render:row=><OrderIdentity id={row.clientId} name={row.clientName} kind="Client"/>},
+      {key:"internationalBrokerName",label:"International broker",render:row=><OrderIdentity id={row.internationalBrokerId} name={row.internationalBrokerName} kind="IB"/>},
       {key:"adviserName",label:"Adviser",render:row=>row.adviserName||"—"},
       {
         key: "orderId",

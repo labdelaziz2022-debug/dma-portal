@@ -133,7 +133,7 @@ export interface OverviewData {
 // 2. DMA orders
 // ---------------------------------------------------------------------------
 
-export interface OrderRow {internationalBrokerName?:string|null;adviserName?:string|null;
+export interface OrderRow {clientId?:number|null;internationalBrokerId?:number|null;internationalBrokerName?:string|null;adviserName?:string|null;
   orderId: string;
   marketId: number;
   securityId: number;
