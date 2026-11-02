@@ -10,6 +10,9 @@ async function checkDependencies():Promise<void>{
     ...['ETclients','ETB2bbrokers','ETAccountsBrokers','ETAccountsAdvisers'].map(name=>`${etDatabase()}.dbo.${name}`)
   ];
   const pool=await getSqlPool(ordersDatabase());
+  const context=await pool.request().query<{server:string;database:string}>(`SELECT CONVERT(nvarchar(128), SERVERPROPERTY('ServerName')) AS server, DB_NAME() AS [database];`);
+  const connection=context.recordset[0];
+  console.error(JSON.stringify({event:'orders_dependency_connection',server:connection?.server,database:connection?.database,identityDatabase:etDatabase()}));
   for(const object of objects){
     try{await pool.request().query(`SELECT TOP (0) * FROM ${object};`);}
     catch(error){
@@ -19,7 +22,7 @@ async function checkDependencies():Promise<void>{
       logOperationalError('orders_dependency_check_failed',error);
     }
   }
-  console.error('Check the reported object on the configured SQL listener using the portal Windows identity. SQL_CLIENTS_LOCAL_DATABASE defaults to BS; its four ET tables must be accessible through that listener.');
+  console.error('Compare orders_dependency_connection with the SSMS server/database. The four ET tables must be accessible through this connection using the portal Windows identity. Windows environment settings take precedence over server/.env; the Windows setup launcher also uses its saved SqlServer setting. No data was changed.');
 }
 async function main(): Promise<void> {
   try {

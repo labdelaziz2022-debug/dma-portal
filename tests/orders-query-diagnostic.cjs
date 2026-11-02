@@ -11,11 +11,12 @@ const load=require('./helpers/load-ts.cjs');
    'dotenv/config':{},
    '../lib/logging':{logOperationalError:(event)=>events.push(event)},
    '../db/ordersRepository':{findOrders:async()=>{throw Object.assign(new Error('SECRET CONNECTION DETAIL'),{number:208});}},
-   '../db/sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request:()=>({query:async sql=>{queries.push(sql);if(sql.includes('.dbo.ETclients'))throw Object.assign(new Error('SECRET DATA'),{number:208});}})}),closeSqlPools:async()=>finish()}
+   '../db/sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request:()=>({query:async sql=>{queries.push(sql);if(sql.includes('.dbo.ETclients'))throw Object.assign(new Error('SECRET DATA'),{number:208});return {recordset:[{server:'actual-listener',database:'DMA'}]};}})}),closeSqlPools:async()=>finish()}
   });
   await closed;
-  assert.equal(queries.length,19);
-  assert(queries.every(sql=>/^SELECT TOP \(0\) \* FROM \[[A-Za-z0-9_]+\]\.(dma|dbo)\.\w+;$/.test(sql)));
+  assert.equal(queries.length,20);
+  assert(queries.slice(1).every(sql=>/^SELECT TOP \(0\) \* FROM \[[A-Za-z0-9_]+\]\.(dma|dbo)\.\w+;$/.test(sql)));
+  assert(lines.some(line=>line.includes('"server":"actual-listener"')));
   assert(lines.some(line=>line.includes('Orders dependency unavailable: [BS].dbo.ETclients')));
   assert(!lines.join('\n').includes('SECRET'));
   assert(events.includes('orders_dependency_check_failed'));
