@@ -2,6 +2,13 @@
 
 ## Read-only sources
 
+The main reporting server is now `UAE-DMADBN01`. The Windows Start launcher backs up
+its saved local configuration before migrating the former `EFG-DMADB02` / `EFGDMADB-AG`
+target. The Node SQL launch profiles make the same migration. Other explicit custom
+servers remain configurable. Existing standalone processes must be restarted; direct
+server-only commands still use their configured `SQL_SERVER` environment setting.
+No database records are inserted by this migration.
+
 The four operator-created tables are read from `BS.dbo` on the portal's DMA reporting
 SQL Server connection: `ETclients`, `ETB2bbrokers`, `ETAccountsBrokers` and
 `ETAccountsAdvisers`. `SQL_CLIENTS_LOCAL_DATABASE` overrides the database name (default

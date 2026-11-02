@@ -42,10 +42,12 @@ try {
         $portalServer = ''
         $sqlDriver = 'ODBC Driver 18 for SQL Server'
         $domain = $env:USERDOMAIN
-        $sqlServer = $env:SQL_SERVER
+        $sqlServer = 'UAE-DMADBN01'
+        if ($env:SQL_SERVER) { $sqlServer = $env:SQL_SERVER }
         $database = 'DMA'
         $folder = Join-Path $env:LOCALAPPDATA 'DMA-Portal\certificates\ad'
         if ($old) { $server=$old.AdServer; $domain=$old.AdDomain; $baseDn=$old.AdBaseDn; $sqlServer=$old.SqlServer; $database=$old.SqlDatabase; $folder=$old.CertificateFolder }
+        if ($sqlServer -and $sqlServer.Trim() -in @('EFG-DMADB02','EFGDMADB-AG')) { $sqlServer = 'UAE-DMADBN01' }
         if ($old.SqlTrustServerCertificate -eq $true) { $trustSql = 'yes' }
         if ($old.PortalDatabase) { $portalDb = $old.PortalDatabase }
         if ($old.PortalServer) { $portalServer = $old.PortalServer }
@@ -89,6 +91,14 @@ try {
     } else {
         if (-not (Test-Path -LiteralPath $configPath)) { throw 'Run Install-DMA-Portal.bat first.' }
         $settings = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+        # Approved reporting-server move. Preserve all other local settings and
+        # separately configured portal/ATDL servers.
+        if ($settings.SqlServer -and $settings.SqlServer.Trim() -in @('EFG-DMADB02','EFGDMADB-AG')) {
+            Copy-Item -LiteralPath $configPath -Destination "$configPath.before-uae-migration.bak" -ErrorAction Stop
+            $settings.SqlServer = 'UAE-DMADBN01'
+            $settings | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
+            Write-Host 'Main reporting SQL server updated to UAE-DMADBN01.'
+        }
         foreach ($field in @('AdServer','AdDomain','AdBaseDn','SqlServer','SqlDatabase','CertificateFolder')) {
             if ([string]::IsNullOrWhiteSpace($settings.$field)) { throw "Missing $field. Run Install again." }
         }
