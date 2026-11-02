@@ -137,6 +137,7 @@ export function AccessControlPage() {
           void groupsQuery.refetch();
         }}
       />
+      {(section==='permissions'||section==='groups')&&<p className="et-storage-note" role="note">Screen-permission edits and manual broker groups currently use process memory and reset when this service restarts. Automatic broker groups are read from BS. Other portal settings have separate storage; this notice does not change access permissions.</p>}
 
       <p className="access-intro">Manage who can open each screen, configure monitoring alerts and organize broker groups.</p>
       <nav className="access-sections" aria-label="Access Control sections">

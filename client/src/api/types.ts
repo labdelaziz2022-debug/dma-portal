@@ -530,7 +530,7 @@ export interface TopSecurityRow {
   executedQuantity: number;
 }
 
-export interface AnalysisBaseRow {accountCode?:string|null;clientName?:string|null;internationalBrokerName?:string|null;adviserName?:string|null;
+export interface AnalysisBaseRow {accountsBrokerId?:number|null;accountsAdviserId?:number|null;accountCode?:string|null;clientName?:string|null;internationalBrokerName?:string|null;adviserName?:string|null;
   broker:string; rawB2BrokerCode:string; b2bBrokerId:number;
   bloomberg:string; securityId:number; direction:'Buy'|'Sell';
   marketName:string; marketId:number; currencyCode:string;

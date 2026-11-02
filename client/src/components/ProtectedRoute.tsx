@@ -1,3 +1,4 @@
+import {LoadingSkeleton} from './LoadingSkeleton';
 import { LdapLogin } from "./LdapLogin";
 import { AdminLogin } from "./AdminLogin";
 import type { ReactNode } from "react";
@@ -19,6 +20,8 @@ interface ProtectedRouteProps {
 export function ProtectedRoute({ screen, children }: ProtectedRouteProps) {
   const location = useLocation();
   const { user, authMode, signIn, isSwitchingRole, switchRole } = useAuth();
+
+  if(authMode==='loading')return <section className="portal-session-loading" aria-label="Restoring session" aria-busy="true"><p role="status">Restoring your workspace…</p><LoadingSkeleton rows={3}/></section>;
 
   if (!user) {
     return (
@@ -43,7 +46,7 @@ export function ProtectedRoute({ screen, children }: ProtectedRouteProps) {
             <button
               type="button"
               className="btn btn--primary welcome-state__primary"
-              disabled={isSwitchingRole || authMode === "loading"}
+              disabled={isSwitchingRole}
               onClick={() => void (authMode === "demo" ? switchRole("admin@dma.local") : signIn())}
             >
               {isSwitchingRole ? <><span className="spinner" aria-hidden="true" /> Opening workspace…</> : <>{authMode === "demo" ? "Enter demo workspace" : "Sign in with Active Directory"} <span aria-hidden="true">→</span></>}

@@ -126,7 +126,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   },[queryClient]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ authMode, signInAdmin, signIn, signOut: signOutCompany, user, token, isSwitchingRole, switchError, switchRole }),
+    // Do not mount screen queries from cached identity before /auth/me restores
+    // the session and clears the previous cache. Otherwise an active query can
+    // lose its cache entry during restoration and remain in a pending state.
+    () => ({ authMode, signInAdmin, signIn, signOut: signOutCompany, user:authMode==='loading'?null:user, token:authMode==='loading'?null:token, isSwitchingRole, switchError, switchRole }),
     [authMode, user, token, isSwitchingRole, switchError, switchRole, signInAdmin, signIn],
   );
 

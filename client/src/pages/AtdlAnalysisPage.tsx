@@ -1,3 +1,5 @@
+import {FilterDraftNotice} from '../components/FilterDraftNotice';
+import {AnalysisSourceLinks} from '../components/AnalysisSourceLinks';
 import {brokerReportingDay} from '../lib/brokerAnalysisPeriod';
 import {AnalysisInsightCards,AnalysisBreakdown,AnalysisContext} from '../components/AnalysisWorkspace';
 import {ActiveFilterSummary} from '../components/OperationsWorkspace';
@@ -66,7 +68,8 @@ export function AtdlAnalysisPage() {
   return <div className="atdl-page operations-workspace">
     <ScreenHeader title="ATDL Trade Analysis" lastUpdatedUtc={report?.lastUpdatedUtc} isRefreshing={query.isFetching} onRefresh={()=>{setRefresh(value=>value+1);setSelected(new Set());}}/>
     <p className="atdl-intro">Executed activity from PostTrade · Order-date basis · Bloomberg resolved from ISIN · Latest-reference USD valuation</p>
-    <form className="atdl-filters" onSubmit={apply}>
+    <AnalysisSourceLinks/>
+      <form className="atdl-filters" onSubmit={apply}>
       <div className="atdl-filter-main">
         <label>From date<input type="date" value={draft.fromDate} onChange={e=>setDraft({...draft,fromDate:e.target.value})} required/></label>
         <label>To date<input type="date" value={draft.toDate} onChange={e=>setDraft({...draft,toDate:e.target.value})} required/></label>
@@ -82,6 +85,7 @@ export function AtdlAnalysisPage() {
         <label>USD conversion<select aria-label="Filter by USD conversion" value={draft.conversion} onChange={e=>setDraft({...draft,conversion:e.target.value})}><option value="">All conversions</option><option value="converted">Converted</option><option value="missing-rate">Missing rate</option><option value="stale-rate">Stale rate</option></select></label>
       </div></details>
       <small>Source fields use exact matches. Bloomberg and search use partial matches across the matching dataset. Account-code search requires reveal permission.</small>
+    <FilterDraftNotice draft={draft} applied={applied}/>
     </form>
     {formError&&<p className="atdl-warning" role="alert">{formError}</p>}
     {query.isError&&<ErrorBanner message={query.error instanceof Error?query.error.message:'ATDL could not be loaded.'} onRetry={()=>void query.refetch()}/>}
@@ -92,7 +96,7 @@ export function AtdlAnalysisPage() {
       </div>
       {report.warnings.length>0&&<div className="atdl-warning" role="status">{report.warnings.map(warning=><p key={warning}>{warning}</p>)}</div>}
       <AnalysisContext from={applied.fromDate} to={applied.toDate} count={report.summary.groups} basis="Order date · latest cached FX" identity={canRevealAccounts?'Full account codes · authorized access':'Masked · restricted access'}/>
-      <ActiveFilterSummary filters={Object.entries(applied).filter(([key,value])=>value&&!['fromDate','toDate'].includes(key)).map(([key,value])=>['accessCode','tradingCode','account'].includes(key)?`${labels[key]} filter active`:`${labels[key]??key}: ${value}`)} onReset={()=>{const next=defaults();setDraft(next);setApplied(next);resetPage();}}/>
+      <ActiveFilterSummary filters={Object.entries(applied).filter(([key,value])=>value&&!['fromDate','toDate'].includes(key)).map(([key,value])=>['accessCode','tradingCode','account'].includes(key)?`${labels[key]} filter active`:`${labels[key]??key}: ${value}`)} onRemove={index=>{const key=Object.entries(applied).filter(([key,value])=>value&&!['fromDate','toDate'].includes(key))[index][0];setApplied(current=>({...current,[key]:''}));setDraft(current=>({...current,[key]:''}));resetPage();}} onReset={()=>{const next=defaults();setDraft(next);setApplied(next);resetPage();}}/>
       {applied.account&&<button type="button" className="btn btn--secondary" onClick={()=>{const next={...applied,account:''};setDraft(next);setApplied(next);resetPage();}}>Clear account-pair drill-down ×</button>}
       <div className="analysis-flow"><span><strong>1. Overview</strong> Compare orders, quantity and covered USD.</span><span><strong>2. Explore</strong> Select a broker or date to narrow activity.</span><span><strong>3. Reconcile</strong> Review mapping and rate exceptions before exporting.</span></div>
       <div className="analysis-quality-actions" aria-label="Reference exception shortcuts">{(['missing','ambiguous'] as const).map(mapping=><button type="button" key={mapping} onClick={()=>{const next={...applied,mapping};setDraft(next);setApplied(next);switchTab('details');}}>Review {mapping} Bloomberg mappings ↗</button>)}<button type="button" onClick={()=>{const next={...applied,conversion:'missing-rate'};setDraft(next);setApplied(next);switchTab('details');}}>Review missing currency rates ↗</button><button type="button" onClick={()=>{const next={...applied,conversion:'stale-rate'};setDraft(next);setApplied(next);switchTab('details');}}>Review stale rates ↗</button></div>

@@ -1,3 +1,6 @@
+import {ActiveFilterSummary} from '../components/OperationsWorkspace';
+import {FilterDraftNotice} from '../components/FilterDraftNotice';
+import {AnalysisSourceLinks} from '../components/AnalysisSourceLinks';
 import {brokerReportingDay,brokerPeriodDates,type BrokerAnalysisPeriod} from '../lib/brokerAnalysisPeriod';
 import {useLocation,useNavigate} from 'react-router-dom';
 import {AnalysisInsightCards,AnalysisBreakdown,AnalysisContext} from '../components/AnalysisWorkspace';
@@ -58,8 +61,10 @@ export function BrokerClientAnalysisPage({initialPeriod='today'}:{initialPeriod?
  }
  const setFilter=(key:keyof ClientAnalysisFilters,value:string)=>setDraft(current=>({...current,[key]:value}));
  const switchTab=(next:AnalysisTab)=>{setTab(next);setSortKey(next==='trades'?'orderDate':'grossUsd');setSortDirection('desc');setPage(1);setSelected(new Set());};
+ const filterChips=Object.entries(applied).filter(([key,value])=>value&&!['fromDate','toDate'].includes(key));
  return <div className="bca-page">
   <ScreenHeader title={period==='historical'?'Broker & Client Analysis · Historical':'Broker & Client Analysis'} lastUpdatedUtc={report?.lastUpdatedUtc} isRefreshing={query.isFetching} onRefresh={()=>{setSelected(new Set());setRefresh(Date.now());}}/>
+  <AnalysisSourceLinks/>
   <p className="bca-subtitle">Which clients executed in which securities, through which brokers? Compare buy/sell activity across markets.</p>
   <div className="bca-period-tabs" role="tablist" aria-label="Reporting period">{(['today','historical'] as const).map(value=><button type="button" key={value} role="tab" aria-selected={period===value} onClick={()=>{if(value===period)return;navigate(value==='historical'?'/broker-client-analysis/historical':'/broker-client-analysis',{state:{analysisFilters:{...storedApplied,...brokerPeriodDates(value),client:''}}});}}>{value==='today'?'Today':'Historical'}</button>)}<span>{period==='today'?'Today only · Cairo reporting date':'Choose a past date range · up to 366 days'}</span></div>
   <form className="bca-filters" onSubmit={apply}>
@@ -77,7 +82,9 @@ export function BrokerClientAnalysisPage({initialPeriod='today'}:{initialPeriod?
     <label>Internal system<input list="bca-systems" value={draft.system} onChange={e=>setFilter('system',e.target.value)} placeholder="All systems"/><datalist id="bca-systems">{report?.options.systems.map(value=><option key={value} value={value}/>)}</datalist></label>
     <label>Minimum record USD<input type="number" min="0" step="any" value={draft.minUsd} onChange={e=>setFilter('minUsd',e.target.value)} placeholder="No minimum"/></label>
    </div></details>
-  </form>
+  <FilterDraftNotice draft={draft} applied={applied}/>
+    </form>
+  <ActiveFilterSummary filters={filterChips.map(([key,value])=>['nin','client'].includes(key)?`${key==='nin'?'NIN':'Client profile'} filter active`:`${key}: ${value}`)} onRemove={index=>{const key=filterChips[index][0];setApplied(current=>({...current,[key]:''}));setDraft(current=>({...current,[key]:''}));setPage(1);setSelected(new Set());setClientKey('');}} onReset={()=>{const next=defaults(period);setDraft(next);setApplied(next);setPage(1);setSelected(new Set());setClientKey('');}}/>
   <div className="bca-scope"><span>{applied.fromDate} – {applied.toDate}</span>{(['broker','market','side','security','currency','system','minUsd'] as const).filter(key=>applied[key]).map(key=><span key={key}>{analysisColumnLabel(key)}: {applied[key]}</span>)}{applied.nin&&<span>NIN filter active</span>}{clientKey&&<button className="btn btn--ghost" onClick={closeProfile}>Close client profile ×</button>}{applied.client&&<button className="btn btn--ghost" onClick={()=>{setApplied(current=>({...current,client:''}));setPage(1);setSelected(new Set());}}>Clear client drill-down ×</button>}</div>
   {period==='historical'&&report&&!report.data.length&&!report.historicalSourceConfigured&&<p className="routing-notice">The shared reporting view returned no historical records for this range. If this view retains only today, configure the historical reporting source to retrieve older dates.</p>}{formError&&<ErrorBanner message={formError}/>}{query.error&&<ErrorBanner message={query.error instanceof Error?query.error.message:'Analysis could not be loaded.'} onRetry={()=>void query.refetch()}/>}{exportError&&<ErrorBanner message={exportError}/>}{report?.warnings.map(warning=><p className="routing-notice" key={warning}>{warning}</p>)}
   <section className="bca-kpis" aria-label="All matching execution totals">{[['Executed value · USD',usd(summary?.grossUsd)],['Active NINs',summary?formatNumber(summary.clients):'—'],['Securities traded',summary?formatNumber(summary.securities):'—'],['Active brokers',summary?formatNumber(summary.brokers):'—'],['Executed quantity',summary?formatNumber(summary.quantity):'—']].map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong></article>)}</section>

@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import type { ReactNode } from "react";
-import { ROUTE_DEFS } from "../routeConfig";
+import { ROUTE_DEFS, NAV_GROUPS } from "../routeConfig";
 import { useAuth } from "../context/AuthContext";
 import { canAccessScreen } from "../lib/permissions";
 import type { ScreenKey } from "../api/types";
@@ -43,13 +43,15 @@ export function Sidebar({ isOpen, onNavigate, collapsed = false }: SidebarProps)
           <p className="sidebar__brand-title">DMA Control</p>
         </div>
       </div>
-      {!collapsed && <p className="sidebar__section-label">Workspace</p>}
+      <div className="sidebar__groups">
+      {NAV_GROUPS.map(group=>{const links=group.paths.flatMap(path=>items.filter(item=>item.path===path));return links.length>0&&<section key={group.label} className="sidebar__group" aria-label={group.label}>
+      {!collapsed&&<h2 className="sidebar__group-title">{group.label}</h2>}
       <ul className="sidebar__list">
-        {items.map((item) => (
+        {links.map((item) => (
           <li key={item.path}>
             <NavLink
               to={item.path}
-              end={item.path === "/" || item.path === "/broker-client-analysis"}
+              end={item.path === "/" || item.path === "/broker-client-analysis" || item.path === "/router"}
               onClick={onNavigate}
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
@@ -64,7 +66,8 @@ export function Sidebar({ isOpen, onNavigate, collapsed = false }: SidebarProps)
             </NavLink>
           </li>
         ))}
-      </ul>
+      </ul></section>;})}
+      </div>
       <div className="sidebar__footer">
         <div className="sidebar__secure-state">
           <span className="sidebar__live-dot" aria-hidden="true" />

@@ -21,9 +21,9 @@ export function OperationsHeader({title,lastUpdatedUtc,isRefreshing,onRefresh,ch
  return <header className="operations-header"><div className="operations-header__main"><div className="operations-header__identity"><span className="workspace-eyebrow">Operations workspace</span><h1>{title}</h1>{descriptions[title]&&<p>{descriptions[title]}</p>}</div><div className="operations-header__refresh"><DataFreshness screenTitle={title} updatedAtUtc={lastUpdatedUtc} fetching={isRefreshing} error={error}/><button type="button" className="btn btn--secondary" onClick={onRefresh} disabled={isRefreshing} aria-busy={isRefreshing}><ActionIcon name="refresh"/>{isRefreshing?'Refreshing…':'Refresh'}</button></div></div>{children}</header>;
 }
 /** Collapsing preserves mounted controls, draft values and active filters. */
-export function ActiveFilterSummary({filters,onReset}:{filters:readonly string[];onReset?:()=>void}) {
+export function ActiveFilterSummary({filters,onReset,onRemove}:{filters:readonly string[];onReset?:()=>void;onRemove?:(index:number)=>void}) {
  if(!filters.length)return null;
- return <div className="portal-active-filters" aria-label="Applied filters"><span>Applied</span>{filters.map((value,index)=><span className="portal-filter-value" key={`${value}:${index}`} title={value}>{value}</span>)}{onReset&&<button type="button" className="btn btn--ghost" onClick={onReset}><ActionIcon name="clear"/>Clear filters</button>}</div>;
+ return <div className="portal-active-filters" aria-label="Applied filters"><span>Applied</span>{filters.map((value,index)=><span className="portal-filter-value" key={`${value}:${index}`} title={value}>{value}{onRemove&&<button type="button" className="portal-filter-remove" aria-label={`Remove ${value}`} onClick={()=>onRemove(index)}>×</button>}</span>)}{onReset&&<button type="button" className="btn btn--ghost" onClick={onReset}><ActionIcon name="clear"/>Clear filters</button>}</div>;
 }
 export function OperationsFilters({children,label='Filters',count,active=[],onReset}:{children:ReactNode;label?:string;count?:number;active?:readonly string[];onReset?:()=>void}){
  const id=useId();const [open,setOpen]=useState(true);

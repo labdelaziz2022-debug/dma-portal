@@ -60,3 +60,8 @@ See [architecture/security review](PORTAL_ARCHITECTURE_SECURITY_REVIEW.md) for c
   shared broker-parent lookup/search; read-only automatic IB and IB+adviser groups beside
   manual groups. Broker & Client view adviser mapping is skipped until raw codes exist.
   See [ET identity rules and deployment prerequisites](ET_IDENTITY_LOOKUPS.md).
+
+- Applied desktop design: grouped navigation and scoped controls preserve Home; DMA
+  flow lenses aggregate all returned matching records before paging/export, with
+  source-safe adviser/account identities and explicit data quality. Session
+  restoration gates initial screen queries. See [implementation details](ET_PORTAL_DESIGN_IMPLEMENTATION.md).

@@ -1,6 +1,8 @@
 # ET Portal — proposed experience
 
-**Design review only. The portal application is unchanged. All mockup figures, names and states are synthetic.**
+**Original design proposal. All mockup figures, names and states are synthetic.**
+
+The approved UI and supported analytics have since been implemented, with the Home dashboard excluded. See the [implementation and verification report](../ET_PORTAL_DESIGN_IMPLEMENTATION.md). These mockups remain a separate design artifact.
 
 [Full screen-by-screen review and analysis roadmap](ET_PORTAL_REVIEW.md) · [Interactive desktop mockup](et-portal-mockup.html) · [Review verification](review-verification.json)
 

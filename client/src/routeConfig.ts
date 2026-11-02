@@ -29,3 +29,13 @@ export const ROUTE_DEFS: RouteDef[] = [
   { screen: "securities", path: "/securities", label: "DMA Securities", icon: "◉" },
   { screen: "access-control", path: "/access-control", label: "Access Control", icon: "⚿" },
 ];
+
+/** Task-based navigation; URLs and screen permissions remain the route contract. */
+export const NAV_GROUPS = [
+  {label:'Operations',paths:['/','/orders','/force-cancel','/monitoring','/tasks','/investigation']},
+  {label:'Analytics',paths:['/analysis','/broker-client-analysis','/broker-client-analysis/historical','/atdl-analysis','/performance']},
+  {label:'Connectivity & routing',paths:['/router','/fix-parser','/service-monitoring']},
+  {label:'Reference data',paths:['/b2broker','/local-brokers','/securities','/codes']},
+  {label:'Administration',paths:['/access-control','/service-management']},
+] as const;
+export function navigationCategory(path:string){const route=[...ROUTE_DEFS].sort((a,b)=>b.path.length-a.path.length).find(item=>path===item.path||(item.path!=='/'&&path.startsWith(item.path+'/')));return NAV_GROUPS.find(group=>group.paths.some(value=>value===route?.path))?.label??'Workspace';}

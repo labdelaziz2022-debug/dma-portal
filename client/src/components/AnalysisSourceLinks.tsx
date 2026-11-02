@@ -1,0 +1,2 @@
+import {NavLink} from 'react-router-dom';
+export function AnalysisSourceLinks(){return <nav className="et-period-source-links" aria-label="Analysis report sources"><NavLink to="/analysis">DMA Trade Analysis</NavLink><NavLink to="/broker-client-analysis">Broker & Client</NavLink><NavLink to="/atdl-analysis">ATDL Trade Analysis</NavLink><span className="basis">Separate datasets · date and FX bases shown per report</span></nav>;}

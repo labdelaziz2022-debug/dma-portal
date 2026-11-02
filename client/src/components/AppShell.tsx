@@ -6,7 +6,7 @@ import { RoleSwitcher } from "./RoleSwitcher";
 import { AlertBell, AlertEdgeFlash } from "./AlertBell";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { ErrorBanner } from "./ErrorBanner";
-import { ROUTE_DEFS } from "../routeConfig";
+import { ROUTE_DEFS, navigationCategory } from "../routeConfig";
 import { GlobalSearch, InvestigationShortcut, SavedViewsMenu } from "./WorkspaceTools";
 
 const SIDEBAR_COLLAPSED_KEY = "dma-portal.ui.sidebarCollapsed";
@@ -50,7 +50,7 @@ export function AppShell() {
 
   useEffect(()=>{if(location.pathname==='/router'||location.pathname.startsWith('/router/')){window.scrollTo({top:0,left:0,behavior:'instant'});const content=document.getElementById('main-content');if(content)content.scrollLeft=0;}},[location.pathname]);
 
-  const currentRoute = ROUTE_DEFS.find((route) =>
+  const currentRoute = [...ROUTE_DEFS].sort((a,b)=>b.path.length-a.path.length).find((route) =>
     location.pathname === route.path || (route.path !== "/" && location.pathname.startsWith(route.path)),
   );
   const currentTitle=location.pathname==='/router/rules'?'Routing Rules':location.pathname==='/router/brokers'?'B2B Brokers':currentRoute?.label??'Control center';
@@ -115,7 +115,8 @@ export function AppShell() {
           <RoleSwitcher />
         </div>
         <ServiceAlertBanner />
-        <main className="app-shell__content" id="main-content" tabIndex={-1}>
+        <main className={`app-shell__content${location.pathname!=='/'?' et-modern-content':''}`} id="main-content" tabIndex={-1}>
+          {location.pathname!=='/'&&<div className="et-workspace-breadcrumb" aria-label="Workspace category"><span>{navigationCategory(location.pathname)}</span><span aria-hidden="true">/</span><strong>{currentTitle}</strong></div>}
           {saveError && <ErrorBanner message={saveError} />}
           <Outlet />
         </main>

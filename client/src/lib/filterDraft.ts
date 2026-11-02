@@ -1,0 +1,1 @@
+export function filterDraftChanged(draft:object,applied:object){const a=draft as Record<string,unknown>,b=applied as Record<string,unknown>;return [...new Set([...Object.keys(a),...Object.keys(b)])].some(key=>JSON.stringify(a[key])!==JSON.stringify(b[key]));}
