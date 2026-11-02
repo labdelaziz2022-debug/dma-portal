@@ -12,15 +12,15 @@ assert.throws(()=>assertLocalAdminPassword({Authentication__SuperAdmin__InitialP
 assertLocalAdminPassword({Authentication__SuperAdmin__InitialPassword:'superadmin12',Authentication__SuperAdmin__AllowLocalTestPassword:'true'});
 assert.throws(()=>assertLocalAdminPassword({Authentication__SuperAdmin__InitialPassword:'other-short',Authentication__SuperAdmin__AllowLocalTestPassword:'true'}),/passphrase/);
 assert.throws(()=>localSqlEnvironment({...settings,SQL_SERVER:''},'win32'),/SQL_SERVER/);
-for(const SQL_SERVER of ['EFG-DMADB02','efgdmadb-ag',' EFG-DMADB02 ']){
+for(const SQL_SERVER of ['EFG-DMADB02','efgdmadb-ag',' EFG-DMADB02 ','UAE-DMADBN01','uae-dmadbn02']){
  const moved=localSqlEnvironment({...settings,SQL_SERVER},'win32');
- assert.equal(moved.SQL_SERVER,'UAE-DMADBN01');
+ assert.equal(moved.SQL_SERVER,'EFGDMADB-DAG.UAE.EFG-Hermes.local');
  assert.equal(moved.SQL_CLIENTS_LOCAL_DATABASE,'BS');
  assert.equal(moved.SQL_TRUST_SERVER_CERTIFICATE,'false');
 }
-assert.equal(localSqlEnvironment({...settings,SQL_SERVER:'UAE-DMADBN01'},'win32').SQL_SERVER,'UAE-DMADBN01');
+assert.equal(localSqlEnvironment({...settings,SQL_SERVER:'EFGDMADB-DAG.UAE.EFG-Hermes.local'},'win32').SQL_SERVER,'EFGDMADB-DAG.UAE.EFG-Hermes.local');
 const fs=require('node:fs');
 const setup=fs.readFileSync('scripts/Setup-LocalPortal.ps1','utf8');
-assert(setup.includes('$settings.SqlServer = \'UAE-DMADBN01\''));
-assert(setup.indexOf('before-uae-migration.bak')<setup.indexOf("$settings.SqlServer = 'UAE-DMADBN01'"));
+assert(setup.includes('$settings.SqlServer = \'EFGDMADB-DAG.UAE.EFG-Hermes.local\''));
+assert(setup.indexOf('before-dag-migration.bak')<setup.indexOf("$settings.SqlServer = 'EFGDMADB-DAG.UAE.EFG-Hermes.local'"));
 console.log('Passed: approved reporting-server migration, saved-settings backup and existing custom-server/security settings retained.');

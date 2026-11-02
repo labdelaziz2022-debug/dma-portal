@@ -2,9 +2,9 @@
 
 ## Read-only sources
 
-The main reporting server is now `UAE-DMADBN01`. The Windows Start launcher backs up
+The main reporting server is `EFGDMADB-DAG.UAE.EFG-Hermes.local`, the operator-confirmed working SQL address. The Windows Start launcher backs up
 its saved local configuration before migrating the former `EFG-DMADB02` / `EFGDMADB-AG`
-target. The Node SQL launch profiles make the same migration. Other explicit custom
+target, including the intermediate `UAE-DMADBN01` / `UAE-DMADBN02` node settings. BS remains on the same connection used by the working Orders query. The Node SQL launch profiles make the same migration. Other explicit custom
 servers remain configurable. Existing standalone processes must be restarted; direct
 server-only commands still use their configured `SQL_SERVER` environment setting.
 No database records are inserted by this migration.
