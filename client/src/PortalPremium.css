@@ -1,0 +1,35 @@
+/* Shared interaction language for the operations portal. */
+.app-shell .et-modern-content .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;transition:background .16s,border-color .16s,box-shadow .16s,transform .16s;text-decoration:none;cursor:pointer}
+.app-shell .et-modern-content .btn--primary{background:linear-gradient(135deg,#087f78,#08635f);border-color:#08746e;box-shadow:0 3px 8px #08635f20}
+.app-shell .et-modern-content .btn--primary:hover:not(:disabled){background:#065d58;box-shadow:0 5px 14px #08635f30;transform:translateY(-1px)}
+.app-shell .et-modern-content .btn--secondary:hover:not(:disabled),.app-shell .et-modern-content .btn--ghost:hover:not(:disabled){background:#edf6f5;border-color:#a8cfca;color:#075f59}
+.app-shell .et-modern-content .btn:active:not(:disabled){transform:translateY(1px);box-shadow:none}
+.app-shell .et-modern-content button:disabled{cursor:not-allowed;opacity:.5}
+.app-shell .et-modern-content :is(input,select,textarea):focus-visible{outline:2px solid #0b8279;outline-offset:2px;box-shadow:0 0 0 4px #0b827912}
+.portal-search-field{display:flex;flex-direction:column;gap:7px;min-width:0}
+.portal-search-field__control{display:flex;align-items:center;gap:10px;background:#f8fbfc;border:1px solid #c9dce3;border-radius:11px;padding:0 12px;min-height:46px;transition:box-shadow .16s,border-color .16s}
+.portal-search-field__control:focus-within{border-color:#087f78;box-shadow:0 0 0 4px #087f7812;background:white}
+.portal-search-field__control svg{width:19px;height:19px;fill:none;stroke:#607e8d;stroke-width:1.8;flex-shrink:0}
+.app-shell .et-modern-content .portal-search-field__control input{background:transparent;border:0;box-shadow:none;outline:none;flex:1;width:100%;min-height:44px;padding:8px 0}
+.portal-search-field__control button{border:0;border-radius:6px;background:#e7efef;color:#42616c;width:28px;height:28px;font-size:20px;cursor:pointer}
+.portal-search-field__hint{font-size:12px;color:#637e8d;line-height:1.5}
+.orders-eyebrow{font-size:10px;font-weight:750;letter-spacing:.14em;color:#087f78}
+.orders-subtitle{margin:7px 0 0;color:#6b8290;font-size:14px}
+.app-shell .et-modern-content .orders-filter-panel{border-radius:16px;padding:20px;box-shadow:0 6px 24px #193b5006;border-color:#dce7eb}
+.app-shell .et-modern-content .orders-filter-panel__main{display:grid;grid-template-columns:minmax(260px,2fr) repeat(4,minmax(130px,1fr));gap:14px;align-items:start}
+.orders-filter-panel__main>.portal-search-field{grid-column:span 2}
+.orders-filter-panel__main>.orders-filter-field{min-width:0}
+.orders-filter-panel__main .orders-filter-field :is(input,select){width:100%;min-height:44px}
+.orders-filter-panel__main .orders-filter-field>span{display:block;font-size:12px;font-weight:600;color:#637e8d;margin-bottom:7px}
+.app-shell .et-modern-content .orders-filter-panel__apply{min-height:44px;align-self:end}
+.orders-filter-panel__toggle{min-height:44px;align-self:end}
+.orders-filter-panel__heading{flex-wrap:wrap;gap:16px;margin-bottom:20px}
+.orders-filter-panel__heading-actions{flex-wrap:wrap}
+.app-shell .et-modern-content .orders-summary__card{border-radius:13px;border:1px solid #dce7eb;background:linear-gradient(145deg,white,#f9fcfc);box-shadow:0 3px 12px #193b5004}
+.orders-date-error{background:#fff4ed;color:#9a4622;padding:12px 16px;border-radius:10px;border:1px solid #f0ceb7}
+.orders-execution-context,.order-execution-context{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding:16px 20px;border-bottom:1px solid #deeaed;color:#355668;font-size:13px}
+.order-execution-context b{display:block;color:#728894;font-size:11px;margin-bottom:5px}
+.app-shell .et-modern-content .order-force-cancel{min-height:30px;padding:5px 10px;font-size:12px;color:#ad433a;border-color:#e8c9c5;background:#fff8f7}
+@media(max-width:1100px){.app-shell .et-modern-content .orders-filter-panel__main{grid-template-columns:repeat(3,minmax(140px,1fr))}.orders-filter-panel__main>.portal-search-field{grid-column:1/-1}}
+@media(max-width:640px){.app-shell .et-modern-content .orders-filter-panel__main{grid-template-columns:1fr}.orders-filter-panel__main>.portal-search-field{grid-column:auto}.app-shell .et-modern-content .orders-filter-panel{padding:14px}.orders-workspace-header{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.app-shell .et-modern-content .btn{transition:none;transform:none!important}}

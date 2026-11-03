@@ -1,3 +1,5 @@
+import { exactOrderDay, validOrderPeriod } from '../lib/orderPeriod';
+import { SearchField } from '../components/SearchField';
 import {OrderIdentity} from '../components/OrderIdentity';
 import {OrderApiFixMessages} from '../components/OrderApiFixMessages';
 import {escapeCsvCell as csvCell} from "../lib/csv";
@@ -222,6 +224,11 @@ function filtersFromSearchParams(params: URLSearchParams): OrdersFilters {
   ] as const satisfies readonly Exclude<keyof OrdersFilters, "source">[];
   const next = { ...base };
   next.source = params.get("source") === "historical" ? "historical" : "today";
+  if (next.source === "historical") Object.assign(next, historicalUtcRange());
+  for (const key of ["fromUtc", "toUtc"] as const) {
+    const value = params.get(key);
+    if (value && Number.isFinite(Date.parse(value))) next[key] = new Date(value).toISOString();
+  }
   const writable = next as unknown as Record<string, string>;
   for (const key of keys) {
     const value = params.get(key);
@@ -384,6 +391,7 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
         <div className="order-execution-panel__statuses">
           <Badge tone={toneForStatus(order.orderStatus)}>{order.orderStatus}</Badge>
           <span className="order-fix-status">FIX {order.fixStatus}</span>
+          {source === "today" && order.executedQuantity < order.quantity && <Link className="btn btn--secondary order-force-cancel" to={`/force-cancel?orderId=${encodeURIComponent(orderId)}`} title="Review eligibility and cancellation destination for this order">Force cancel ↗</Link>}
           <Link className="btn btn--secondary" to={`/orders/${encodeURIComponent(orderId)}/journey?source=${source}`}>Full journey ↗</Link>
           <button type="button" className="btn btn--secondary" disabled={pinned} onClick={() => void pinItem({ kind: "order", title: `Order #${orderId}`, subtitle: `${order.bloombergCode ?? order.stock} · ${order.b2bBroker} · ${order.orderStatus}`, path: `/orders/${encodeURIComponent(orderId)}/journey?source=${source}`, metadata: { orderId, broker: order.b2bBroker, market: order.market } })}>
             {pinned ? "✓ Pinned" : "+ Pin to case"}
@@ -414,6 +422,12 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
         </div>
       </div>
 
+      <div className="order-execution-context">
+        <span><b>Stock</b> {order.stock || "Unavailable"}</span><span><b>Hub</b> {order.hubName || "Unavailable"}</span>
+        <span><b>Adviser</b> {order.adviserName || "Unavailable"}</span><span><b>Expiry term</b> {order.orderExpiryTerm || "Unavailable"}</span>
+        <span><b>Expiry date</b> {order.expiryDate ? formatCairoDateTime(order.expiryDate) : "Not specified"}</span><span><b>Execution term</b> {order.executionTerm || "Unavailable"}</span>
+        <span><b>Reuters ID</b> {order.reutersId || "Unavailable"}</span>
+      </div>
       <div className="order-execution-panel__body">
         <div className="order-execution-overview">
         <aside className="order-security-card">
@@ -522,6 +536,8 @@ export function OrdersPage() {
     setPage(1);
     setExpandedRowId(null);
   }, [initialFilters]);
+  const [archiveDateMode, setArchiveDateMode] = useState<"exact" | "range">(initialFilters.toUtc === new Date(Date.parse(initialFilters.fromUtc.slice(0,10) + "T00:00:00.000Z") + 86400000).toISOString() && initialFilters.fromUtc.endsWith("T00:00:00.000Z") ? "exact" : "range");
+  const [dateError, setDateError] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -561,6 +577,7 @@ export function OrdersPage() {
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       const liveFilters = {
+        search: draft.search,
         orderId: draft.orderId,
         orderIdMode: draft.orderIdMode,
         orderDate: draft.orderDate,
@@ -599,6 +616,7 @@ export function OrdersPage() {
     return () => window.clearTimeout(timeout);
   }, [
     applied,
+    draft.search,
     draft.orderId,
     draft.orderIdMode,
     draft.orderDate,
@@ -949,7 +967,7 @@ export function OrdersPage() {
       },
       {
         key: "status",
-        label: "Status",
+        label: "Order status",
         filter: (
           <OrderColumnFilter label="Order status" mode={draft.statusMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, statusMode: mode as OrderSelectFilterMode }))}><select
             className="order-column-filter"
@@ -981,6 +999,11 @@ export function OrdersPage() {
   });
 
   function applyFilters() {
+    if (!validOrderPeriod(draft.fromUtc, draft.toUtc, draft.source)) {
+      setDateError(`Choose a valid period of up to ${draft.source === "historical" ? 31 : 7} days. The end must follow the start.`);
+      return;
+    }
+    setDateError("");
     setApplied(draft);
     setPage(1);
     setExpandedRowId(null);
@@ -996,6 +1019,8 @@ export function OrdersPage() {
 
   function changeSource(source: OrdersFilters["source"]) {
     const range = source === "historical" ? historicalUtcRange() : recentUtcRange();
+    setArchiveDateMode("exact");
+    setDateError("");
     const next = { ...draft, source, ...range, orderDate: "" };
     setDraft(next);
     setApplied(next);
@@ -1027,7 +1052,7 @@ export function OrdersPage() {
   return (
     <div className="orders-page">
       <header className="orders-workspace-header">
-        <h1>DMA Orders</h1>
+        <div><span className="orders-eyebrow">TRADING OPERATIONS</span><h1>DMA Orders</h1><p className="orders-subtitle">Find, inspect and manage every order from one workspace.</p></div>
         <div className="orders-workspace-header__actions">
           <DataFreshness screenTitle="DMA Orders" updatedAtUtc={lastPage?.lastUpdatedUtc} fetching={listQuery.isFetching||isManualRefreshing} error={listQuery.isError||!!refreshError}/>
           <span className="orders-refresh-status">{refreshConfig.enabled ? `● Auto refresh · ${refreshConfig.intervalMinutes}m` : "Auto refresh off"}</span>
@@ -1036,6 +1061,7 @@ export function OrdersPage() {
         </div>
       </header>
 
+      {dateError && <p role="alert" className="orders-date-error">{dateError}</p>}
       <form
         className="orders-filter-panel"
         onSubmit={(event) => {
@@ -1046,7 +1072,7 @@ export function OrdersPage() {
         <div className="orders-filter-panel__heading">
           <div className="orders-source-switch" role="tablist" aria-label="Order data source">
             <button type="button" role="tab" aria-selected={draft.source === "today"} className={draft.source === "today" ? "is-active" : ""} onClick={() => changeSource("today")}><strong>Live</strong><span>DMA · up to 7 days</span></button>
-            <button type="button" role="tab" aria-selected={draft.source === "historical"} className={draft.source === "historical" ? "is-active" : ""} onClick={() => changeSource("historical")}><strong>Historical</strong><span>Arch_dma · up to 31 days</span></button>
+            <button type="button" role="tab" aria-selected={draft.source === "historical"} className={draft.source === "historical" ? "is-active" : ""} onClick={() => changeSource("historical")}><strong>Historical</strong><span>Arch_dma · exact date or range</span></button>
           </div>
           <div className="orders-filter-panel__heading-actions">
             <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
@@ -1061,23 +1087,23 @@ export function OrdersPage() {
         </div>
 
         <div className="orders-filter-panel__main">
-          <label className="orders-filter-search">
-            <span className="sr-only">Global order search</span>
-            <i aria-hidden="true">⌕</i>
-            <input
-              value={draft.search}
-              onChange={(event) => setDraft({ ...draft, search: event.target.value })}
-              placeholder="Search order ID, broker, account, security…"
-            />
-          </label>
-          <label className="orders-filter-field">
-            <span>From · UTC</span>
-            <input type="datetime-local" value={toUtcInputValue(draft.fromUtc)} onChange={(event) => setDraft({ ...draft, fromUtc: fromUtcInputValue(event.target.value) })} />
-          </label>
-          <label className="orders-filter-field">
-            <span>To · UTC</span>
-            <input type="datetime-local" value={toUtcInputValue(draft.toUtc)} onChange={(event) => setDraft({ ...draft, toUtc: fromUtcInputValue(event.target.value) })} />
-          </label>
+          <SearchField label="Global order search" value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} placeholder="Order ID, broker, account or security…" hint="Search updates automatically · combine with filters below" />
+          {draft.source === "historical" && <label className="orders-filter-field"><span>Archive period</span><select value={archiveDateMode} onChange={event => {
+            const mode = event.target.value as "exact" | "range";
+            setArchiveDateMode(mode);
+            if (mode === "exact") {
+              const date = draft.fromUtc.slice(0, 10);
+              setDraft(current => ({ ...current, ...exactOrderDay(date), orderDate: "" }));
+            }
+          }}><option value="exact">Exact date</option><option value="range">Date range</option></select></label>}
+          {draft.source === "historical" && archiveDateMode === "exact" ? <label className="orders-filter-field"><span>Archive date · UTC</span><input required type="date" value={draft.fromUtc.slice(0, 10)} onChange={event => {
+            const date = event.target.value;
+            if (!date) return;
+            setDraft(current => ({ ...current, ...exactOrderDay(date), orderDate: "" }));
+          }} /></label> : <>
+          <label className="orders-filter-field"><span>From · UTC</span><input required type="datetime-local" value={toUtcInputValue(draft.fromUtc)} onChange={event => setDraft({ ...draft, fromUtc: fromUtcInputValue(event.target.value) })} /></label>
+          <label className="orders-filter-field"><span>To · UTC · exclusive</span><input required type="datetime-local" value={toUtcInputValue(draft.toUtc)} onChange={event => setDraft({ ...draft, toUtc: fromUtcInputValue(event.target.value) })} /></label>
+          </>}
           <label className="orders-filter-field">
             <span>Market</span>
             <select value={draft.marketId} onChange={(event) => setDraft({ ...draft, marketId: event.target.value })}>
@@ -1092,7 +1118,7 @@ export function OrdersPage() {
               {scope?.statuses.map((status) => <option key={status.orderStatusId} value={status.name}>{status.name}</option>)}
             </select>
           </label>
-          <button type="submit" className="btn btn--primary orders-filter-panel__apply">Apply</button>
+          <button type="submit" className="btn btn--primary orders-filter-panel__apply">Search orders</button>
           <button
             type="button"
             className={`orders-filter-panel__toggle${advancedOpen ? " is-open" : ""}`}

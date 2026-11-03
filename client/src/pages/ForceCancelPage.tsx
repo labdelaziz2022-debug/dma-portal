@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import { ActionIcon } from '../components/ActionIcon';
 import {forceCancelScopeMatches,forceCancelOptions,type ForceCancelAvailability,type ForceCancelScope} from '../lib/forceCancelFilters';
@@ -16,8 +17,10 @@ interface Result {data:Order[];totalCount:number;lastUpdatedUtc:string;rawFixAva
 interface Reference {availability:ForceCancelAvailability[];hubs:{id:number;name:string}[];brokers:{id:number;code:string}[];markets:{id:number;name:string}[]}
 export function ForceCancelPage(){
   const {user}=useAuth();
+  const [searchParams] = useSearchParams();
+  const requestedOrderId = searchParams.get("orderId") ?? "";
   const brokerDirectory=useBrokerIdentities(),[brokerSearch,setBrokerSearch]=useState('');
-  const [draft,setDraft]=useState<ForceCancelScope>({hubId:'all',brokerId:'',marketId:'',selectionMode:'batch',orderId:''}),[applied,setApplied]=useState<typeof draft|null>(null);
+  const [draft,setDraft]=useState<ForceCancelScope>({hubId:'all',brokerId:requestedOrderId?'all':'',marketId:requestedOrderId?'all':'',selectionMode:requestedOrderId?'single':'batch',orderId:requestedOrderId}),[applied,setApplied]=useState<typeof draft|null>(null);
   const [mode,setMode]=useState<ForceCancelMode>('market'),[page,setPage]=useState(0),[notice,setNotice]=useState(''),[expanded,setExpanded]=useState<string|null>(null);
   const [posting,setPosting]=useState(false);
   const [sort,setSort]=useState({key:'marketId',direction:'asc' as 'asc'|'desc'});
@@ -56,7 +59,7 @@ export function ForceCancelPage(){
     {!single&&reference.isError&&<p role="alert">{reference.error.message} <button type="button" onClick={()=>void reference.refetch()}>Retry</button></p>}
     {query.isError&&<p role="alert">{query.error.message}</p>}
     {applied&&!scopeMatches&&<p role="status">Filters changed. Find eligible orders again to prepare a payload for the new scope.</p>}
-    <div className="force-cancel-workspace"><div className="force-cancel-main"><section className="force-cancel-results force-cancel-order-panel"><h2>Eligible orders preview</h2><p>Review the matching orders and inspect the original FIX message by selecting a row.</p></section><article><span>Matching orders</span><strong>{ready?rows.length.toLocaleString():'—'}</strong></article><article><span>Destination</span><strong>{mode==='both'?'Market + client':mode==='market'?'Market':'Client'}</strong></article><article><span>Repeat performed actions</span><strong>Yes</strong><small>repeatPerformedActions: true</small></article></section>
+    <div className="force-cancel-workspace"><div className="force-cancel-main"><section className="force-cancel-results force-cancel-order-panel"><h2>Eligible orders preview</h2><p>Review the matching orders and inspect the original FIX message by selecting a row.</p></section>
     <section className="force-cancel-results force-cancel-order-results"><h2>Eligible orders</h2><p>{query.isFetching?'Loading current eligibility…':!applied?'Choose a scope and find eligible orders.':ready?`${rows.length.toLocaleString()} eligible orders · all matching pages included.`:'No current payload. Refresh the selected scope.'}</p>
       {ready&&<><DataTable columns={columns} rows={sorted.slice(page*50,(page+1)*50)} getRowId={r=>String(r.orderID)} sorting={sort} onSortChange={(key,direction)=>{setSort({key,direction});setPage(0);}} caption="Eligible active DMA orders" onRowClick={r=>setExpanded(id=>id===String(r.orderID)?null:String(r.orderID))} expandedRowId={expanded} renderExpandedRow={r=><pre>{r.newOrderFIXMessage??'Raw FIX is unavailable for this record or permission scope.'}</pre>}/>
         {!rows.length&&<p>No eligible orders match this scope. Adjust the filters above.</p>}
