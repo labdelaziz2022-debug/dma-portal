@@ -1,3 +1,4 @@
+import {assertForceCancelBroker,forceCancelOrderFilter} from './forceCancelPolicy';
 import { createHash } from 'crypto';
 import { JsonFileStore } from './jsonFile';
 import { privateDataFile } from './jsonBackup';
@@ -7,7 +8,7 @@ import { CancelDeliveryError, postCancelPayload, validateCancelEndpoint, type Ca
 type Outcome='dispatching'|'response-received'|'unknown'|'not-sent';
 interface Attempt {id:string;actor:string;hash:string;startedAtUtc:string;outcome:Outcome;httpStatus:number|null}
 interface State {version:1;endpoint:CancelEndpoint;attempts:Attempt[]}
-export interface CancelSubmission {attemptId:string;endpointRevision:number;brokerId:string;marketId:string;hubId?:string;mode:'market'|'client'|'both';orderIDs:number[]}
+export interface CancelSubmission {attemptId:string;endpointRevision:number;brokerId:string;marketId:string;hubId?:string;selectionMode?:'batch'|'single';orderId?:string;mode:'market'|'client'|'both';orderIDs:number[]}
 function parseState(raw:unknown):State{
   const state=raw as State;
   if(!state||state.version!==1||!state.endpoint||!Number.isSafeInteger(state.endpoint.revision)||state.endpoint.revision<0||!Array.isArray(state.attempts)||state.attempts.length>2000)throw Error('Invalid force-cancel API state.');
@@ -20,6 +21,9 @@ export function cancelSubmission(raw:unknown):CancelSubmission{
   const value=raw as CancelSubmission;
   if(typeof value.attemptId!=='string'||!/^[a-f\d]{32}$/.test(value.attemptId)||!Number.isSafeInteger(value.endpointRevision)||value.endpointRevision<1||!['market','client','both'].includes(value.mode))throw badRequest('Refresh the API configuration and cancellation preview.');
   if(!Array.isArray(value.orderIDs)||!value.orderIDs.length||value.orderIDs.length>5000||value.orderIDs.some(id=>!Number.isSafeInteger(id)||id<1)||new Set(value.orderIDs).size!==value.orderIDs.length)throw badRequest('Submit a complete, unique list of up to 5000 valid order IDs.');
+  assertForceCancelBroker(typeof value.brokerId==='string'&&/^\d+$/.test(value.brokerId)?Number(value.brokerId):null);
+  const orderId=forceCancelOrderFilter(value.orderId,value.selectionMode);
+  if(orderId!==null&&(value.orderIDs.length!==1||value.orderIDs[0]!==orderId))throw badRequest('A single-order request must contain exactly its reviewed order ID.');
   return value;
 }
 export class ForceCancelDelivery {

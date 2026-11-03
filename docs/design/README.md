@@ -14,6 +14,10 @@ Operations · Analytics · Connectivity & routing · Reference data · Administr
 
 The mockup demonstrates one compact filter row, optional advanced filters, applied-state indicators, consistent export scope, right-side inspectors and source-separated analytics. Existing URLs, permissions and trading rules would be preserved during implementation.
 
+## Force Cancel follow-up
+
+[Premium Force Cancel mockups — Batch and Single order](FORCE_CANCEL_PREMIUM.md). API settings live only in Access Control; B2B broker 40333 is excluded.
+
 ## Mockup gallery
 
 ### DMA analytics workspace

@@ -5,11 +5,11 @@ uses existing DMA Orders screen permission and order scope. Configuring or posti
 to the internal API additionally requires administrator/super-administrator status
 and Access Control screen permission. Existing authentication remains enforced.
 
-1. Select an existing B2B broker and DMA-enabled market from the SQL lookups.
+1. Choose **Batch orders** (hub → eligible brokers → markets) or **Single order** and enter one exact Order ID.
 2. Select **To market (3)**, **To client (4)** or **Both (3, 4)**.
 3. Find eligible orders, inspect their details and copy/download the JSON array.
-4. Optionally save the internal API URL, then choose **Review and POST to API**.
-   Confirm the broker, market, endpoint, actions and full order count.
+4. Configure the endpoint only in **Access Control → APIs & integrations → Force-cancel API**. Return to Force Cancel and choose **Review and POST to API**.
+   Confirm the saved configuration revision, scope, order IDs, actions and full count.
 5. Inspect the HTTP status, per-order action results and raw response body.
    Use **Download response** to retain the exact body.
 
@@ -62,7 +62,7 @@ snapshot, not a guarantee of current trading state. Refresh before operational u
 
 ## Manual API configuration and POST
 
-Administrators enter the exact endpoint URL in the page and save it through the
+Administrators enter the exact endpoint URL only in Access Control → APIs & integrations and save it through the
 configuration review dialog. The outbound method is **POST** and the body is the
 array above, with `Content-Type: application/json`. The frontend sends only scope,
 mode, order IDs, the saved endpoint revision and a unique submission ID to the
@@ -177,3 +177,31 @@ with that exact scope and requires the entire reviewed order-ID set to match bef
 sending. All selection does not change admin permissions, action IDs, saved endpoint
 validation, response handling, no-retry behavior or replay protection. Filters are a
 snapshot; no production query/post is performed by tests or during development here.
+
+## Protected broker and exact-order mode
+
+`B2BBrokerID = 40333` is a non-configurable cancellation exclusion. Its orders are
+excluded from reference counts/options, SQL previews and the fresh eligibility query
+used before dispatch. Explicit selection of that broker is rejected. The All path
+and single-order lookup use the same exclusion. This removes records only from the
+cancellation workflow; it does not delete trading records or hide them in DMA Orders.
+
+Single-order mode binds an exact positive safe-integer Order ID as a SQL parameter.
+It does not bypass Active/not-fully-executed status, identifiers, enabled markets,
+entitlements or the protected-broker condition. A single-mode submission must carry
+exactly that order ID and is revalidated against SQL immediately before delivery.
+Empty/invalid IDs do not become an All request. Changing mode or ID invalidates the
+old preview. Copy, download and reviewed submission use the same one-order array.
+
+Force Cancel reads only `/force-cancel/delivery-status` (configured flag, revision,
+posting-enabled flag). It contains no endpoint URL or credential reference. URL/token
+reference editing and saving are available only through the Access Control UI;
+existing server administration permissions remain enforced. Save invalidates the
+read-only status cache; revision checks reject stale previews. The operational screen
+retains response bodies, uncertainty handling and replay guards.
+
+The separate [premium mockup](design/FORCE_CANCEL_PREMIUM.md) is a design proposal.
+Its complete two-panel visual redesign is not deployed by the functional changes.
+Verification: 69 regression suites, client/server builds and lint (zero errors, 12
+existing warnings), protected-broker/single-order HTTP tests, actual UI fixture checks
+and design-only browser interaction tests. No production API cancellation was sent.

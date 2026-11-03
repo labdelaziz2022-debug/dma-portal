@@ -17,3 +17,4 @@
 .force-cancel-http-status>.data-table { min-width:0; width:100%; table-layout:fixed; }
 .force-cancel-http-status :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
 .force-cancel-pagination { flex-wrap:wrap; }
+.force-cancel-selection-mode{display:flex;gap:8px;margin:16px 0}.force-cancel-selection-mode [aria-pressed=true]{background:#e5f4ef!important;color:#087f78!important;border-color:#98cdbb!important}.force-cancel-delivery-status{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 0;font-size:13px}.force-cancel-delivery-status>a{color:#087f78}.force-cancel-info strong{display:inline-block;margin-left:8px}
