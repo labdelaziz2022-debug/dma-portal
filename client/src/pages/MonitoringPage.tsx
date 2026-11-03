@@ -1,3 +1,4 @@
+import {ApiMonitorCards} from '../components/ApiMonitorCards';
 import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import {ApiRejectedOrdersCard} from '../components/ApiRejectedOrdersCard';
 import { SearchField } from "../components/SearchField";
@@ -183,7 +184,7 @@ export function MonitoringPage() {
         <div><strong>{cards.length}</strong><span>Cards watched</span></div>
       </section>
 
-      <section className="monitor-api-section" aria-label="API monitoring"><h2>API monitoring</h2><p>API cards refresh separately. The alert inbox and database-card schedules below retain their existing behavior.</p><div className="monitor-api-grid"><ApiRejectedOrdersCard/></div></section>
+      <section className="monitor-api-section" aria-label="API monitoring"><h2>API monitoring</h2><p>API cards refresh separately. The alert inbox and database-card schedules below retain their existing behavior.</p><div className="monitor-api-grid"><ApiRejectedOrdersCard/><ApiMonitorCards/></div></section>
 
       {!compact&&<MonitoringColumnEditor view={columnView} />}
       <p className="monitor-live-status" role="status">{pollingError ? "Updates disconnected — retrying automatically" : "Live alert checks every 4 seconds"} · {cards.filter(card => card.monitoringEnabled).length}/{cards.length} monitors enabled · Card schedules use UTC</p>

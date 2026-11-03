@@ -1,3 +1,4 @@
+import {getApiMonitorCards,monitorEndpoint,monitorResponse} from '../lib/apiMonitorCards';
 import {loadClientNamesForOrders} from '../db/etClientNames';
 import {Router} from 'express';
 import {requireScreen} from '../middleware/requireScreen';
@@ -40,3 +41,9 @@ portalApisRouter.get('/monitoring/api-rejected-orders',requireScreen('monitoring
   res.setHeader('Cache-Control','no-store');res.json({configured:true,data,totalCount:data.length,reportedCount:snapshot.reportedCount,warnings,lastUpdatedUtc:snapshot.at});
  }catch(e){next(safeError(e));}
 });
+
+// Generic APIs can contain unrestricted data; custom cards are administrator-only.
+portalApisRouter.get('/monitoring/api-cards',requireScreen('monitoring'),(req,res,next)=>{try{admin(req);res.setHeader('Cache-Control','no-store');res.json({data:getApiMonitorCards().list().map(({url:_,tokenEnv:__,...card})=>card)});}catch(e){next(safeError(e));}});
+portalApisRouter.get('/portal-api-cards',requireScreen('access-control'),(req,res,next)=>{try{admin(req);res.setHeader('Cache-Control','no-store');res.json({data:getApiMonitorCards().list()});}catch(e){next(safeError(e));}});
+portalApisRouter.post('/portal-api-cards',requireScreen('access-control'),async(req,res,next)=>{try{admin(req);res.json({data:await getApiMonitorCards().save(req.body)});}catch(e){next(safeError(e));}});
+portalApisRouter.get('/monitoring/api-cards/:id',requireScreen('monitoring'),async(req,res,next)=>{try{admin(req);const card=getApiMonitorCards().get(req.params.id);if(!card.enabled)throw badRequest('This API card is disabled.');const report=await cache.getOrSet(`custom-api-card:${card.id}:${card.revision}`,5000,async()=>({...monitorResponse(await requestPortalReadApi(monitorEndpoint(card))),lastUpdatedUtc:new Date().toISOString()}));res.setHeader('Cache-Control','no-store');res.json(report);}catch(e){next(safeError(e));}});
