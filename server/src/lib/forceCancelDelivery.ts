@@ -8,7 +8,7 @@ import { CancelDeliveryError, postCancelPayload, validateCancelEndpoint, type Ca
 type Outcome='dispatching'|'response-received'|'unknown'|'not-sent';
 interface Attempt {id:string;actor:string;hash:string;startedAtUtc:string;outcome:Outcome;httpStatus:number|null}
 interface State {version:1;endpoint:CancelEndpoint;attempts:Attempt[]}
-export interface CancelSubmission {attemptId:string;endpointRevision:number;brokerId:string;marketId:string;hubId?:string;selectionMode?:'batch'|'single';orderId?:string;mode:'market'|'client'|'both';orderIDs:number[]}
+export interface CancelSubmission {attemptId:string;endpointRevision:number;brokerId:string;marketId:string;hubId?:string;securityId?:string;selectionMode?:'batch'|'single';orderId?:string;mode:'market'|'client'|'both';orderIDs:number[]}
 function parseState(raw:unknown):State{
   const state=raw as State;
   if(!state||state.version!==1||!state.endpoint||!Number.isSafeInteger(state.endpoint.revision)||state.endpoint.revision<0||!Array.isArray(state.attempts)||state.attempts.length>2000)throw Error('Invalid force-cancel API state.');
