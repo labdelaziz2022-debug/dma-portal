@@ -538,7 +538,7 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
           )}
         </div>
         </div>
-        <OrderApiFixMessages orderId={orderId} source={source} orderTime={order.orderTime}/>
+        <OrderApiFixMessages orderId={orderId} source={source} orderTime={order.orderTime} orderedQuantity={order.quantity} executedQuantity={executedQuantity}/>
       </div>
     </section>
   );

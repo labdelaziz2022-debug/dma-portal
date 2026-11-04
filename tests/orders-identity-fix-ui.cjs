@@ -8,16 +8,17 @@ let report={data:[{id:'msg1',fixMessage:'8=FIX.4.2\x0135=D\x011=ACCOUNT\x01',b2B
 const {OrderApiFixMessages}=load('client/src/components/OrderApiFixMessages.tsx',{
  '../api/screens/portalApis':{fetchOrderApiFixMessages(){throw Error('SSR must not fetch');}},
  '../context/AuthContext':{useAuth:()=>({user:{id:'u'}})},
+ '../context/WorkspaceContext':{useWorkspace:()=>({investigationItems:[],pinItem:async()=>{}})},
  '../lib/brokerAnalysisPeriod':{brokerReportingDay:()=> '2026-11-02'},
  '@tanstack/react-query':{useQuery:()=>({data:report,isPending:false})}
 });
 const props={orderId:'1',source:'today',orderTime:'2026-11-02T09:00:00'};
 let fix=render(React.createElement(OrderApiFixMessages,props));
-assert(fix.includes('aria-pressed="true"'));assert(fix.includes('Select FIX message'));assert(fix.includes('Decoded tags'));assert(fix.includes('Raw FIX message'));
+assert(fix.includes('aria-pressed="true"'));assert(fix.includes('Select FIX message'));assert(fix.includes('Decoded fields'));assert(fix.includes('Raw FIX'));assert(fix.includes('Message health'));assert(fix.includes('Differences'));
 report={data:[{...report.data[0],fixMessage:null,clOrdID:null}],rawFixAvailable:false};
-fix=render(React.createElement(OrderApiFixMessages,props));assert(!fix.includes('ACCOUNT'));assert(fix.includes('Restricted'));assert(!fix.includes('order-fix-raw'));
-fix=render(React.createElement(OrderApiFixMessages,{...props,source:'historical'}));assert(fix.includes('current-day orders only'));assert(!fix.includes('Select FIX message'));
-console.log('Passed: ID above name, escaped labels, horizontal message selection, decoded/raw inspection, permission restrictions and historical empty state.');
+fix=render(React.createElement(OrderApiFixMessages,props));assert(!fix.includes('ACCOUNT'));assert(/restricted/i.test(fix));assert(!fix.includes('order-fix-raw'));
+fix=render(React.createElement(OrderApiFixMessages,{...props,source:'historical'}));assert(fix.includes('current-day orders'));assert(!fix.includes('Select FIX message'));
+console.log('Passed: ID above name, escaped labels, FIX journey timeline/health/differences, permission restrictions and historical empty state.');
 const fs=require('node:fs');
 const compatibility=fs.readFileSync('server/src/routes/orders.ts','utf8');
 assert(compatibility.includes('clientId:user.entitlements.canRevealNin?row.clientId:null'));
