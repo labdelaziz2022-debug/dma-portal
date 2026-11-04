@@ -52,7 +52,7 @@ export function ScreenHeader({
             Operations control center
           </div>
           <h1 className="screen-title">{title}</h1>
-          <p className="screen-header__description">{SCREEN_DESCRIPTIONS[title] ?? "DMA operations workspace"}</p>
+          <details className="portal-page-help"><summary aria-label={`About ${title}`}>About this screen</summary><p>{SCREEN_DESCRIPTIONS[title] ?? "DMA operations workspace"}</p></details>
         </div>
         <div className="screen-header__actions">
           <div className="screen-header__updated">
@@ -72,7 +72,7 @@ export function ScreenHeader({
             ) : (
               <>
                 <ActionIcon name="refresh"/>
-                Refresh data
+                Refresh
               </>
             )}
           </button>

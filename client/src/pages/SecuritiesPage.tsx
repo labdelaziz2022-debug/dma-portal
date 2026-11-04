@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { useWorkspace } from "../context/WorkspaceContext";
@@ -197,38 +198,38 @@ export function SecuritiesPage() {
           </label>
           <label className="field">
             <span className="field__label">Market</span>
-            <select
+            <PortalSelect
               value={draft.marketId ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, marketId: event.target.value || undefined }))}
             >
               <option value="">All available markets</option>
               {reference?.markets.map((market) => <option key={market.id} value={market.id}>{market.code}</option>)}
-            </select>
+            </PortalSelect>
           </label>
           <label className="field">
             <span className="field__label">Currency</span>
-            <select
+            <PortalSelect
               value={draft.currency ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, currency: event.target.value || undefined }))}
             >
               <option value="">All available currencies</option>
               {reference?.currencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
-            </select>
+            </PortalSelect>
           </label>
           <label className="field">
             <span className="field__label">Security state</span>
-            <select
+            <PortalSelect
               value={draft.status ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, status: (event.target.value || undefined) as SecuritiesQueryParams["status"] }))}
             >
               <option value="">All states</option>
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
-            </select>
+            </PortalSelect>
           </label>
           <label className="field">
             <span className="field__label">Trading control</span>
-            <select
+            <PortalSelect
               value={draft.sellMode ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, sellMode: (event.target.value || undefined) as SecuritiesQueryParams["sellMode"] }))}
             >
@@ -236,7 +237,7 @@ export function SecuritiesPage() {
               <option value="standard">Standard</option>
               <option value="sell-only">Sell only</option>
               <option value="short-enabled">Short enabled</option>
-            </select>
+            </PortalSelect>
           </label>
           <div className="ops-filter-panel__actions">
             <button

@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import { exactOrderDay, validOrderPeriod } from '../lib/orderPeriod';
 import { SearchField } from '../components/SearchField';
 import {OrderIdentity} from '../components/OrderIdentity';
@@ -355,7 +356,7 @@ function OrderColumnFilter({
   onModeChange: (value: string) => void;
   children: ReactNode;
 }) {
-  return <div className="order-column-filter-group"><select className="order-column-filter-operator" aria-label={`${label} filter operator`} value={mode} onChange={(event) => onModeChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{children}</div>;
+  return <div className="order-column-filter-group"><PortalSelect className="order-column-filter-operator" aria-label={`${label} filter operator`} value={mode} onChange={(event) => onModeChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</PortalSelect>{children}</div>;
 }
 
 function OrderExecutionPanel({ order, source }: { order: OrderRow; source: OrdersFilters["source"] }) {
@@ -521,6 +522,12 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
       </div>
     </section>
   );
+}
+
+function OrderDetailsDrawer({order,source,onClose}:{order:OrderRow|undefined;source:OrdersFilters["source"];onClose:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{if(order&&!dialog.current?.open)dialog.current?.showModal();else if(!order&&dialog.current?.open)dialog.current?.close();},[order]);
+ return <dialog ref={dialog} className="portal-order-drawer" aria-label="Order details" onCancel={onClose} onClose={onClose}><div className="portal-order-drawer__toolbar"><strong>Order details</strong><button type="button" className="btn btn--secondary" onClick={onClose}>Close details</button></div>{order&&<OrderExecutionPanel order={order} source={source}/>}</dialog>;
 }
 
 export function OrdersPage() {
@@ -826,7 +833,7 @@ export function OrdersPage() {
         key: "market",
         label: "Market",
         filter: (
-          <OrderColumnFilter label="Market" mode={draft.marketMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, marketMode: mode as OrderSelectFilterMode }))}><select
+          <OrderColumnFilter label="Market" mode={draft.marketMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, marketMode: mode as OrderSelectFilterMode }))}><PortalSelect
             className="order-column-filter"
             aria-label="Filter by market"
             value={draft.marketId}
@@ -834,7 +841,7 @@ export function OrdersPage() {
           >
             <option value="">All</option>
             {scope?.markets.map((market) => <option key={market.marketId} value={market.marketId}>{market.code}</option>)}
-          </select></OrderColumnFilter>
+          </PortalSelect></OrderColumnFilter>
         ),
         render: (row) => <span className="order-market-chip">{row.market}</span>,
         sortAccessor: (row) => row.market,
@@ -843,7 +850,7 @@ export function OrdersPage() {
         key: "side",
         label: "Side",
         filter: (
-          <OrderColumnFilter label="Order side" mode={draft.orderSideMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, orderSideMode: mode as OrderSelectFilterMode }))}><select
+          <OrderColumnFilter label="Order side" mode={draft.orderSideMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, orderSideMode: mode as OrderSelectFilterMode }))}><PortalSelect
             className="order-column-filter"
             aria-label="Filter by order side"
             value={draft.orderSideId}
@@ -851,7 +858,7 @@ export function OrdersPage() {
           >
             <option value="">All</option>
             {scope?.sides.map((side) => <option key={side.orderSideId} value={side.orderSideId}>{side.name}</option>)}
-          </select></OrderColumnFilter>
+          </PortalSelect></OrderColumnFilter>
         ),
         render: (row) => <span className={`order-side order-side--${row.orderType.toLowerCase()}`}>{row.orderType}</span>,
         sortAccessor: (row) => row.orderType,
@@ -969,7 +976,7 @@ export function OrdersPage() {
         key: "status",
         label: "Order status",
         filter: (
-          <OrderColumnFilter label="Order status" mode={draft.statusMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, statusMode: mode as OrderSelectFilterMode }))}><select
+          <OrderColumnFilter label="Order status" mode={draft.statusMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, statusMode: mode as OrderSelectFilterMode }))}><PortalSelect
             className="order-column-filter"
             aria-label="Filter by order status"
             value={draft.status}
@@ -977,7 +984,7 @@ export function OrdersPage() {
           >
             <option value="">All</option>
             {scope?.statuses.map((status) => <option key={status.orderStatusId} value={status.name}>{status.name}</option>)}
-          </select></OrderColumnFilter>
+          </PortalSelect></OrderColumnFilter>
         ),
         render: (row) => (
           <div className="order-status-cell">
@@ -1088,14 +1095,14 @@ export function OrdersPage() {
 
         <div className="orders-filter-panel__main">
           <SearchField label="Global order search" value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} placeholder="Order ID, broker, account or security…" hint="Search updates automatically · combine with filters below" />
-          {draft.source === "historical" && <label className="orders-filter-field"><span>Archive period</span><select value={archiveDateMode} onChange={event => {
+          {draft.source === "historical" && <label className="orders-filter-field"><span>Archive period</span><PortalSelect value={archiveDateMode} onChange={event => {
             const mode = event.target.value as "exact" | "range";
             setArchiveDateMode(mode);
             if (mode === "exact") {
               const date = draft.fromUtc.slice(0, 10);
               setDraft(current => ({ ...current, ...exactOrderDay(date), orderDate: "" }));
             }
-          }}><option value="exact">Exact date</option><option value="range">Date range</option></select></label>}
+          }}><option value="exact">Exact date</option><option value="range">Date range</option></PortalSelect></label>}
           {draft.source === "historical" && archiveDateMode === "exact" ? <label className="orders-filter-field"><span>Archive date · UTC</span><input required type="date" value={draft.fromUtc.slice(0, 10)} onChange={event => {
             const date = event.target.value;
             if (!date) return;
@@ -1106,17 +1113,17 @@ export function OrdersPage() {
           </>}
           <label className="orders-filter-field">
             <span>Market</span>
-            <select value={draft.marketId} onChange={(event) => setDraft({ ...draft, marketId: event.target.value })}>
+            <PortalSelect value={draft.marketId} onChange={(event) => setDraft({ ...draft, marketId: event.target.value })}>
               <option value="">All markets</option>
               {scope?.markets.map((market) => <option key={market.marketId} value={market.marketId}>{market.code} · {market.name}</option>)}
-            </select>
+            </PortalSelect>
           </label>
           <label className="orders-filter-field">
             <span>Status</span>
-            <select value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
+            <PortalSelect value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
               <option value="">All statuses</option>
               {scope?.statuses.map((status) => <option key={status.orderStatusId} value={status.name}>{status.name}</option>)}
-            </select>
+            </PortalSelect>
           </label>
           <button type="submit" className="btn btn--primary orders-filter-panel__apply">Search orders</button>
           <button
@@ -1135,24 +1142,24 @@ export function OrdersPage() {
           <div id="orders-advanced-filters" className="orders-filter-panel__advanced">
             <label className="orders-filter-field">
               <span>Hub</span>
-              <select value={draft.hubId} onChange={(event) => setDraft({ ...draft, hubId: event.target.value, b2bBrokerId: "" })}>
+              <PortalSelect value={draft.hubId} onChange={(event) => setDraft({ ...draft, hubId: event.target.value, b2bBrokerId: "" })}>
                 <option value="">All hubs</option>
                 {scope?.hubs.map((hub) => <option key={hub.hubId} value={hub.hubId}>{hub.hubName}</option>)}
-              </select>
+              </PortalSelect>
             </label>
             <label className="orders-filter-field">
               <span>B2B broker</span>
-              <select value={draft.b2bBrokerId} onChange={(event) => setDraft({ ...draft, b2bBrokerId: event.target.value })}>
+              <PortalSelect value={draft.b2bBrokerId} onChange={(event) => setDraft({ ...draft, b2bBrokerId: event.target.value })}>
                 <option value="">All brokers</option>
                 {brokerOptions.map((broker) => <option key={broker.b2bBrokerId} value={broker.b2bBrokerId}>{broker.code} · {broker.hubName}</option>)}
-              </select>
+              </PortalSelect>
             </label>
             <label className="orders-filter-field">
               <span>Order side</span>
-              <select value={draft.orderSideId} onChange={(event) => setDraft({ ...draft, orderSideId: event.target.value })}>
+              <PortalSelect value={draft.orderSideId} onChange={(event) => setDraft({ ...draft, orderSideId: event.target.value })}>
                 <option value="">Buy & sell</option>
                 {scope?.sides.map((side) => <option key={side.orderSideId} value={side.orderSideId}>{side.name}</option>)}
-              </select>
+              </PortalSelect>
             </label>
             <label className="orders-filter-field">
               <span>Bloomberg code</span>
@@ -1168,7 +1175,7 @@ export function OrdersPage() {
             </label>
             <label className="orders-filter-field">
               <span>Execution state</span>
-              <select value={draft.executionState} onChange={(event) => setDraft({ ...draft, executionState: event.target.value as OrdersFilters["executionState"] })}><option value="">Any execution state</option><option value="unexecuted">Unexecuted · 0 shares</option><option value="partial">Partially executed</option><option value="completed">Fully executed</option></select>
+              <PortalSelect value={draft.executionState} onChange={(event) => setDraft({ ...draft, executionState: event.target.value as OrdersFilters["executionState"] })}><option value="">Any execution state</option><option value="unexecuted">Unexecuted · 0 shares</option><option value="partial">Partially executed</option><option value="completed">Fully executed</option></PortalSelect>
             </label>
             <label className="orders-filter-field">
               <span>FIX status contains</span>
@@ -1253,8 +1260,9 @@ export function OrdersPage() {
             }}
             expandedRowId={expandedRowId}
             caption="DMA orders"
-            renderExpandedRow={(row) => <OrderExecutionPanel order={row} source={applied.source} />}
+
           />
+          <OrderDetailsDrawer order={rows.find(row=>String(row.orderId)===expandedRowId)} source={applied.source} onClose={()=>setExpandedRowId(null)}/>
           <nav className="orders-pagination" aria-label="Orders pages">
             <div className="orders-pagination__meta">
               <strong>Page {page} of {totalPages}</strong>

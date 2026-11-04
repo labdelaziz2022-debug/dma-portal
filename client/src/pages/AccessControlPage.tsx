@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import "../components/OperationsWorkspace.css";
 import {PortalApiManagement} from "../components/PortalApiManagement";
 import { DatabaseConnectionPanel } from "../components/DatabaseConnectionPanel";
@@ -281,7 +282,7 @@ export function AccessControlPage() {
           </div>
           <div className="field">
             <label className="field__label" htmlFor="grp-side">Side</label>
-            <select
+            <PortalSelect
               id="grp-side"
               value={newGroup.side}
               onChange={(e) =>
@@ -294,7 +295,7 @@ export function AccessControlPage() {
             >
               <option value="sell">Sell-side (grouped by IB)</option>
               <option value="buy">Buy-side (grouped by IB + FM)</option>
-            </select>
+            </PortalSelect>
           </div>
           <div className="field">
             <label className="field__label" htmlFor="grp-codes">Raw codes (comma-separated)</label>

@@ -1,3 +1,4 @@
+import {PortalSelect} from './PortalSelect';
 import {useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {apiRequest,setStoredToken} from '../api/client';
@@ -21,7 +22,7 @@ export function UserAdministration() {
     {edit&&<form onSubmit={e=>{e.preventDefault();void action(async()=>{await apiRequest(edit.id?`/api/admin/users/${edit.id}`:'/api/admin/users',{method:edit.id?'PUT':'POST',body:edit});setEdit(null);});}}><h3>{edit.id?'Edit user':'Add AD user'}</h3>
       <label>Full name<input required maxLength={200} value={edit.displayName} onChange={e=>setEdit({...edit,displayName:e.target.value})}/></label>
       <label>AD username (DOMAIN\username) / UPN<input required maxLength={200} placeholder="DOMAIN\username" value={edit.username} onChange={e=>setEdit({...edit,username:e.target.value})}/></label><p>Use the exact username supplied by company sign-in. Renaming an approved entry does not change its bound directory identity; remove and recreate to replace it.</p>
-      <label>Portal role<select value={edit.role} onChange={e=>setEdit({...edit,role:e.target.value})}><option value="et_member">ET member</option><option value="brokerage_support">Brokerage support</option></select></label>
+      <label>Portal role<PortalSelect value={edit.role} onChange={e=>setEdit({...edit,role:e.target.value})}><option value="et_member">ET member</option><option value="brokerage_support">Brokerage support</option></PortalSelect></label>
       <fieldset><legend>Desk access</legend>{['egypt','saudi','gcc'].map(d=><label key={d}><input type="checkbox" checked={edit.desks.includes(d)} onChange={e=>setEdit({...edit,desks:e.target.checked?[...edit.desks,d]:edit.desks.filter(x=>x!==d)})}/>{d}</label>)}</fieldset>
       <label><input type="checkbox" checked={edit.canRevealNin} onChange={e=>setEdit({...edit,canRevealNin:e.target.checked})}/>May reveal NIN</label><label><input type="checkbox" checked={edit.enabled} onChange={e=>setEdit({...edit,enabled:e.target.checked})}/>Access enabled</label>
       <button className="btn btn--primary" disabled={busy}>Save user</button><button type="button" className="btn btn--ghost" disabled={busy} onClick={()=>setEdit(null)}>Cancel</button>

@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import {TradeAnalysisLenses,TradeAnalysisQuality} from '../components/TradeAnalysisLenses';
 import {ordersRangeSupported,type FlowLens} from '../lib/tradeAnalysisLenses';
 import {ActionIcon} from '../components/ActionIcon';
@@ -69,15 +70,15 @@ export function AnalysisPage(){
   <div className="et-report-sources" aria-label="Analysis sources"><Link to="/analysis" aria-current="page">DMA Trade Analysis</Link><Link to="/broker-client-analysis">Broker & Client</Link><Link to="/atdl-analysis">ATDL Trade Analysis</Link><small>Separate sources · totals are not added together</small></div>
   <form className="ta-workspace-filters" onSubmit={e=>{e.preventDefault();setApplied({...draft});setSelection(null);}}>
    <div className="et-analysis-primary">
-    <label>Source<select value={draft.source} onChange={e=>setDraft({...draft,source:e.target.value as Filters['source']})}><option value="today">Today · Live</option><option value="historical">Historical</option></select></label>
+    <label>Source<PortalSelect value={draft.source} onChange={e=>setDraft({...draft,source:e.target.value as Filters['source']})}><option value="today">Today · Live</option><option value="historical">Historical</option></PortalSelect></label>
     {draft.source==='historical'&&<><label>From · UTC<input type="date" value={draft.fromDate} onChange={e=>setDraft({...draft,fromDate:e.target.value})}/></label><label>To · UTC<input type="date" value={draft.toDate} onChange={e=>setDraft({...draft,toDate:e.target.value})}/></label></>}
-    <label>Market<select value={draft.marketId} onChange={e=>setDraft({...draft,marketId:e.target.value})}><option value="">All entitled markets</option>{MARKETS.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+    <label>Market<PortalSelect value={draft.marketId} onChange={e=>setDraft({...draft,marketId:e.target.value})}><option value="">All entitled markets</option>{MARKETS.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</PortalSelect></label>
     <label>Broker / client list<input value={draft.broker} onChange={e=>setDraft({...draft,broker:e.target.value})} placeholder="Code, international broker, adviser or group"/></label>
     <button type="button" className="btn btn--secondary" aria-expanded={filtersOpen} aria-controls="ta-filter-fields" onClick={()=>setFiltersOpen(open=>!open)}><ActionIcon name="filter"/>More filters{(applied.side||applied.security)?' · Active':''}</button>
     <button className="btn btn--primary" type="submit">Apply</button><button className="btn btn--ghost" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setSelection(null);}}>Reset</button>
    </div>
    <div className="et-advanced-filters" id="ta-filter-fields" hidden={!filtersOpen}>
-    <label>Side<select value={draft.side} onChange={e=>setDraft({...draft,side:e.target.value as Filters['side']})}><option value="">Both</option><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+    <label>Side<PortalSelect value={draft.side} onChange={e=>setDraft({...draft,side:e.target.value as Filters['side']})}><option value="">Both</option><option value="buy">Buy</option><option value="sell">Sell</option></PortalSelect></label>
     <label>Bloomberg<input value={draft.security} onChange={e=>setDraft({...draft,security:e.target.value})} placeholder="Bloomberg code"/></label>
    </div>
    {JSON.stringify(draft)!==JSON.stringify(applied)&&<span className="et-draft-note" role="status">Changes not applied · select Apply</span>}

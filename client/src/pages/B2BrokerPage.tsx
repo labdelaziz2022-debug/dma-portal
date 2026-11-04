@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import { SearchField } from "../components/SearchField";
 import { BrokerConfigurationManager } from '../components/BrokerConfigurationManager';
@@ -322,34 +323,34 @@ export function B2BrokerPage() {
           </label>
           <label className="field">
             <span className="field__label">Hub</span>
-            <select
+            <PortalSelect
               value={draft.hubId ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, hubId: event.target.value || undefined }))}
             >
               <option value="">All available hubs</option>
               {reference?.hubs.map((hub) => <option key={hub.id} value={hub.id}>{hub.name}</option>)}
-            </select>
+            </PortalSelect>
           </label>
           <label className="field">
             <span className="field__label">Connection state</span>
-            <select
+            <PortalSelect
               value={draft.status ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, status: (event.target.value || undefined) as B2BrokerSearchParams["status"] }))}
             >
               <option value="">All states</option>
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
-            </select>
+            </PortalSelect>
           </label>
           <label className="field">
             <span className="field__label">Market code type</span>
-            <select
+            <PortalSelect
               value={draft.marketCodeType ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, marketCodeType: event.target.value || undefined }))}
             >
               <option value="">All available types</option>
               {reference?.marketCodeTypes.map((type) => <option key={type.id} value={type.name}>{type.name}</option>)}
-            </select>
+            </PortalSelect>
           </label>
           <div className="ops-filter-panel__actions">
             <button
@@ -490,10 +491,10 @@ export function B2BrokerPage() {
                       </label>
                       <label className="field">
                         <span className="field__label">Message category</span>
-                        <select value={templateCategory} onChange={(event) => setTemplateCategory(event.target.value)}>
+                        <PortalSelect value={templateCategory} onChange={(event) => setTemplateCategory(event.target.value)}>
                           <option value="all">All categories</option>
                           {templateCategories.map((category) => <option key={category} value={category}>{category}</option>)}
-                        </select>
+                        </PortalSelect>
                       </label>
                       <div className="broker-template-view" aria-label="FIX template view">
                         <button type="button" className={templateView === "grouped" ? "broker-template-view__button broker-template-view__button--active" : "broker-template-view__button"} aria-pressed={templateView === "grouped"} onClick={() => setTemplateView("grouped")}>Readable view</button>

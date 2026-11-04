@@ -1,3 +1,4 @@
+import {PortalSelect} from './PortalSelect';
 import { useMemo, useState } from "react";
 import { getFixTagValue, formatRawFix, type ParsedFixFile } from "../lib/fixParser";
 import { buildUnifiedJourneys, eventDescription, type LogConfig } from "../lib/unifiedFixJourney";
@@ -29,7 +30,7 @@ export function UnifiedFixJourney({ files, openMessage }: { files: ParsedFixFile
     {files.some(file => file.fileName.startsWith("SAMPLE-")) && <p className="journey-warning">Synthetic sample loaded. These messages are illustrative and are not live orders.</p>}
     <p>Assign each file's leg and log UTC offset. IN/OUT is relative to EFG. IDs are chained by 11 (ClOrdID), 41 (OrigClOrdID) and 37 (OrderID); ambiguous bridges remain separate.</p>
     <div className="journey-log-config">{files.map(file => <div key={file.fileName}><strong>{file.fileName}</strong>
-      <label>Leg<select value={configs[file.fileName].leg} onChange={e => update(file.fileName, { leg: e.target.value as LogConfig["leg"] })}><option value="unassigned">Choose log leg</option><option value="inbound">Inbound / client</option><option value="market">Market / exchange</option></select></label>
+      <label>Leg<PortalSelect value={configs[file.fileName].leg} onChange={e => update(file.fileName, { leg: e.target.value as LogConfig["leg"] })}><option value="unassigned">Choose log leg</option><option value="inbound">Inbound / client</option><option value="market">Market / exchange</option></PortalSelect></label>
       <label>Log UTC offset (minutes)<input type="number" min={-840} max={840} value={configs[file.fileName].utcOffsetMinutes} onChange={e => { const value = Number(e.target.value); if (Number.isFinite(value) && Math.abs(value) <= 840) update(file.fileName, { utcOffsetMinutes: value }); }} /></label>
     </div>)}</div>
     <label className="journey-clock"><input type="checkbox" checked={aligned} onChange={e => setAligned(e.target.checked)} /> I confirm the log clocks are synchronized after UTC offsets (required for cross-file latency)</label>

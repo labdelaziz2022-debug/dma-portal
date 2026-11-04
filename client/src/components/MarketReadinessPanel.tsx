@@ -1,3 +1,4 @@
+import {PortalSelect} from './PortalSelect';
 import { MarketSchedulePanel } from "./MarketSchedulePanel";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,8 +53,8 @@ export function MarketReadinessPanel() {
     })}</div>
     {editing && <form className="market-readiness-editor" onSubmit={e => { e.preventDefault(); void save(); }}>
       <h3>{MARKETS.find(m => m.id === editing.marketId)?.name} · confirm observation</h3>
-      <label>Phase<select value={editing.phase} onChange={e => setEditing({ ...editing, phase: e.target.value })}>{phases.map(phase => <option key={phase}>{phase}</option>)}</select></label>
-      {checks.map(check => <label key={check.key}>{check.label}<select value={editing[check.key]} onChange={e => setEditing({ ...editing, [check.key]: e.target.value })}>{["pending", "pass", "fail"].map(value => <option key={value}>{value}</option>)}</select></label>)}
+      <label>Phase<PortalSelect value={editing.phase} onChange={e => setEditing({ ...editing, phase: e.target.value })}>{phases.map(phase => <option key={phase}>{phase}</option>)}</PortalSelect></label>
+      {checks.map(check => <label key={check.key}>{check.label}<PortalSelect value={editing[check.key]} onChange={e => setEditing({ ...editing, [check.key]: e.target.value })}>{["pending", "pass", "fail"].map(value => <option key={value}>{value}</option>)}</PortalSelect></label>)}
       <label>Evidence / notes<textarea maxLength={500} value={editing.notes} onChange={e => setEditing({ ...editing, notes: e.target.value })} placeholder="Observed session status, source and checks performed" /></label>
       {error && <p role="alert">{error}</p>}
       <button className="btn btn--primary" disabled={saving}>{saving ? "Saving…" : "Confirm phase & checks"}</button><button type="button" className="btn btn--ghost" disabled={saving} onClick={() => setEditing(null)}>Cancel</button>

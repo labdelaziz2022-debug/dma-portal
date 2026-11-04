@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import {ApiMonitorCards} from '../components/ApiMonitorCards';
 import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import {ApiRejectedOrdersCard} from '../components/ApiRejectedOrdersCard';
@@ -196,8 +197,8 @@ export function MonitoringPage() {
 
       <div className="monitor-layout-toolbar"><span>{filteredCards.length} of {cards.length} cards</span><SearchField label="Search monitoring cards" placeholder="Search cards…" value={search} onChange={setSearch}/>      <details className="monitor-filter-disclosure"><summary className="btn btn--secondary">Filters · {filteredCards.length} shown</summary><section className="monitor-inbox-toolbar" aria-label="Alert filters">
         <div className="monitor-inbox-toolbar__title"><span>Cards</span><strong>{filteredCards.length} shown</strong></div>
-        <label className="field"><span className="field__label">Priority</span><select value={severity} onChange={(event) => setSeverity(event.target.value as MonitoringSeverity | "all")}><option value="all">All priorities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option></select></label>
-        <label className="field"><span className="field__label">Show</span><select value={stateFilter} onChange={(event) => setStateFilter(event.target.value as CardStateFilter)}><option value="all">All cards</option><option value="alerting">Alerts only</option><option value="healthy">Clear only</option><option value="muted">Muted</option><option value="error">Query errors</option></select></label>
+        <label className="field"><span className="field__label">Priority</span><PortalSelect value={severity} onChange={(event) => setSeverity(event.target.value as MonitoringSeverity | "all")}><option value="all">All priorities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option></PortalSelect></label>
+        <label className="field"><span className="field__label">Show</span><PortalSelect value={stateFilter} onChange={(event) => setStateFilter(event.target.value as CardStateFilter)}><option value="all">All cards</option><option value="alerting">Alerts only</option><option value="healthy">Clear only</option><option value="muted">Muted</option><option value="error">Query errors</option></PortalSelect></label>
         <button type="button" className="btn btn--ghost" disabled={!search && severity === "all" && stateFilter === "all"} onClick={() => { setSearch(""); setSeverity("all"); setStateFilter("all"); }}>Reset card filters</button>
 
         {isAdmin && <button type="button" className="btn btn--secondary" onClick={() => navigate("/access-control?section=monitoring")}>Manage notification rules</button>}

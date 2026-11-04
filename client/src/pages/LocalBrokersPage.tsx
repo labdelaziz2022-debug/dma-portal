@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
@@ -186,10 +187,10 @@ export function LocalBrokersPage() {
       <form className="local-brokers-filters" onSubmit={(event) => event.preventDefault()}>
         <label className="field"><span className="field__label">Search brokers or markets</span><SearchField label="Search brokers or markets" value={search} onChange={setSearch} placeholder="Code, name or broker ID"/></label>
         <div className="local-brokers-filters__heading"><span>Lookup filters</span><strong>{filteredRows.length} mappings shown</strong></div>
-        <label><span>Market</span><select value={marketId} onChange={(event) => setMarketId(event.target.value)}><option value="">All markets</option>{markets.map((market) => <option key={market.id} value={market.id}>{market.code} · {market.name}</option>)}</select></label>
-        <label><span>Local broker</span><select value={localBrokerId} onChange={(event) => setLocalBrokerId(event.target.value)}><option value="">All local brokers</option>{localBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.code}</option>)}</select></label>
-        <label><span>B2B broker</span><select value={b2bBrokerId} onChange={(event) => setB2bBrokerId(event.target.value)}><option value="">All B2B brokers</option><option value="unassigned">All / not assigned</option>{b2bBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.code}</option>)}</select></label>
-        <label><span>DMA default</span><select value={defaultFilter} onChange={(event) => setDefaultFilter(event.target.value as DefaultFilter)}><option value="all">Default & alternate</option><option value="default">Default only</option><option value="non-default">Alternate only</option></select></label>
+        <label><span>Market</span><PortalSelect value={marketId} onChange={(event) => setMarketId(event.target.value)}><option value="">All markets</option>{markets.map((market) => <option key={market.id} value={market.id}>{market.code} · {market.name}</option>)}</PortalSelect></label>
+        <label><span>Local broker</span><PortalSelect value={localBrokerId} onChange={(event) => setLocalBrokerId(event.target.value)}><option value="">All local brokers</option>{localBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.code}</option>)}</PortalSelect></label>
+        <label><span>B2B broker</span><PortalSelect value={b2bBrokerId} onChange={(event) => setB2bBrokerId(event.target.value)}><option value="">All B2B brokers</option><option value="unassigned">All / not assigned</option>{b2bBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.code}</option>)}</PortalSelect></label>
+        <label><span>DMA default</span><PortalSelect value={defaultFilter} onChange={(event) => setDefaultFilter(event.target.value as DefaultFilter)}><option value="all">Default & alternate</option><option value="default">Default only</option><option value="non-default">Alternate only</option></PortalSelect></label>
         <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
       </form>
 </OperationsFilters>

@@ -1,3 +1,4 @@
+import {PortalSelect} from './PortalSelect';
 import { useAuth } from "../context/AuthContext";
 
 const DEMO_USERS = [
@@ -24,7 +25,7 @@ export function RoleSwitcher() {
       <label className="role-switcher__label" htmlFor="role-switcher-select">
         Dev user
       </label>
-      <select
+      <PortalSelect
         id="role-switcher-select"
         className="role-switcher__select"
         value={user?.email ?? ""}
@@ -39,7 +40,7 @@ export function RoleSwitcher() {
             {u.label}
           </option>
         ))}
-      </select>
+      </PortalSelect>
       {user && (
         <span className="role-switcher__current mono" title={user.email}>
           {user.role}

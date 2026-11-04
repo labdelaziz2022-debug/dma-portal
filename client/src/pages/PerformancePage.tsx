@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import { DataFreshness } from "../components/DataFreshness";
 import { ActiveFilterSummary } from "../components/OperationsWorkspace";
 import { describeActiveFilters } from "../lib/filterSummary";
@@ -939,9 +940,9 @@ export function PerformancePage() {
                   {filters.source === "historical" && (
                     <div className="field toolbar__field">
                       <label className="field__label" htmlFor="perf-business-date">Message day</label>
-                      <select id="perf-business-date" value={filters.businessDate} onChange={(e) => patchFilters({ businessDate: e.target.value })}>
+                      <PortalSelect id="perf-business-date" value={filters.businessDate} onChange={(e) => patchFilters({ businessDate: e.target.value })}>
                         {historicalDates.map((date) => <option key={date} value={date}>{date}</option>)}
-                      </select>
+                      </PortalSelect>
                     </div>
                   )}
                   <div className="field toolbar__field" style={{ minWidth: 220 }}>

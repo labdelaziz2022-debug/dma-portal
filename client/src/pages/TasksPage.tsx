@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
 import { OperationsFilters } from "../components/OperationsWorkspace";
@@ -227,8 +228,8 @@ export function TasksPage() {
     <section className="tasks-toolbar">
       <div className="tasks-view-tabs" role="tablist">{(["all", "mine", "todo", "in-progress", "blocked", "done"] as TaskView[]).map((item) => <button key={item} type="button" className={view === item ? "is-active" : ""} onClick={() => setView(item)}>{viewLabel(item)}</button>)}</div>
       <label className="tasks-search"><SearchField label="Search tasks" value={search} onChange={setSearch} placeholder="Search title, details or owner"/></label>
-      <select aria-label="Filter by assignee" value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)}><option value="all">All assignees</option>{suggestedAssignees.map((name) => <option key={name} value={name}>{name}</option>)}</select>
-      <select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value as "all" | TeamTaskPriority)}><option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select>
+      <PortalSelect aria-label="Filter by assignee" value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)}><option value="all">All assignees</option>{suggestedAssignees.map((name) => <option key={name} value={name}>{name}</option>)}</PortalSelect>
+      <PortalSelect aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value as "all" | TeamTaskPriority)}><option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></PortalSelect>
     </section>
 </OperationsFilters>
 
@@ -243,7 +244,7 @@ export function TasksPage() {
         <div className="tasks-list data-table-scroll"><table className="data-table operations-task-table"><caption className="sr-only">Team task queue</caption><thead><tr><th>Task</th><th>Owner</th><th>Priority</th><th>Status</th><th>ETA</th><th>Next follow-up</th><th>Actions</th></tr></thead><tbody>{filtered.map(task=><tr key={task.id} className={isOverdue(task)?'operations-task-overdue':undefined}>
           <td><strong>{task.title}</strong>{task.description&&<p>{task.description}</p>}<small>Assigned by {task.createdByName}<br/>Updated {new Date(task.updatedAtUtc).toLocaleString()}</small></td>
           <td>{task.assignee}</td><td><Badge tone={task.priority==='urgent'?'bad':task.priority==='high'?'warn':'neutral'}>{task.priority}</Badge></td>
-          <td><Badge tone={task.status==='done'?'good':task.status==='blocked'?'bad':task.status==='in-progress'?'info':'neutral'}>{STATUS_LABEL[task.status]}</Badge><select aria-label={`Status for ${task.title}`} value={task.status} disabled={statusMutation.isPending} onChange={event=>statusMutation.mutate({task,status:event.target.value as TeamTaskStatus})}><option value="todo">To do</option><option value="in-progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></select></td>
+          <td><Badge tone={task.status==='done'?'good':task.status==='blocked'?'bad':task.status==='in-progress'?'info':'neutral'}>{STATUS_LABEL[task.status]}</Badge><PortalSelect aria-label={`Status for ${task.title}`} value={task.status} disabled={statusMutation.isPending} onChange={event=>statusMutation.mutate({task,status:event.target.value as TeamTaskStatus})}><option value="todo">To do</option><option value="in-progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></PortalSelect></td>
           <td><span className={isOverdue(task)?'task-due is-overdue':isDueToday(task)?'task-due is-today':'task-due'}>{isOverdue(task)?'Overdue · ':''}{dueLabel(task)}</span></td>
           <td>{task.followUp?<><strong>{task.followUp.mode==='after-hours'?`After ${task.followUp.hours} hours`:task.followUp.mode}</strong><small>{task.followUp.audience==='team'?'All team':'Selected user'}</small><small>{task.nextFollowUpAtUtc?new Date(task.nextFollowUpAtUtc).toLocaleString():'Delivered / stopped'}</small></>:'None'}</td>
           <td><div className="operations-task-actions"><button type="button" className="btn btn--ghost" onClick={()=>beginEdit(task)}>Edit</button>{(user?.role==='admin'||task.createdById===user?.id)&&<button type="button" className="btn btn--ghost" disabled={deleteMutation.isPending} onClick={()=>{deleteMutation.mutate(task.id);}}>Delete</button>}</div></td>
@@ -261,14 +262,14 @@ export function TasksPage() {
             return (
               <label className="task-editor__wide">
                 <span>Assign to</span>
-                <select
+                <PortalSelect
                   value={selectValue}
                   onChange={(event) => { setCustomAssignee(event.target.value === "__custom__"); setDraft((current) => ({ ...current, assignee: event.target.value === "__custom__" ? "" : event.target.value })); }}
                 >
                   <option value="" disabled>Choose a team member…</option>
                   {teamMembers.map((member) => <option key={member.id} value={member.name}>{member.name} · {member.role.replace("_", " ")}</option>)}
                   <option value="__custom__">Other (type a name)…</option>
-                </select>
+                </PortalSelect>
                 {selectValue === "__custom__" && <input className="task-editor__custom-assignee" autoFocus value={draft.assignee} onChange={(event) => setDraft((current) => ({ ...current, assignee: event.target.value }))} placeholder="Type the assignee's name" maxLength={120} />}
               </label>
             );
@@ -276,15 +277,15 @@ export function TasksPage() {
           <label><span>ETA date</span><input type="date" value={draft.dueDate} onChange={(event) => setDraft((current) => ({ ...current, dueDate: event.target.value }))} /></label>
           <label><span>ETA time</span><input type="time" value={draft.dueTime} disabled={!draft.dueDate} onChange={(event) => setDraft((current) => ({ ...current, dueTime: event.target.value }))} /></label>
           <div className="task-editor__quick task-editor__wide"><button type="button" onClick={() => setDraft((current) => ({ ...current, dueDate: localDateValue(), dueTime: "17:00" }))}>Due today</button><button type="button" onClick={() => { const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); setDraft((current) => ({ ...current, dueDate: localDateValue(tomorrow), dueTime: "17:00" })); }}>Due tomorrow</button><button type="button" onClick={() => setDraft((current) => ({ ...current, dueDate: "" }))}>No ETA</button></div>
-          <label><span>Priority</span><select value={draft.priority} onChange={(event) => setDraft((current) => ({ ...current, priority: event.target.value as TeamTaskPriority }))}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
-          <label><span>Status</span><select value={draft.status} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value as TeamTaskStatus }))}><option value="todo">To do</option><option value="in-progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></select></label>
+          <label><span>Priority</span><PortalSelect value={draft.priority} onChange={(event) => setDraft((current) => ({ ...current, priority: event.target.value as TeamTaskPriority }))}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></PortalSelect></label>
+          <label><span>Status</span><PortalSelect value={draft.status} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value as TeamTaskStatus }))}><option value="todo">To do</option><option value="in-progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></PortalSelect></label>
           <fieldset className="task-follow-up task-editor__wide"><legend>Follow-up notifications</legend>
-            <label><span>Schedule</span><select aria-label="Schedule" value={draft.followUpMode} onChange={e=>setDraft(current=>({...current,followUpMode:e.target.value as TaskDraft['followUpMode']}))}><option value="none">No follow-up</option><option value="hourly">Every hour</option><option value="daily">Every day (24 hours)</option><option value="after-hours">Once after a number of hours</option><option value="date">Specific date and time</option></select></label>
+            <label><span>Schedule</span><PortalSelect aria-label="Schedule" value={draft.followUpMode} onChange={e=>setDraft(current=>({...current,followUpMode:e.target.value as TaskDraft['followUpMode']}))}><option value="none">No follow-up</option><option value="hourly">Every hour</option><option value="daily">Every day (24 hours)</option><option value="after-hours">Once after a number of hours</option><option value="date">Specific date and time</option></PortalSelect></label>
             {draft.followUpMode !== 'none' && <>
               {draft.followUpMode==='after-hours' && <label><span>After hours</span><input aria-label="After hours" type="number" min={1} max={8760} value={draft.followUpHours} onChange={e=>setDraft(current=>({...current,followUpHours:Number(e.target.value)}))} /></label>}
               {draft.followUpMode==='date' && <label><span>Follow-up date and time (your PC time)</span><input type="datetime-local" value={draft.followUpDate} onChange={e=>setDraft(current=>({...current,followUpDate:e.target.value}))} /></label>}
-              <label><span>Notify</span><select aria-label="Notify" value={draft.followUpAudience} onChange={e=>setDraft(current=>({...current,followUpAudience:e.target.value as 'team'|'user'}))}><option value="user">Only one user</option><option value="team">All team members</option></select></label>
-              {draft.followUpAudience==='user' && <label><span>User</span><select value={draft.followUpUserId||user?.id||''} onChange={e=>setDraft(current=>({...current,followUpUserId:e.target.value}))}>{teamMembers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
+              <label><span>Notify</span><PortalSelect aria-label="Notify" value={draft.followUpAudience} onChange={e=>setDraft(current=>({...current,followUpAudience:e.target.value as 'team'|'user'}))}><option value="user">Only one user</option><option value="team">All team members</option></PortalSelect></label>
+              {draft.followUpAudience==='user' && <label><span>User</span><PortalSelect value={draft.followUpUserId||user?.id||''} onChange={e=>setDraft(current=>({...current,followUpUserId:e.target.value}))}>{teamMembers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</PortalSelect></label>}
               <p>Alerts appear in the bell and can use desktop notifications. Each user acknowledges their own follow-up. Completing the task stops reminders.</p>
             </>}
           </fieldset>

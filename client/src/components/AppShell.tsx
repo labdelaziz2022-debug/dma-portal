@@ -1,3 +1,4 @@
+import {DisplayPreferences} from './DisplayPreferences';
 import { ServiceAlertBanner } from './ServiceAlertBanner';
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
@@ -56,7 +57,7 @@ export function AppShell() {
   const currentTitle=location.pathname==='/router/rules'?'Routing Rules':location.pathname==='/router/brokers'?'B2B Brokers':currentRoute?.label??'Control center';
 
   return (
-    <div className={`app-shell${collapsed ? " app-shell--sidebar-collapsed" : ""}`}>
+    <div className={`app-shell portal-theme${collapsed ? " app-shell--sidebar-collapsed" : ""}`}>
       <a className="portal-skip-link" href="#main-content">Skip to page content</a>
       <AlertEdgeFlash />
       <Sidebar isOpen={drawerOpen} onNavigate={() => setDrawerOpen(false)} collapsed={collapsed} />
@@ -109,13 +110,14 @@ export function AppShell() {
             <span>Search portal</span>
             <kbd>Ctrl K</kbd>
           </button>
+          <DisplayPreferences />
           <SavedViewsMenu />
           <InvestigationShortcut />
           <AlertBell />
           <RoleSwitcher />
         </div>
         <ServiceAlertBanner />
-        <main className={`app-shell__content${location.pathname!=='/'?' et-modern-content':''}`} id="main-content" tabIndex={-1}>
+        <main className="app-shell__content et-modern-content" id="main-content" tabIndex={-1}>
           {location.pathname!=='/'&&<div className="et-workspace-breadcrumb" aria-label="Workspace category"><span>{navigationCategory(location.pathname)}</span><span aria-hidden="true">/</span><strong>{currentTitle}</strong></div>}
           {saveError && <ErrorBanner message={saveError} />}
           <Outlet />

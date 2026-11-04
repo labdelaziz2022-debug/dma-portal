@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import { InboundRouterNav } from '../components/InboundRouterNav';
 import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
@@ -150,33 +151,33 @@ export function RouterPage() {
           </label>
           <label className="field">
             <span className="field__label">Router</span>
-            <select
+            <PortalSelect
               value={mappingDraft.router ?? ""}
               onChange={(event) => setMappingDraft((current) => ({ ...current, router: (event.target.value || undefined) as RouterName | undefined }))}
             >
               <option value="">All routers</option>
               {reference?.routers.map((router) => <option key={router} value={router}>{router}</option>)}
-            </select>
+            </PortalSelect>
           </label>
           <label className="field">
             <span className="field__label">B2Broker</span>
-            <select
+            <PortalSelect
               value={mappingDraft.b2bBrokerCode ?? ""}
               onChange={(event) => setMappingDraft((current) => ({ ...current, b2bBrokerCode: event.target.value || undefined }))}
             >
               <option value="">All brokers</option>
               {reference?.brokers.map((broker) => <option key={broker.id} value={broker.code}>{broker.code}</option>)}
-            </select>
+            </PortalSelect>
           </label>
           <label className="field">
             <span className="field__label">Market code type</span>
-            <select
+            <PortalSelect
               value={mappingDraft.marketCodeType ?? ""}
               onChange={(event) => setMappingDraft((current) => ({ ...current, marketCodeType: event.target.value || undefined }))}
             >
               <option value="">All available types</option>
               {reference?.marketCodeTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-            </select>
+            </PortalSelect>
           </label>
           <label className="field">
             <span className="field__label">Market code</span>

@@ -1,5 +1,5 @@
 import {BrokerParentCaption} from './BrokerParentCaption';
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, useEffect, type ReactNode } from "react";
 import {TableText} from './TableText';
 
 export interface ColumnDef<T> {
@@ -53,6 +53,13 @@ export function DataTable<T>({
   const sortDir = sorting?.direction ?? localSortDir;
   const hasColumnFilters = columns.some((column) => column.filter !== undefined);
 
+  const layoutKey = `dma.ui.table:${caption ?? columns.map(c=>c.key).join(',')}`;
+  const [layouts,setLayouts]=useState<Record<string,Record<string,number>>>({});
+  const [pinned,setPinned]=useState(false);
+  const [filtersVisible,setFiltersVisible]=useState(true);
+  useEffect(()=>{try{const saved:unknown=JSON.parse(localStorage.getItem(layoutKey)??'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved)){const widths=Object.fromEntries(Object.entries(saved).filter(([,width])=>typeof width==='number'&&width>=100&&width<=600));setLayouts(current=>({...current,[layoutKey]:widths}));}}catch{/* Use natural column widths. */}},[layoutKey]);
+  const widths=layouts[layoutKey]??{};
+  function resize(key:string,width:number){const next={...widths,[key]:width};setLayouts(current=>({...current,[layoutKey]:next}));try{localStorage.setItem(layoutKey,JSON.stringify(next));}catch{/* Keep this session's layout. */}}
   const sortedRows = useMemo(() => {
     if (onSortChange || !sortKey) return rows;
     const col = columns.find((c) => c.key === sortKey);
@@ -84,11 +91,17 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="workspace-table-panel">
+    <div className={`workspace-table-panel${pinned ? " workspace-table-panel--pinned" : ""}`}>
       <div className="workspace-table-toolbar"><strong>{caption??'Results'}</strong><div><span aria-live="polite">{rows.length.toLocaleString()} rows shown</span>{sortKey&&<span>Sorted by {columns.find(column=>column.key===sortKey)?.label??sortKey} · {sortDir==='asc'?'ascending':'descending'} · {onSortChange?'All matching results':'Loaded rows'}</span>}{selectable&&<span>{rows.filter(row=>selectedIds?.has(getRowId(row))).length} selected</span>}</div></div>
+      <div className="portal-table-tools">
+        {hasColumnFilters&&<button type="button" className="btn btn--ghost" aria-pressed={filtersVisible} onClick={()=>setFiltersVisible(value=>!value)}>{filtersVisible?'Hide column filters':'Column filters'}</button>}
+        <button type="button" className="btn btn--ghost" aria-pressed={pinned} onClick={()=>setPinned(value=>!value)}>Pin first column</button>
+        <details className="portal-column-widths"><summary className="btn btn--ghost">Column widths</summary><div>{columns.map(column=><label key={column.key}><span>{column.label}</span><input type="range" aria-label={`${column.label} width`} min={100} max={600} step={10} value={widths[column.key]??180} onChange={event=>resize(column.key,Number(event.target.value))}/></label>)}<button type="button" className="btn btn--secondary" onClick={()=>{setLayouts(current=>({...current,[layoutKey]:{}}));try{localStorage.removeItem(layoutKey);}catch{/* Reset session state. */}}}>Reset widths</button></div></details>
+      </div>
     <div className="data-table-scroll" role="region" aria-label={caption??'Results table'} tabIndex={0}>
       <table className="data-table">
         {caption && <caption className="sr-only">{caption}</caption>}
+        <colgroup>{selectable&&<col style={{width:44}}/>}{columns.map(column=><col key={column.key} style={widths[column.key]?{width:widths[column.key],minWidth:widths[column.key]}:undefined}/>)}</colgroup>
         <thead>
           <tr>
             {selectable && (
@@ -104,6 +117,7 @@ export function DataTable<T>({
                   sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"
                 }
                 className={col.align === "right" ? "data-table__th--right" : undefined}
+                style={widths[col.key]?{minWidth:widths[col.key]}:undefined}
               >
                 {col.sortAccessor ? (
                   <button
@@ -123,7 +137,7 @@ export function DataTable<T>({
             ))}
           </tr>
           {hasColumnFilters && (
-            <tr className="data-table__filter-row">
+            <tr className="data-table__filter-row" hidden={!filtersVisible}>
               {selectable && <th className="data-table__select-col" scope="col" />}
               {columns.map((col) => (
                 <th

@@ -1,3 +1,4 @@
+import {PortalSelect} from '../components/PortalSelect';
 import { SearchField } from "../components/SearchField";
 import "../components/OperationsWorkspace.css";
 import { useMemo, useState } from "react";
@@ -23,7 +24,7 @@ export function InvestigationPage() {
 
   return <div className="ops-page investigation-page operations-workspace">
     <section className="ops-hero"><div><span className="ops-eyebrow"><i /> Investigation workspace</span><h1>Investigation Workspace</h1><p>Pin orders, alerts, brokers, and securities from anywhere in the portal. Pinned evidence is saved with your user settings.</p></div><div className="ops-hero__actions"><button type="button" className="btn btn--secondary" onClick={copyBrief} disabled={!visible.length}>Copy client-ready brief</button><button type="button" className="btn btn--secondary" onClick={() => void clearInvestigation()} disabled={!investigationItems.length}>Clear case</button></div></section>
-    <section className="investigation-toolbar"><div><strong>{investigationItems.length}</strong><span>Pinned evidence items</span></div><label>Search evidence<SearchField label="Search evidence" value={search} onChange={setSearch} placeholder="Title or details"/></label><label>Evidence type<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">All evidence</option>{kinds.map((kind) => <option value={kind} key={kind}>{kind}</option>)}</select></label></section>
+    <section className="investigation-toolbar"><div><strong>{investigationItems.length}</strong><span>Pinned evidence items</span></div><label>Search evidence<SearchField label="Search evidence" value={search} onChange={setSearch} placeholder="Title or details"/></label><label>Evidence type<PortalSelect value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">All evidence</option>{kinds.map((kind) => <option value={kind} key={kind}>{kind}</option>)}</PortalSelect></label></section>
     {copyResult && <p role="status">{copyResult}</p>}
     <div className="investigation-layout">
       <section className="ops-panel investigation-board"><header><div><span>Case evidence</span><h2>Items to investigate</h2></div><small>{visible.length} visible</small></header>

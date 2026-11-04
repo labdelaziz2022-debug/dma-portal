@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
+const React=require('../client/node_modules/react'),{renderToStaticMarkup:render}=require('../client/node_modules/react-dom/server');
+const {PortalSelect,selectChoices}=load('client/src/components/PortalSelect.tsx');
+const option=(value,disabled=false)=>React.createElement('option',{key:value,value,disabled},'Security '+value);
+const children=React.createElement(React.Fragment,null,option(''),React.createElement('optgroup',{label:'Unavailable',disabled:true},option('restricted')),Array.from({length:10},(_,i)=>option(String(i))));
+const choices=selectChoices(children);assert.equal(choices.length,12);assert.equal(choices[1].disabled,true);assert.equal(choices[1].group,'Unavailable');assert.equal(choices[0].value,'');
+const markup=render(React.createElement(PortalSelect,{id:'security',name:'security',value:'9',onChange(){},required:true,'aria-label':'Securities'},children));
+assert(markup.includes('Search Securities'));assert(markup.includes('value="9" selected'));assert(markup.includes('required'));assert.equal((markup.match(/<option /g)||[]).length,12,'native choices remain complete');
+const small=render(React.createElement(PortalSelect,{'aria-label':'State',defaultValue:'a'},option('a'),option('b')));assert(!small.includes('portal-select__find'));
+const multi=render(React.createElement(PortalSelect,{multiple:true,value:['9'],onChange(){}},children));assert(!multi.includes('portal-select__find'));assert(multi.includes('multiple'));
+const {DataTable}=load('client/src/components/DataTable.tsx');
+const grid=render(React.createElement(DataTable,{caption:'Orders',columns:[{key:'id',label:'ID',render:r=>r.id,filter:React.createElement('input',{'aria-label':'ID filter'})}],rows:[],getRowId:r=>r.id}));
+assert(grid.includes('ID filter'));assert(grid.includes('Column widths'));assert(grid.includes('Pin first column'));assert(grid.includes('Hide column filters'));assert(grid.indexOf('<caption')<grid.indexOf('<colgroup'));
+const {ScreenHeader}=load('client/src/components/ScreenHeader.tsx');const header=render(React.createElement(ScreenHeader,{title:'DMA Orders',lastUpdatedUtc:null,isRefreshing:false,onRefresh(){}}));assert(header.includes('About this screen'));assert(header.includes('Search, filter'));assert(!header.includes('details open'));
+console.log('Passed: full native select semantics, selected/disabled/grouped options, searchable long lists, native multiselect fallback, persistent empty-grid filters and table tools, valid caption order and collapsed page help.');
