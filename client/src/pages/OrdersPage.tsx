@@ -567,6 +567,7 @@ export function OrdersPage() {
   const [dateError, setDateError] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(()=>new Set());
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportWarnings, setExportWarnings] = useState<string[]>([]);
   const [exportColumns,setExportColumns] = useState<readonly (keyof OrderRow)[]>(ORDER_EXPORT_COLUMNS);
@@ -980,12 +981,14 @@ export function OrdersPage() {
     setApplied(next);
     setPage(1);
     setExpandedRowId(null);
+    setSelectedOrderIds(new Set());
   }
 
   function applyTableFilters() {
     setApplied((current) => ({ ...current, ...tableFilters(draft) }));
     setPage(1);
     setExpandedRowId(null);
+    setSelectedOrderIds(new Set());
   }
 
   function clearTableFilters() {
@@ -994,6 +997,7 @@ export function OrdersPage() {
     setApplied((current) => ({ ...current, ...clean }));
     setPage(1);
     setExpandedRowId(null);
+    setSelectedOrderIds(new Set());
   }
 
   function handleExportRows() {
@@ -1196,6 +1200,15 @@ export function OrdersPage() {
         <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><button type="button" className="btn btn--primary" onClick={applyTableFilters} disabled={tableFiltersMatch(draft,applied)}>{tableFiltersMatch(draft,applied)?"Filters applied":"Apply table filters"}</button></div>
       </div>
 
+      {applied.source === "today" && <div className="orders-bulk-actions" role="region" aria-label="Selected order actions">
+        <div><strong>{selectedOrderIds.size.toLocaleString()} selected</strong><span>Select up to 100 orders from this result set.</span></div>
+        <div>
+          <button type="button" className="btn btn--secondary" disabled={!rows.length||rows.every(row=>selectedOrderIds.has(String(row.orderId)))} onClick={()=>setSelectedOrderIds(current=>{const next=new Set(current);for(const row of rows){if(next.size>=100)break;next.add(String(row.orderId));}return next;})}>Select this page</button>
+          <button type="button" className="btn btn--ghost" disabled={!selectedOrderIds.size} onClick={()=>setSelectedOrderIds(new Set())}>Clear</button>
+          <Link className={`btn btn--primary${selectedOrderIds.size?'':' is-disabled'}`} aria-disabled={!selectedOrderIds.size} tabIndex={selectedOrderIds.size?0:-1} to={selectedOrderIds.size?`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`:'#'}>Force cancel selected ↗</Link>
+        </div>
+      </div>}
+
       {listQuery.isError && (
         <ErrorBanner
           message={listQuery.error instanceof ApiError ? listQuery.error.message : "Failed to load orders."}
@@ -1209,6 +1222,9 @@ export function OrdersPage() {
       {(
         <>
           <DataTable
+            selectable={applied.source === "today"}
+            selectedIds={selectedOrderIds}
+            onToggleSelect={(id)=>setSelectedOrderIds(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else if(next.size<100)next.add(id);return next;})}
             sorting={sorting}
             onSortChange={(key, direction) => { setSorting({ key, direction }); setPage(1); setExpandedRowId(null); }}
             columns={arrangedColumns}

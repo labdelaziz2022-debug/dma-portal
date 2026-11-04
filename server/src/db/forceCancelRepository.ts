@@ -53,10 +53,13 @@ export async function forceCancelReference(excludeSaudi:boolean){
     brokers:[...new Map(availability.map(row=>[row.brokerId,{id:row.brokerId,code:row.broker}])).values()],
     markets:[...new Map(availability.map(row=>[row.marketId,{id:row.marketId,name:markets.find(m=>m.marketId===row.marketId)?.name??`Market ${row.marketId}`}])).values()]};
 }
-export async function findForceCancelOrders(brokerId:number|null,marketId:number|null,excludeSaudi:boolean,hubId:number|null=null,orderId:number|null=null,securityId:number|null=null):Promise<ForceCancelOrder[]>{
+export async function findForceCancelOrders(brokerId:number|null,marketId:number|null,excludeSaudi:boolean,hubId:number|null=null,orderId:number|null=null,securityId:number|null=null,orderIds:number[]|null=null):Promise<ForceCancelOrder[]>{
   assertForceCancelBroker(brokerId);requireSql();if(excludeSaudi&&marketId===14)throw new AppError(403,'This market is outside your order scope.');
   const pool=await getSqlPool(ordersDatabase());
-  const result=await pool.request().input('ExcludedBroker',sql.Int,FORCE_CANCEL_EXCLUDED_BROKER_ID).input('Security',sql.Int,securityId).input('OrderID',sql.BigInt,orderId).input('Broker',sql.Int,brokerId).input('Market',sql.Int,marketId).input('Hub',sql.Int,hubId).input('Limit',sql.Int,FORCE_CANCEL_MAX_ORDERS+1).query<ForceCancelOrder>(`
+  const request=pool.request().input('ExcludedBroker',sql.Int,FORCE_CANCEL_EXCLUDED_BROKER_ID).input('Security',sql.Int,securityId).input('OrderID',sql.BigInt,orderId).input('Broker',sql.Int,brokerId).input('Market',sql.Int,marketId).input('Hub',sql.Int,hubId).input('Limit',sql.Int,FORCE_CANCEL_MAX_ORDERS+1);
+  orderIds?.forEach((id,index)=>request.input(`SelectedOrder${index}`,sql.BigInt,id));
+  const selectedPredicate=orderIds?.length?`o.OrderID IN (${orderIds.map((_,index)=>`@SelectedOrder${index}`).join(',')})`:'1=1';
+  const result=await request.query<ForceCancelOrder>(`
     SELECT TOP (@Limit) CONVERT(varchar(30),o.OrderID) AS orderID,o.B2BBrokerID AS brokerId,s.MarketID AS marketId,
       CONVERT(varchar(30),s.SecurityID) AS securityId,CONVERT(varchar(80),o.Price) AS price,
       CONVERT(varchar(80),o.Quantity) AS quantity,CONVERT(varchar(80),ISNULL(ex.executedQuantity,0)) AS executedQuantity,
@@ -65,7 +68,7 @@ export async function findForceCancelOrders(brokerId:number|null,marketId:number
       codes.sedol,codes.isin,codes.exchangeSymbol,codes.bloomberg,o.NewOrderFIXMessage AS newOrderFIXMessage
     ${eligibleFrom}
     WHERE (@Broker IS NULL OR o.B2BBrokerID=@Broker) AND (@Market IS NULL OR s.MarketID=@Market)
-      AND (@Hub IS NULL OR b.B2BHubID=@Hub) AND (@OrderID IS NULL OR o.OrderID=@OrderID) AND (@Security IS NULL OR s.SecurityID=@Security) AND ${eligibleWhere(excludeSaudi)}
+      AND (@Hub IS NULL OR b.B2BHubID=@Hub) AND (@OrderID IS NULL OR o.OrderID=@OrderID) AND (${selectedPredicate}) AND (@Security IS NULL OR s.SecurityID=@Security) AND ${eligibleWhere(excludeSaudi)}
     ORDER BY s.MarketID,o.OrderID DESC;
   `);
   if(result.recordset.length>FORCE_CANCEL_MAX_ORDERS)throw new AppError(422,`More than ${FORCE_CANCEL_MAX_ORDERS} eligible orders match. No partial payload was generated; a larger-batch workflow is required.`);
