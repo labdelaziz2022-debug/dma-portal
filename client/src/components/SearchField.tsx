@@ -20,6 +20,7 @@ export function SearchField({ label, value, onChange, placeholder, hint, disable
   return <span className="portal-search-field">
     <span className="portal-search-field__control">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg>
+      <span className="portal-search-field__scope">THIS SCREEN</span>
       <input ref={input} type="search" aria-label={label} aria-describedby={hint ? id : undefined}
         value={value} placeholder={placeholder} disabled={disabled}
         onChange={event => onChange(event.target.value)}
@@ -28,6 +29,7 @@ export function SearchField({ label, value, onChange, placeholder, hint, disable
         }} />
       {value && <button type="button" disabled={disabled} aria-label={`Clear ${label.toLowerCase()}`}
         onClick={event => { event.preventDefault(); clear(); }}>×</button>}
+      <kbd>/</kbd>
     </span>
     {hint && <small id={id} className="portal-search-field__hint">{hint}</small>}
   </span>;

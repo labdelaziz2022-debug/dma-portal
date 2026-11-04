@@ -45,6 +45,10 @@ export function AppShell() {
         setSearchOpen((value) => !value);
       }
       if (event.key === "Escape") setSearchOpen(false);
+      if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !['INPUT','TEXTAREA','SELECT'].includes((event.target as HTMLElement).tagName)) {
+        const field=document.querySelector<HTMLInputElement>('#main-content input[type="search"]');
+        if(field){event.preventDefault();field.focus();}
+      }
     }
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
@@ -95,7 +99,7 @@ export function AppShell() {
             </svg>
           </button>
           <div className="app-shell__context">
-            <span className="app-shell__context-eyebrow">DMA Portal</span>
+            <span className="app-shell__context-eyebrow">EFG ET Portal</span>
             <span className="app-shell__context-page">{currentTitle}</span>
           </div>
           <div className="app-shell__topbar-spacer" />
@@ -104,11 +108,12 @@ export function AppShell() {
             Operations portal
           </div>
           <button type="button" className="quick-search__trigger" onClick={() => setSearchOpen(true)}>
+            <small>GLOBAL</small>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="m16 16 4 4" />
             </svg>
-            <span>Search portal</span>
+            <span>Search the portal…</span>
             <kbd>Ctrl K</kbd>
           </button>
           <DisplayPreferences />

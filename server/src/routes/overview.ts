@@ -51,7 +51,7 @@ overviewRouter.get('/overview', requireScreen('overview'), async (req, res, next
           suspendedB2BrokerProfiles,
           systemHealth: [
             {
-              system: 'DMA Portal' as const,
+              system: 'EFG ET Portal' as const,
               status: 'healthy' as const,
               message: 'Production Orders query is responding through Windows authentication.'
             },
@@ -95,7 +95,7 @@ overviewRouter.get('/overview', requireScreen('overview'), async (req, res, next
       const suspendedB2BrokerProfiles = db.b2brokers.b2brokers.filter((b) => b.isSuspended).length;
 
       const systemHealth = [
-        { system: 'DMA Portal' as const, status: 'healthy' as const, message: 'All screens responding normally.' },
+        { system: 'EFG ET Portal' as const, status: 'healthy' as const, message: 'All screens responding normally.' },
         {
           system: 'Inbound Router' as const,
           status: (db.router.routerMessages.slice(0, 50).filter((m) => m.routeStatus === 'Failed').length > 3 ? 'degraded' : 'healthy') as

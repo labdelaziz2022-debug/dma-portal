@@ -39,8 +39,8 @@ export function Sidebar({ isOpen, onNavigate, collapsed = false }: SidebarProps)
           </svg>
         </span>
         <div className="sidebar__brand-text">
-          <p className="sidebar__brand-eyebrow">Execution systems</p>
-          <p className="sidebar__brand-title">DMA Control</p>
+          <p className="sidebar__brand-title">EFG ET Portal</p>
+          <p className="sidebar__brand-subtitle">Trading Operations</p>
         </div>
       </div>
       <div className="sidebar__groups">

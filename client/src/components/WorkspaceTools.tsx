@@ -140,7 +140,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
 
   const loading = (pendingSearch&&typed.length>=2) || (enabled&&(orders.isFetching || brokers.isFetching || securities.isFetching || localBrokers.isFetching));
   return (
-    <dialog ref={dialog} className="quick-search workspace-search portal-global-search" aria-label="Search the DMA portal" onCancel={event=>{event.preventDefault();onClose();}} onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
+    <dialog ref={dialog} className="quick-search workspace-search portal-global-search" aria-label="Search EFG ET Portal" onCancel={event=>{event.preventDefault();onClose();}} onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
       <div className="quick-search__dialog workspace-search__dialog" onMouseDown={(event) => event.stopPropagation()}>
         <div className="quick-search__input-wrap">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>

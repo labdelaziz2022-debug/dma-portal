@@ -191,7 +191,7 @@ export async function downloadEnrichedAccountCodeWorkbook(
 ): Promise<void> {
   const { Workbook } = await import("exceljs");
   const workbook = new Workbook();
-  workbook.creator = "DMA Control";
+  workbook.creator = "EFG ET Portal";
   workbook.created = new Date();
   const summarySheet = workbook.addWorksheet("Summary", { views: [{ showGridLines: false }] });
   summarySheet.addRows([

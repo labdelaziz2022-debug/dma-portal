@@ -11,7 +11,7 @@ const port = Number(process.env.PORT ?? 4000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer between 1 and 65535.');
 const host = process.env.HOST?.trim() || '127.0.0.1';
 const server = createApp().listen(port, host, () => {
-  console.log(`DMA Control API listening on http://${host}:${port}`);
+  console.log(`EFG ET Portal API listening on http://${host}:${port}`);
   void warmConfiguredSqlPools().catch(() => console.warn('SQL warm-up failed; requests may retry.'));
   startMonitoringScheduler(); startTaskFollowUpScheduler(); startAtdlReferenceScheduler(); startServiceMonitor();
 });

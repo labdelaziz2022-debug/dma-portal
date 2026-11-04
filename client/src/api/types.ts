@@ -108,7 +108,7 @@ export interface DevLoginResponse {
 // ---------------------------------------------------------------------------
 
 export interface SystemHealthEntry {
-  system: "DMA Portal" | "Inbound Router" | "B2Broker Config";
+  system: "EFG ET Portal" | "Inbound Router" | "B2Broker Config";
   status: "healthy" | "degraded" | "down";
   message: string;
 }

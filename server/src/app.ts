@@ -3,7 +3,7 @@ import { serviceMonitorRouter } from './routes/serviceMonitor';
 import { atdlAnalysisRouter } from './routes/atdlAnalysis';
 
 /**
- * DMA Control — Operations Workspace API entrypoint.
+ * EFG ET Portal — Operations Workspace API entrypoint.
  * Express app: CORS for the Vite dev server, JSON body parsing, a request
  * logger, all screen routers, and centralized error handling that never
  * leaks stack traces to the client.
