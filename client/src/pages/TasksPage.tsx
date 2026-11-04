@@ -198,6 +198,11 @@ export function TasksPage() {
   }
 
   const selectedTaskId = searchParams.get('taskId');
+  const createRequested=searchParams.get('create')==='1';
+  const requestedTitle=searchParams.get('title')??'';
+  const requestedDetails=searchParams.get('details')??'';
+  const openedCreate=useRef(false);
+  useEffect(()=>{if(!createRequested||openedCreate.current)return;openedCreate.current=true;beginCreate();if(requestedTitle||requestedDetails)setDraft(current=>({...current,title:requestedTitle,description:requestedDetails}));},[createRequested,requestedDetails,requestedTitle]);
   useEffect(() => {
     if (!selectedTaskId || openedFollowUp.current === selectedTaskId) return;
     const task = tasks.find(item => item.id === selectedTaskId);

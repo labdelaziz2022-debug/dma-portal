@@ -103,9 +103,19 @@ export interface NotifyPrefs {
   edgeFlash: boolean;
   /** A short beep plays once each time a NEW alert transitions into breach (not on every poll). */
   sound: boolean;
+  /** Cairo-local quiet window. Critical visual alerts remain visible. */
+  quietFrom: string;
+  quietTo: string;
 }
 
-export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = { bellFlash: true, edgeFlash: false, sound: false };
+export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = { bellFlash: true, edgeFlash: false, sound: false, quietFrom: '22:00', quietTo: '07:00' };
+
+export function inQuietHours(prefs:NotifyPrefs,date=new Date()):boolean{
+  if(!/^\d{2}:\d{2}$/.test(prefs.quietFrom)||!/^\d{2}:\d{2}$/.test(prefs.quietTo)||prefs.quietFrom===prefs.quietTo)return false;
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
+  const clock=`${parts.find(part=>part.type==='hour')?.value??'00'}:${parts.find(part=>part.type==='minute')?.value??'00'}`;
+  return prefs.quietFrom<prefs.quietTo?clock>=prefs.quietFrom&&clock<prefs.quietTo:clock>=prefs.quietFrom||clock<prefs.quietTo;
+}
 
 const NOTIFY_PREFS_STORAGE_KEY = "dma-portal.alerts.notifyPrefs";
 

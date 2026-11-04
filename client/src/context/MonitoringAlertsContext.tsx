@@ -10,11 +10,12 @@ import {
 } from "../api/screens/monitoring";
 import { queryKeys } from "../api/queryKeys";
 import type { MonitoringAlertEvent, MonitoringCardSnapshot, MonitoringMuteScope } from "../api/types";
-import { playAlertBeep } from "../lib/alerts";
+import { inQuietHours, playAlertBeep } from "../lib/alerts";
 import { canAccessScreen } from "../lib/permissions";
 import { monitoringRejectionLabel } from "../lib/monitoringEvent";
 import { useAuth } from "./AuthContext";
 import { openNotificationRoute } from "../lib/notificationClick";
+import { useAlertsStore } from "./AlertsContext";
 
 interface MonitoringAlertsContextValue {
   cards: MonitoringCardSnapshot[];
@@ -56,6 +57,7 @@ function currentNotificationPermission(): NotificationPermission | "unsupported"
 export function MonitoringAlertsProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { notifyPrefs } = useAlertsStore();
   const queryClient = useQueryClient();
   const hasAccess = Boolean(user && canAccessScreen(user.role, "monitoring"));
   const receipts = useRef(new Map<string,NotificationReceipt>());
@@ -97,7 +99,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     const pendingIds=new Set(groups.map(group=>`${user?.id}:${group.key}`));
     activeNotifications.current.forEach((notification,key)=>{if(!pendingIds.has(key)){notification.close();activeNotifications.current.delete(key);}});
     for(const key of receipts.current.keys())if(!pendingIds.has(key))receipts.current.delete(key);
-    if(desktopPermission!=="granted")return;
+    if(desktopPermission!=="granted"||inQuietHours(notifyPrefs))return;
     for(const group of groups){
       const key=`${user?.id}:${group.key}`;
       const unseen=group.events.filter(event=>!seenEvents.current.has(`${user?.id}:${event.id}`));
@@ -115,16 +117,16 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
       }catch{/* The bell retains all events when desktop delivery is blocked. */}
     }
     saveSeenEvents(seenEvents.current);
-  }, [desktopPermission, pendingEvents, user?.id, navigate]);
+  }, [desktopPermission, pendingEvents, user?.id, navigate, notifyPrefs]);
 
   useEffect(() => {
     const audible=pendingEvents.filter(event=>!event.muted&&event.alertMode==='sound'&&(!event.backgroundSound||event.acknowledgementMode==='individual'));
     if(!audible.length){lastSound.current={at:0,critical:false};return;}
     const critical=audible.some(event=>event.priority==='star'||event.severity==='critical');
     if(!critical)lastSound.current.critical=false;
-    const beep=()=>{if((critical&&!lastSound.current.critical)||Date.now()-lastSound.current.at>=(critical?15000:60000)){playAlertBeep(critical?'star':'standard');lastSound.current={at:Date.now(),critical};}};
+    const beep=()=>{if(!inQuietHours(notifyPrefs)&&((critical&&!lastSound.current.critical)||Date.now()-lastSound.current.at>=(critical?15000:60000))){playAlertBeep(critical?'star':'standard');lastSound.current={at:Date.now(),critical};}};
     beep();const timer=window.setInterval(beep,1000);return()=>window.clearInterval(timer);
-  }, [pendingEvents]);
+  }, [pendingEvents, notifyPrefs]);
 
   useEffect(() => {
     const notifications = activeNotifications.current;

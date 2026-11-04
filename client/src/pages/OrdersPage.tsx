@@ -376,6 +376,7 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
     : null;
   const remaining = Math.max(0, order.quantity - executedQuantity);
   const fillProgress = percentage(executedQuantity, order.quantity);
+  const taskPath = `/tasks?create=1&title=${encodeURIComponent(`Review order #${orderId}`)}&details=${encodeURIComponent(`${order.bloombergCode ?? order.stock} · ${order.b2bBroker} · ${order.orderStatus}`)}`;
 
   return (
     <section className="order-execution-panel" aria-label={`Executions for order ${orderId}`}>
@@ -393,6 +394,8 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
           <Badge tone={toneForStatus(order.orderStatus)}>{order.orderStatus}</Badge>
           <span className="order-fix-status">FIX {order.fixStatus}</span>
           {source === "today" && order.executedQuantity < order.quantity && <Link className="btn btn--secondary order-force-cancel" to={`/force-cancel?orderId=${encodeURIComponent(orderId)}`} title="Review eligibility and cancellation destination for this order">Force cancel ↗</Link>}
+          <button type="button" className="btn btn--secondary" onClick={() => void navigator.clipboard.writeText(orderId)}>Copy ID</button>
+          <Link className="btn btn--secondary" to={taskPath}>Create task</Link>
           <Link className="btn btn--secondary" to={`/orders/${encodeURIComponent(orderId)}/journey?source=${source}`}>Full journey ↗</Link>
           <button type="button" className="btn btn--secondary" disabled={pinned} onClick={() => void pinItem({ kind: "order", title: `Order #${orderId}`, subtitle: `${order.bloombergCode ?? order.stock} · ${order.b2bBroker} · ${order.orderStatus}`, path: `/orders/${encodeURIComponent(orderId)}/journey?source=${source}`, metadata: { orderId, broker: order.b2bBroker, market: order.market } })}>
             {pinned ? "✓ Pinned" : "+ Pin to case"}

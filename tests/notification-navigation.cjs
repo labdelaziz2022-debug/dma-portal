@@ -13,7 +13,8 @@ const mocks={
  'react-router-dom':{useNavigate:()=>path=>routes.push(path)},
  './AuthContext':{useAuth:()=>({user:{id:'admin',role:'admin'}})},
  '../lib/permissions':{canAccessScreen:()=>true},
- '../lib/alerts':{playAlertBeep:()=>{}},
+ '../lib/alerts':{playAlertBeep:()=>{},inQuietHours:()=>false},
+ './AlertsContext':{useAlertsStore:()=>({notifyPrefs:{sound:false,quietFrom:'22:00',quietTo:'07:00'}})},
  '../lib/monitoringEvent':{monitoringRejectionLabel:()=> 'Rejected'},
  '../api/screens/monitoring':{},'../api/screens/accountCodes':{}
 };

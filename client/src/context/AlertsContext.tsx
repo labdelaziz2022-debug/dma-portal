@@ -3,6 +3,7 @@ import {
   loadAlerts,
   loadNotifyPrefs,
   playAlertBeep,
+  inQuietHours,
   saveAlerts,
   saveNotifyPrefs,
   type NotifyPrefs,
@@ -55,10 +56,10 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       setEvaluated(next);
       const nowBreached = new Set(next.filter((e) => e.alert.enabled && e.breached).map((e) => e.alert.id));
       const isNewBreach = [...nowBreached].some((id) => !previouslyBreachedIds.current.has(id));
-      if (isNewBreach && notifyPrefs.sound) playAlertBeep();
+      if (isNewBreach && notifyPrefs.sound&&!inQuietHours(notifyPrefs)) playAlertBeep();
       previouslyBreachedIds.current = nowBreached;
     },
-    [notifyPrefs.sound],
+    [notifyPrefs],
   );
 
   return (

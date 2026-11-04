@@ -9,6 +9,7 @@ import { useWorkspace } from "../context/WorkspaceContext";
 import { ErrorBanner } from "./ErrorBanner";
 import { ROUTE_DEFS, navigationCategory } from "../routeConfig";
 import { GlobalSearch, InvestigationShortcut, SavedViewsMenu } from "./WorkspaceTools";
+import {PortalOnboarding} from './PortalOnboarding';
 
 const SIDEBAR_COLLAPSED_KEY = "dma-portal.ui.sidebarCollapsed";
 
@@ -124,6 +125,7 @@ export function AppShell() {
         </main>
       </div>
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <PortalOnboarding />
     </div>
   );
 }

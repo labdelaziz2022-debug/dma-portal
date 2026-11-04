@@ -12,6 +12,7 @@ import { ROUTE_DEFS } from "../routeConfig";
 import { useAuth } from "../context/AuthContext";
 import { useMonitoringAlerts } from "../context/MonitoringAlertsContext";
 import { useWorkspace } from "../context/WorkspaceContext";
+import {useExperience} from '../context/ExperienceContext';
 import "./WorkspaceTools.css";
 
 function todayRange(day:string): { fromUtc: string; toUtc: string } {
@@ -37,6 +38,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
   const { user } = useAuth();
   const { cards } = useMonitoringAlerts();
   const { pinItem } = useWorkspace();
+  const [recent,setRecent]=useState<string[]>(()=>{try{const value=JSON.parse(localStorage.getItem('dma.ux.recent-searches')??'[]');return Array.isArray(value)?value.filter(item=>typeof item==='string').slice(0,6):[];}catch{return [];}});
   const typed=search.trim().toLowerCase(),normalized=useDebouncedValue(typed),pendingSearch=typed!==normalized;
   const enabled=open&&!pendingSearch&&normalized.length>=2;
   const day=new Date().toISOString().slice(0,10);
@@ -130,6 +132,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
   }, [normalized,typed, enabled, orders.data, brokers.data, securities.data, localBrokers.data, cards, user]);
 
   function go(path: string) {
+    if(search.trim().length>=2){const next=[search.trim(),...recent.filter(item=>item.toLowerCase()!==search.trim().toLowerCase())].slice(0,6);setRecent(next);try{localStorage.setItem('dma.ux.recent-searches',JSON.stringify(next));}catch{/* Recent searches remain for this session. */}}
     navigate(path);
     setSearch("");
     onClose();
@@ -145,7 +148,9 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
           {search&&<button type="button" className="portal-global-search__clear" aria-label="Clear global search" onClick={()=>{setSearch('');searchInput.current?.focus();}}>Clear</button>}
           <button type="button" className="portal-global-search__clear" aria-label="Close search" onClick={onClose}>×</button><kbd>ESC</kbd>
         </div>
-        <div className="workspace-search__hint"><span>Global search</span><small>Enter opens the first result · minimum 2 characters for live data</small></div>
+        <div className="workspace-search__hint"><span>Search & commands</span><small>Enter opens the first result · minimum 2 characters for live data</small></div>
+        {!typed&&<div className="workspace-search__commands" aria-label="Quick commands"><button onClick={()=>go('/tasks?create=1')}>＋ Create task</button>{orderAccess&&<button onClick={()=>go('/force-cancel')}>⇄ Force cancel review</button>}<button onClick={()=>go('/investigation')}>⌕ Open investigation</button>{canAccessScreen(user?.role??null,'monitoring')&&<button onClick={()=>go('/monitoring')}>◉ Open work inbox</button>}</div>}
+        {!typed&&recent.length>0&&<div className="workspace-search__recent"><header><strong>Recent searches</strong><button type="button" onClick={()=>{setRecent([]);try{localStorage.removeItem('dma.ux.recent-searches');}catch{/* Cleared for this session. */}}}>Clear</button></header>{recent.map(item=><button type="button" key={item} onClick={()=>setSearch(item)}>↗ {item}</button>)}</div>}
         <div className="quick-search__results workspace-search__results">
           {results.map((result) => (
             <div className="workspace-search__result" key={result.id}>
@@ -170,7 +175,8 @@ export function SavedViewsMenu() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { savedViews, saveView, removeView } = useWorkspace();
+  const { savedViews, saveView, removeView, restoreView } = useWorkspace();
+  const {announce}=useExperience();
   const currentRoute = ROUTE_DEFS.find((route) => location.pathname === route.path || (route.path !== "/" && location.pathname.startsWith(route.path)));
   const path = `${location.pathname}${location.search}`;
   const alreadySaved = savedViews.some((view) => view.path === path);
@@ -185,7 +191,7 @@ export function SavedViewsMenu() {
         {alreadySaved ? "✓ This filtered view is saved" : "+ Save current filters and page"}
       </button>
       <div className="workspace-menu__list">
-        {savedViews.map((view) => <div key={view.id}><button type="button" onClick={() => { navigate(view.path); setOpen(false); }}><strong>{view.name}</strong><small>{view.path}</small></button><button type="button" aria-label={`Remove ${view.name}`} onClick={() => void removeView(view.id)}>×</button></div>)}
+        {savedViews.map((view) => <div key={view.id}><button type="button" onClick={() => { navigate(view.path); setOpen(false); }}><strong>{view.name}</strong><small>{view.path}</small></button><button type="button" aria-label={`Remove ${view.name}`} onClick={() => void removeView(view.id).then(()=>announce(`${view.name} removed.`,{label:'Undo',run:()=>restoreView(view)}))}>×</button></div>)}
         {savedViews.length === 0 && <p>No saved views yet. Save a filtered orders or monitoring screen here.</p>}
       </div>
     </div>}

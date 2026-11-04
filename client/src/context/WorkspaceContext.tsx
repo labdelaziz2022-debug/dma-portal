@@ -22,8 +22,10 @@ interface WorkspaceContextValue {
   saveError: string | null;
   saveView: (view: Omit<SavedPortalView, "id" | "createdAtUtc">) => Promise<void>;
   removeView: (id: string) => Promise<void>;
+  restoreView: (view: SavedPortalView) => Promise<void>;
   pinItem: (item: Omit<InvestigationItem, "id" | "createdAtUtc">) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
+  restoreItem: (item: InvestigationItem) => Promise<void>;
   clearInvestigation: () => Promise<void>;
 }
 
@@ -117,6 +119,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     await persist({ ...current, savedViews: current.savedViews.filter((item) => item.id !== id) });
   }, [persist]);
 
+  const restoreView = useCallback(async (view: SavedPortalView) => {
+    const current=settingsRef.current;
+    if(current.savedViews.some(item=>item.id===view.id))return;
+    await persist({...current,savedViews:[view,...current.savedViews].slice(0,30)});
+  },[persist]);
+
   const pinItem = useCallback(async (item: Omit<InvestigationItem, "id" | "createdAtUtc">) => {
     const current = settingsRef.current;
     const duplicate = current.investigationItems.find((entry) => entry.kind === item.kind && entry.path === item.path);
@@ -133,6 +141,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     await persist({ ...current, investigationItems: current.investigationItems.filter((item) => item.id !== id) });
   }, [persist]);
 
+  const restoreItem = useCallback(async (item: InvestigationItem) => {
+    const current=settingsRef.current;
+    if(current.investigationItems.some(entry=>entry.id===item.id))return;
+    await persist({...current,investigationItems:[item,...current.investigationItems].slice(0,100)});
+  },[persist]);
+
   const clearInvestigation = useCallback(async () => {
     const current = settingsRef.current;
     await persist({ ...current, investigationItems: [] });
@@ -145,10 +159,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     saveError,
     saveView,
     removeView,
+    restoreView,
     pinItem,
     removeItem,
+    restoreItem,
     clearInvestigation,
-  }), [settings.savedViews, settings.investigationItems, isLoading, saveError, saveView, removeView, pinItem, removeItem, clearInvestigation]);
+  }), [settings.savedViews, settings.investigationItems, isLoading, saveError, saveView, removeView, restoreView, pinItem, removeItem, restoreItem, clearInvestigation]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

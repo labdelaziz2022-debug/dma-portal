@@ -15,6 +15,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { AlertsProvider } from "./context/AlertsContext";
 import { MonitoringAlertsProvider } from "./context/MonitoringAlertsContext";
 import { WorkspaceProvider } from "./context/WorkspaceContext";
+import { ExperienceProvider } from "./context/ExperienceContext";
 import { AccountCodeAlertsProvider } from "./context/AccountCodeAlertsContext";
 
 const queryClient = new QueryClient({
@@ -35,13 +36,13 @@ createRoot(rootEl).render(
       <BrowserRouter>
         <AuthProvider><BrokerIdentityProvider>
           <AlertsProvider>
-            <WorkspaceProvider>
+            <WorkspaceProvider><ExperienceProvider>
               <MonitoringAlertsProvider>
                 <AccountCodeAlertsProvider>
                   <ServiceMonitoringProvider><App /></ServiceMonitoringProvider>
                 </AccountCodeAlertsProvider>
               </MonitoringAlertsProvider>
-            </WorkspaceProvider>
+            </ExperienceProvider></WorkspaceProvider>
           </AlertsProvider>
         </BrokerIdentityProvider></AuthProvider>
       </BrowserRouter>
