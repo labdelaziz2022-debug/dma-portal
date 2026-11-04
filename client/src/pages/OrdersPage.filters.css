@@ -39,3 +39,6 @@
     min-width: 100px;
   }
 }
+.orders-table-heading__actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.orders-table-heading__actions .orders-table-heading__count{display:inline-flex}
+@media(max-width:760px){.orders-table-heading{align-items:flex-start;flex-direction:column}.orders-table-heading__actions{width:100%;justify-content:flex-start}.orders-table-heading__actions .orders-table-heading__count{display:none}}

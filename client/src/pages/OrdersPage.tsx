@@ -186,6 +186,23 @@ function defaultFilters(): OrdersFilters {
   };
 }
 
+const TABLE_FILTER_KEYS = [
+  "orderId", "orderIdMode", "orderDate", "orderDateMode", "securitySearch", "securitySearchMode",
+  "marketId", "marketMode", "orderSideId", "orderSideMode", "quantity", "quantityMode",
+  "executedQuantity", "executedQuantityMode", "price", "priceMode", "account", "accountMode",
+  "b2bBrokerSearch", "b2bBrokerSearchMode", "localBrokerSearch", "localBrokerSearchMode", "status",
+  "statusMode", "fixStatusSearch", "fixStatusSearchMode", "rejectionReasonSearch",
+  "rejectionReasonSearchMode", "executionState",
+] as const satisfies readonly (keyof OrdersFilters)[];
+
+function tableFilters(filters: OrdersFilters): Partial<OrdersFilters> {
+  return Object.fromEntries(TABLE_FILTER_KEYS.map((key) => [key, filters[key]])) as Partial<OrdersFilters>;
+}
+
+function tableFiltersMatch(left: OrdersFilters, right: OrdersFilters): boolean {
+  return TABLE_FILTER_KEYS.every((key) => left[key] === right[key]);
+}
+
 function filtersFromSearchParams(params: URLSearchParams): OrdersFilters {
   const base = defaultFilters();
   const keys = [
@@ -584,80 +601,6 @@ export function OrdersPage() {
     [scope, draft.hubId],
   );
 
-  useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      const liveFilters = {
-        search: draft.search,
-        orderId: draft.orderId,
-        orderIdMode: draft.orderIdMode,
-        orderDate: draft.orderDate,
-        orderDateMode: draft.orderDateMode,
-        securitySearch: draft.securitySearch,
-        securitySearchMode: draft.securitySearchMode,
-        marketId: draft.marketId,
-        marketMode: draft.marketMode,
-        orderSideId: draft.orderSideId,
-        orderSideMode: draft.orderSideMode,
-        quantity: draft.quantity,
-        quantityMode: draft.quantityMode,
-        executedQuantity: draft.executedQuantity,
-        executedQuantityMode: draft.executedQuantityMode,
-        price: draft.price,
-        priceMode: draft.priceMode,
-        account: draft.account,
-        accountMode: draft.accountMode,
-        b2bBrokerSearch: draft.b2bBrokerSearch,
-        b2bBrokerSearchMode: draft.b2bBrokerSearchMode,
-        localBrokerSearch: draft.localBrokerSearch,
-        localBrokerSearchMode: draft.localBrokerSearchMode,
-        status: draft.status,
-        statusMode: draft.statusMode,
-        fixStatusSearch: draft.fixStatusSearch,
-        fixStatusSearchMode: draft.fixStatusSearchMode,
-        rejectionReasonSearch: draft.rejectionReasonSearch,
-        rejectionReasonSearchMode: draft.rejectionReasonSearchMode,
-        executionState: draft.executionState,
-      };
-      if (Object.entries(liveFilters).every(([key,value]) => applied[key as keyof OrdersFilters] === value)) return;
-      setApplied((current) => ({...current,...liveFilters}));
-      setPage(1);
-      setExpandedRowId(null);
-    }, 450);
-    return () => window.clearTimeout(timeout);
-  }, [
-    applied,
-    draft.search,
-    draft.orderId,
-    draft.orderIdMode,
-    draft.orderDate,
-    draft.orderDateMode,
-    draft.securitySearch,
-    draft.securitySearchMode,
-    draft.marketId,
-    draft.marketMode,
-    draft.orderSideId,
-    draft.orderSideMode,
-    draft.quantity,
-    draft.quantityMode,
-    draft.executedQuantity,
-    draft.executedQuantityMode,
-    draft.price,
-    draft.priceMode,
-    draft.account,
-    draft.accountMode,
-    draft.b2bBrokerSearch,
-    draft.b2bBrokerSearchMode,
-    draft.localBrokerSearch,
-    draft.localBrokerSearchMode,
-    draft.status,
-    draft.statusMode,
-    draft.fixStatusSearch,
-    draft.fixStatusSearchMode,
-    draft.rejectionReasonSearch,
-    draft.rejectionReasonSearchMode,
-    draft.executionState,
-  ]);
-
   const [sorting, setSorting] = useState<{ key: string; direction: "asc" | "desc" }>({ key: "orderId", direction: "desc" });
   const exportParams = useMemo(() => ({ ...toQueryParams(applied), sortKey: sorting.key, sortDirection: sorting.direction }), [applied, sorting]);
   const appliedParams = useMemo(
@@ -1020,7 +963,8 @@ export function OrdersPage() {
   }
 
   function resetFilters() {
-    const next = defaultFilters();
+    const range = draft.source === "historical" ? historicalUtcRange() : recentUtcRange();
+    const next = { ...defaultFilters(), source: draft.source, ...range };
     setDraft(next);
     setApplied(next);
     setPage(1);
@@ -1031,9 +975,23 @@ export function OrdersPage() {
     const range = source === "historical" ? historicalUtcRange() : recentUtcRange();
     setArchiveDateMode("exact");
     setDateError("");
-    const next = { ...draft, source, ...range, orderDate: "" };
+    const next = { ...defaultFilters(), source, ...range };
     setDraft(next);
     setApplied(next);
+    setPage(1);
+    setExpandedRowId(null);
+  }
+
+  function applyTableFilters() {
+    setApplied((current) => ({ ...current, ...tableFilters(draft) }));
+    setPage(1);
+    setExpandedRowId(null);
+  }
+
+  function clearTableFilters() {
+    const clean = tableFilters(defaultFilters());
+    setDraft((current) => ({ ...current, ...clean }));
+    setApplied((current) => ({ ...current, ...clean }));
     setPage(1);
     setExpandedRowId(null);
   }
@@ -1235,9 +1193,7 @@ export function OrdersPage() {
           <h2>Orders</h2>
           <p>One order per row. Select any order to inspect its executions.</p>
         </div>
-        <span className="orders-table-heading__count">
-          {firstVisible}–{lastVisible} of {formatNumber(totalCount)}
-        </span>
+        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><button type="button" className="btn btn--primary" onClick={applyTableFilters} disabled={tableFiltersMatch(draft,applied)}>{tableFiltersMatch(draft,applied)?"Filters applied":"Apply table filters"}</button></div>
       </div>
 
       {listQuery.isError && (
@@ -1249,6 +1205,7 @@ export function OrdersPage() {
       {listQuery.isPending && <LoadingSkeleton rows={10} />}
       {!listQuery.isPending && !listQuery.isError && rows.length === 0 && <EmptyState message="No orders match the current filters." />}
 
+      <div onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".data-table__filter-row")){event.preventDefault();applyTableFilters();}}}>
       {(
         <>
           <DataTable
@@ -1308,6 +1265,7 @@ export function OrdersPage() {
           </nav>
         </>
       )}
+      </div>
     </div>
   );
 }

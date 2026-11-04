@@ -92,7 +92,10 @@ function toIntOrUndefined(value: unknown): number | undefined {
 }
 
 function stringOrUndefined(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  const normalized=value.trim();
+  if(normalized.length>256)throw badRequest('Order search values cannot exceed 256 characters.');
+  return normalized;
 }
 
 function textFilterMode(value: unknown): OrderTextFilterMode {
