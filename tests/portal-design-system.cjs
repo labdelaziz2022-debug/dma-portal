@@ -10,6 +10,6 @@ const small=render(React.createElement(PortalSelect,{'aria-label':'State',defaul
 const multi=render(React.createElement(PortalSelect,{multiple:true,value:['9'],onChange(){}},children));assert(!multi.includes('portal-select__find'));assert(multi.includes('multiple'));
 const {DataTable}=load('client/src/components/DataTable.tsx');
 const grid=render(React.createElement(DataTable,{caption:'Orders',columns:[{key:'id',label:'ID',render:r=>r.id,filter:React.createElement('input',{'aria-label':'ID filter'})}],rows:[],getRowId:r=>r.id}));
-assert(grid.includes('ID filter'));assert(grid.includes('Column widths'));assert(grid.includes('Pin first column'));assert(grid.includes('Hide column filters'));assert(grid.indexOf('<caption')<grid.indexOf('<colgroup'));
+assert(grid.includes('ID filter'));assert(grid.includes('Customize table'));assert(grid.includes('Export'));assert(grid.includes('Pin first column'));assert(grid.includes('Hide column filters'));assert(grid.indexOf('<caption')<grid.indexOf('<colgroup'));
 const {ScreenHeader}=load('client/src/components/ScreenHeader.tsx');const header=render(React.createElement(ScreenHeader,{title:'DMA Orders',lastUpdatedUtc:null,isRefreshing:false,onRefresh(){}}));assert(header.includes('About this screen'));assert(header.includes('Search, filter'));assert(!header.includes('details open'));
 console.log('Passed: full native select semantics, selected/disabled/grouped options, searchable long lists, native multiselect fallback, persistent empty-grid filters and table tools, valid caption order and collapsed page help.');

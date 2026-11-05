@@ -17,6 +17,7 @@ import { Tabs } from '../components/Tabs';
 import { formatCurrency, formatDecimal, formatUsdCompact, downloadCsv } from '../lib/format';
 import type { AnalysisQueryParams, TurnoverMatrixRow } from '../api/types';
 import './AnalysisWorkspace.css';
+import {usePersistentState} from '../lib/usePersistentState';
 
 const MARKETS = [{id:1,code:'EGX',name:'EGX',color:'#1bb1b3'},{id:3,code:'ADX',name:'ADX',color:'#387ee5'},{id:4,code:'DFM',name:'DFM',color:'#9b82ed'},{id:9,code:'NASDAQ',name:'Nasdaq',color:'#75b9f7'},{id:14,code:'KSA',name:'Saudi',color:'#e9ae4e'},{id:7,code:'KWT',name:'KSE',color:'#a5cca6'},{id:11,code:'QSE',name:'Qatar',color:'#c474ce'},{id:10,code:'OMAN',name:'Oman',color:'#9eaab2'}];
 const marketName=(code:string)=>MARKETS.find(m=>m.code===code)?.name??code;
@@ -34,8 +35,8 @@ function pivot(rows:TurnoverMatrixRow[],markets:string[]) {
  return {rows:[...groups].map(([broker,values])=>({broker,values,total:markets.reduce((sum,m)=>sum+(values[m]??0),0)})).sort((a,b)=>b.total-a.total||a.broker.localeCompare(b.broker)),totals};
 }
 export function AnalysisPage(){
- const [draft,setDraft]=useState<Filters>(defaults),[applied,setApplied]=useState<Filters>(defaults);
- const [filtersOpen,setFiltersOpen]=useState(false),[activeTab,setActiveTab]=useState('broker-flow'),[usdRequested,setUsdRequested]=useState(true);
+ const [draft,setDraft]=usePersistentState<Filters>('efg-et:trade-analysis:draft',defaults),[applied,setApplied]=usePersistentState<Filters>('efg-et:trade-analysis:applied',defaults);
+ const [filtersOpen,setFiltersOpen]=useState(false),[activeTab,setActiveTab]=usePersistentState('efg-et:trade-analysis:tab','broker-flow'),[usdRequested,setUsdRequested]=usePersistentState('efg-et:trade-analysis:usd',true);
  const [selection,setSelection]=useState<{broker:string;market:string}|null>(null);
  const filterChips=([{key:'marketId',label:`Market: ${MARKETS.find(m=>String(m.id)===applied.marketId)?.name??applied.marketId}`},{key:'broker',label:`Broker: ${applied.broker}`},{key:'side',label:`Side: ${applied.side}`},{key:'security',label:`Bloomberg: ${applied.security}`} ] as const).filter(item=>Boolean(applied[item.key]));
  const params=useMemo(()=>paramsFor(applied),[applied]);

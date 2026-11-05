@@ -4,6 +4,7 @@ import { ROUTE_DEFS, NAV_GROUPS } from "../routeConfig";
 import { useAuth } from "../context/AuthContext";
 import { canAccessScreen } from "../lib/permissions";
 import type { ScreenKey } from "../api/types";
+import {preloadRoute} from '../lib/routePreload';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -53,6 +54,8 @@ export function Sidebar({ isOpen, onNavigate, collapsed = false }: SidebarProps)
               to={item.path}
               end={item.path === "/" || item.path === "/broker-client-analysis" || item.path === "/router"}
               onClick={onNavigate}
+              onMouseEnter={()=>preloadRoute(item.path)}
+              onFocus={()=>preloadRoute(item.path)}
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
                 `sidebar__link${isActive ? " sidebar__link--active" : ""}`

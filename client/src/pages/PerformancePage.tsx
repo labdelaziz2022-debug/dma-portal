@@ -23,6 +23,7 @@ import { formatMs, formatMsCompact, formatNumber, downloadCsv } from "../lib/for
 import { formatCairoDateTime, formatCairoTime } from "../lib/time";
 import { ApiError } from "../api/client";
 import { useAlertsStore } from "../context/AlertsContext";
+import {usePersistentState} from '../lib/usePersistentState';
 import { isBreached, type PerformanceAlert } from "../lib/alerts";
 import {
   dueOneTimeTimes,
@@ -267,13 +268,13 @@ function RankedTable<T>({
 }
 
 export function PerformancePage() {
-  const [filters, setFilters] = useState<Filters>(defaultFilters());
+  const [filters, setFilters] = usePersistentState<Filters>('efg-et:performance:filters',defaultFilters);
   const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
   const [refreshFailure, setRefreshFailure] = useState(false);
   const [refreshStatus, setRefreshStatus] = useState(() => getScreenAutoRefreshConfig("performance"));
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [searchDraft, setSearchDraft] = useState("");
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = usePersistentState('efg-et:performance:tab',"overview");
   const { alerts, reportEvaluated } = useAlertsStore();
   const [exportError, setExportError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);

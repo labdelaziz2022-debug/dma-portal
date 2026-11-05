@@ -44,6 +44,10 @@
  --shadow-sm:0 2px 10px #183e2c05;--shadow-md:0 16px 48px #183e2c15;
 }
 body{font-family:var(--font-body);font-size:14px;font-weight:400;line-height:1.5;-webkit-font-smoothing:antialiased}
+body{font-size:14.5px;line-height:1.55;text-rendering:optimizeLegibility;-webkit-font-smoothing:auto;font-synthesis:none}
+.app-shell.portal-theme .app-shell__content :is(p,li,dd,label,input,select,textarea,button){letter-spacing:0}
+.app-shell.portal-theme .app-shell__content :is(p,li,dd){color:var(--portal-text)}
+.app-shell.portal-theme .data-table :is(th,td){font-size:13.5px;line-height:1.45}.app-shell.portal-theme .data-table th{font-weight:600;color:#3f5b4d}.app-shell.portal-theme .data-table td{font-weight:400;color:#263f33}
 body :is(button,input,select,textarea){font-family:var(--font-body);font-size:14px}
 .app-shell.portal-theme{--et-ink:var(--portal-text);--et-muted:var(--portal-muted);--et-line:var(--portal-line);--et-accent:var(--brand-700)}
 .app-shell.portal-theme .et-modern-content{--et-ink:var(--portal-text);--et-muted:var(--portal-muted);--et-line:var(--portal-line);--et-accent:var(--brand-700)}
@@ -114,6 +118,8 @@ body :is(button,input,select,textarea){font-family:var(--font-body);font-size:14
 .app-shell.portal-theme .workspace-table-toolbar{padding:12px 16px;border-bottom:1px solid var(--portal-line);background:white;border-radius:12px 12px 0 0;font-size:12px;gap:12px}
 .app-shell.portal-theme .workspace-table-toolbar strong{font-size:13px;font-weight:600;color:var(--portal-text)}
 .app-shell.portal-theme .workspace-table-toolbar span{font-size:11px;color:var(--portal-muted)}
+.workspace-table-panel--compact .data-table :is(th,td){padding-top:7px!important;padding-bottom:7px!important}.workspace-table-panel--comfortable .data-table :is(th,td){padding-top:15px!important;padding-bottom:15px!important}
+.portal-table-customize>div{width:390px!important}.portal-table-customize>div>label{display:flex!important;align-items:center;justify-content:space-between;flex-direction:row!important;padding-bottom:10px;border-bottom:1px solid var(--portal-line)}.portal-table-customize section{display:grid;grid-template-columns:minmax(120px,1fr) 28px 28px minmax(90px,.7fr);align-items:center;gap:5px;padding:7px 0;border-bottom:1px solid #edf2ef}.portal-table-customize section label{display:flex;flex-direction:row;align-items:center;gap:7px;min-width:0}.portal-table-customize section label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.portal-table-customize section button{width:28px;height:28px;border:1px solid var(--portal-line);border-radius:6px;background:#fff;color:var(--portal-muted);cursor:pointer}.portal-table-customize section button:disabled{opacity:.35}.portal-table-export{position:relative}.portal-table-export>div{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;min-width:240px;padding:8px;border:1px solid var(--portal-line);border-radius:10px;background:#fff;box-shadow:var(--shadow-md)}.portal-table-export>div button{padding:9px 10px;border:0;border-radius:7px;background:transparent;color:var(--portal-text);text-align:left;cursor:pointer}.portal-table-export>div button:hover{background:var(--brand-50)}.portal-table-export>div button:disabled{opacity:.45}.data-table tbody tr{content-visibility:auto;contain-intrinsic-size:44px}
 .app-shell.portal-theme .data-table-scroll{border:0;border-radius:0 0 12px 12px;max-height:65vh;scrollbar-width:thin;scrollbar-color:#bdcec3 transparent;scroll-padding-top:90px}
 .app-shell.portal-theme .data-table{font-size:13px;font-variant-numeric:tabular-nums}
 .app-shell.portal-theme .data-table :is(th,td){padding:12px 14px;border-color:#e8eeea;line-height:1.5}

@@ -16,6 +16,7 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { Badge } from '../components/Badge';
 import { formatNumber, formatDecimal } from '../lib/format';
 import { downloadClientAnalysis } from '../lib/clientAnalysisExport';
+import {usePersistentState} from '../lib/usePersistentState';
 import './AtdlAnalysis.css';
 
 const defaults = (): AtdlFilters => ({account:'',side:'',fromDate:brokerReportingDay(),toDate:brokerReportingDay(),broker:'',currency:'',market:'',accessCode:'',tradingCode:'',isin:'',bloomberg:'',codeType:'',mapping:'',conversion:'',search:'',minUsd:'',maxUsd:''});
@@ -45,8 +46,9 @@ function AtdlBrokerChart({rows,onSelect}:{rows:AtdlRow[];onSelect:(broker:string
 export function AtdlAnalysisPage() {
   const {user}=useAuth();
   const revealAccounts=true;
-  const [draft,setDraft]=useState<AtdlFilters>(defaults),[applied,setApplied]=useState<AtdlFilters>(defaults);
-  const [tab,setTab]=useState<AtdlTab>('details'),[page,setPage]=useState(1),[sortKey,setSortKey]=useState('orderDate'),[sortDirection,setSortDirection]=useState<'asc'|'desc'>('desc');
+  const stateKey=`efg-et:atdl:${user?.id??'anonymous'}`;
+  const [draft,setDraft]=usePersistentState<AtdlFilters>(`${stateKey}:draft`,defaults),[applied,setApplied]=usePersistentState<AtdlFilters>(`${stateKey}:applied`,defaults);
+  const [tab,setTab]=usePersistentState<AtdlTab>(`${stateKey}:tab`,'details'),[page,setPage]=usePersistentState(`${stateKey}:page`,1),[sortKey,setSortKey]=usePersistentState(`${stateKey}:sort-key`,'orderDate'),[sortDirection,setSortDirection]=usePersistentState<'asc'|'desc'>(`${stateKey}:sort-direction`,'desc');
   const [refresh,setRefresh]=useState(0),[selected,setSelected]=useState<Set<string>>(new Set());
   const [hidden,setHidden]=useState<string[]>([]),[excluded,setExcluded]=useState<string[]>([]),[scope,setScope]=useState('current');
   const [formError,setFormError]=useState(''),[exportError,setExportError]=useState(''),[exporting,setExporting]=useState(false);

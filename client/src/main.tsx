@@ -23,7 +23,13 @@ const queryClient = new QueryClient({
     queries: {
       retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500 && ![408,429].includes(error.status)) && count < 1,
       refetchOnWindowFocus: false,
+      staleTime: 30_000,
+      gcTime: 30 * 60_000,
+      refetchOnReconnect: true,
+      structuralSharing: true,
+      placeholderData: (previousData:unknown) => previousData,
     },
+    mutations:{retry:false},
   },
 });
 

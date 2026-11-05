@@ -18,6 +18,7 @@ import { DataTable, type ColumnDef } from "../components/DataTable";
 import { formatDecimal, formatNumber } from "../lib/format";
 import { ApiError } from "../api/client";
 import type { SecuritiesQueryParams, SecurityRow } from "../api/types";
+import {usePersistentState} from '../lib/usePersistentState';
 
 const PAGE_SIZE = 100;
 const EMPTY_FILTERS: SecuritiesQueryParams = { page: 1, pageSize: PAGE_SIZE };
@@ -33,9 +34,10 @@ function FilterIcon() {
 export function SecuritiesPage() {
   const {pinItem,investigationItems}=useWorkspace();
   const [searchParams] = useSearchParams();
-  const initialFilters: SecuritiesQueryParams = { ...EMPTY_FILTERS, query: searchParams.get("query") || undefined };
-  const [draft, setDraft] = useState<SecuritiesQueryParams>(initialFilters);
-  const [filters, setFilters] = useState<SecuritiesQueryParams>(initialFilters);
+  const querySeed=searchParams.get("query") || undefined;
+  const initialFilters: SecuritiesQueryParams = { ...EMPTY_FILTERS, query: querySeed };
+  const [draft, setDraft] = usePersistentState<SecuritiesQueryParams>('efg-et:securities:draft',initialFilters);
+  const [filters, setFilters] = usePersistentState<SecuritiesQueryParams>('efg-et:securities:applied',initialFilters);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const referenceQuery = useScreenQuery({

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const load = require('./helpers/load-ts.cjs');
 const React = require('../client/node_modules/react');
 const { renderToStaticMarkup: render } = require('../client/node_modules/react-dom/server');
-const { StaticRouter } = require('../client/node_modules/react-router-dom/server');
+const { StaticRouter } = require('../client/node_modules/react-router-dom');
 const { MonitoringCardTable } = load('client/src/components/MonitoringCardTable.tsx');
 const row = { B2B: 'ABC', Bloomberg: 'FAB UH', Direction: 'Buy', Tag1: '00123' };
 const columns = Object.keys(row).map(key => ({ key, label: key, width: 100 }));
