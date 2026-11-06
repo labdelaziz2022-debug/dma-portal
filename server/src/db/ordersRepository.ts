@@ -314,7 +314,11 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
   addNumberFilter('o.Quantity', filters.quantity, filters.quantityMode, 'QuantityFilter');
   addNumberFilter('ISNULL(executions.executedQuantity, 0)', filters.executedQuantity, filters.executedQuantityMode, 'ExecutedFilter');
   addNumberFilter('o.Price', filters.price, filters.priceMode, 'PriceFilter');
-  if(filters.b2bBrokerSearch&&(filters.b2bBrokerSearchMode===undefined||filters.b2bBrokerSearchMode==='contains')){request.input('BrokerIdentitySearch',sql.NVarChar(256),`%${filters.b2bBrokerSearch}%`);predicates.push(`(b.Code LIKE @BrokerIdentitySearch OR ${brokerNameSearch('b.Code','@BrokerIdentitySearch')})`);}else addTextFilter('b.Code', filters.b2bBrokerSearch, filters.b2bBrokerSearchMode, 'B2BBrokerFilter');
+  if(filters.b2bBrokerSearch&&(filters.b2bBrokerSearchMode===undefined||filters.b2bBrokerSearchMode==='contains')){
+    const codeSearch=/^[A-Za-z0-9_.:/-]+$/.test(filters.b2bBrokerSearch);
+    request.input('BrokerIdentitySearch',sql.NVarChar(256),`%${filters.b2bBrokerSearch}%`);
+    predicates.push(codeSearch?'b.Code LIKE @BrokerIdentitySearch':`(b.Code LIKE @BrokerIdentitySearch OR ${brokerNameSearch('b.Code','@BrokerIdentitySearch')})`);
+  }else addTextFilter('b.Code', filters.b2bBrokerSearch, filters.b2bBrokerSearchMode, 'B2BBrokerFilter');
   addTextFilter('localBroker.Code', filters.localBrokerSearch, filters.localBrokerSearchMode, 'LocalBrokerFilter');
   addTextFilter('f.NameE', filters.fixStatusSearch, filters.fixStatusSearchMode, 'FixStatusFilter');
   addTextFilter('o.RejectReason', filters.rejectionReasonSearch, filters.rejectionReasonSearchMode, 'RejectReasonFilter');

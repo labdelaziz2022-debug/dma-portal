@@ -12,7 +12,7 @@ async function mockOrdersWorkspace(page:Page){
   const url=new URL(route.request().url());
   if(url.pathname==='/api/auth/config')return route.fulfill({json:{mode:'demo'}});
   if(url.pathname==='/api/auth/me')return route.fulfill({json:{user:operator}});
-  if(url.pathname==='/api/screens/orders/scope')return route.fulfill({json:{...envelope,data:[{hubs:[{hubId:'1',hubName:'DMA Hub',b2bBrokers:[{b2bBrokerId:'40333',code:'40333'}]}],clientListGroups:[],markets:[],statuses:[],sides:[]}]}});
+  if(url.pathname==='/api/screens/orders/scope')return route.fulfill({json:{...envelope,data:[{hubs:[{hubId:'1',hubName:'DMA Hub',b2bBrokers:[{b2bBrokerId:'908',code:'UX-908A4E7C'}]}],clientListGroups:[],markets:[],statuses:[],sides:[]}]}});
   if(url.pathname==='/api/screens/orders')return route.fulfill({json:{...envelope,summary:{matchingOrders:0,orderedQuantity:0,executedQuantity:0,executionCount:0,completedOrders:0}}});
   return route.fulfill({json:envelope});
  });
@@ -42,21 +42,21 @@ test('B2BBrokerCode filters reach Today and Historical DMA Orders queries',async
  const onboarding=page.getByRole('dialog',{name:/Welcome/});
  if(await onboarding.isVisible())await onboarding.getByRole('button',{name:'Skip'}).click();
 
- const brokerFilter=page.getByLabel('Filter by B2B broker');
- await brokerFilter.fill('40333');
+ const brokerFilter=page.getByLabel('B2B broker code',{exact:true});
+ await brokerFilter.fill('UX-908A4E7C');
  const todayRequest=page.waitForRequest(request=>{
   const url=new URL(request.url());
-  return url.pathname==='/api/screens/orders'&&url.searchParams.get('source')==='today'&&url.searchParams.get('b2bBrokerSearch')==='40333';
+  return url.pathname==='/api/screens/orders'&&url.searchParams.get('source')==='today'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C';
  });
- await page.getByRole('button',{name:'Apply table filters'}).click();
+ await page.getByRole('button',{name:'Search orders'}).click();
  await todayRequest;
 
  await page.getByRole('tab',{name:/Historical/}).click();
- await brokerFilter.fill('40333');
+ await brokerFilter.fill('UX-908A4E7C');
  const historicalRequest=page.waitForRequest(request=>{
   const url=new URL(request.url());
-  return url.pathname==='/api/screens/orders'&&url.searchParams.get('source')==='historical'&&url.searchParams.get('b2bBrokerSearch')==='40333'&&Boolean(url.searchParams.get('fromUtc'))&&Boolean(url.searchParams.get('toUtc'));
+  return url.pathname==='/api/screens/orders'&&url.searchParams.get('source')==='historical'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C'&&Boolean(url.searchParams.get('fromUtc'))&&Boolean(url.searchParams.get('toUtc'));
  });
- await page.getByRole('button',{name:'Apply table filters'}).click();
+ await page.getByRole('button',{name:'Search orders'}).click();
  await historicalRequest;
 });

@@ -698,6 +698,7 @@ export function OrdersPage() {
       const broker = (scope?.hubs ?? []).flatMap((hub) => hub.b2bBrokers).find((item) => String(item.b2bBrokerId) === applied.b2bBrokerId);
       labels.push(broker?.code ?? `Broker ${applied.b2bBrokerId}`);
     }
+    if (applied.b2bBrokerSearch) labels.push(`B2B broker: ${applied.b2bBrokerSearch}`);
     if (applied.orderSideId) {
       labels.push(scope?.sides.find((side) => String(side.orderSideId) === applied.orderSideId)?.name ?? `Side ${applied.orderSideId}`);
     }
@@ -1091,6 +1092,16 @@ export function OrdersPage() {
               <option value="">All statuses</option>
               {scope?.statuses.map((status) => <option key={status.orderStatusId} value={status.name}>{status.name}</option>)}
             </PortalSelect>
+          </label>
+          <label className="orders-filter-field">
+            <span>B2B broker code</span>
+            <input
+              aria-label="B2B broker code"
+              value={draft.b2bBrokerSearch}
+              onChange={(event) => setDraft((current) => ({ ...current, b2bBrokerSearch: event.target.value }))}
+              placeholder="e.g. UX-908A4E7C"
+              autoComplete="off"
+            />
           </label>
           <button type="submit" className="btn btn--primary orders-filter-panel__apply">Search orders</button>
           <button

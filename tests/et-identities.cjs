@@ -15,6 +15,8 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
   let text,bindings;const repository=load('server/src/db/ordersRepository.ts',{'./sqlServer':{ordersDatabase:()=> 'DMA',orderHistoryDatabase:()=> 'Arch_dma',getSqlPool:async()=>({request:()=>{bindings={};return{input(k,_t,v){bindings[k]=v;return this},query:async value=>{text=value;return{recordset:[]}}}}})}});
   await repository.findOrders({source:'historical',fromUtc:new Date('2026-10-01'),toUtc:new Date('2026-10-02'),fetchLimit:100,offset:0,b2bBrokerSearch:'Adviser One',automaticBrokerId:12,automaticAdviserId:40});
   assert.equal(bindings.BrokerIdentitySearch,'%Adviser One%');assert.equal(bindings.AutomaticIB,12);assert.equal(bindings.AutomaticAdviser,40);assert(text.includes('[BS].dbo.ETAccountsAdvisers'));assert(text.indexOf('etBroker.internationalBrokerId=@AutomaticIB')<text.indexOf('OFFSET @Offset'));assert(text.includes('etClient.clientName AS clientName'));assert(text.includes('[DMA].DMA.AccountCodes'));
+  await repository.findOrders({source:'historical',fromUtc:new Date('2026-10-01'),toUtc:new Date('2026-10-02'),fetchLimit:100,offset:0,b2bBrokerSearch:'UX-908A4E7C'});
+  assert.equal(bindings.BrokerIdentitySearch,'%UX-908A4E7C%');assert(text.includes('b.Code LIKE @BrokerIdentitySearch'));assert(!text.includes('ib.NameE LIKE @BrokerIdentitySearch'),'broker-code predicates must not depend on the external name directory');
   const atdlPool=async(db,server)=>{
    assert.equal(db,'PostTrade');assert(server.includes('EFGHorizonDB'));
    return{request(){bindings={};return{input(k,_t,v){bindings[k]=v;return this},async query(value){text=value;return{recordset:[]}}};}};
