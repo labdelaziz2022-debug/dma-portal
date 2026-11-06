@@ -17,12 +17,13 @@ import { Badge } from '../components/Badge';
 import { formatNumber, formatDecimal } from '../lib/format';
 import { downloadClientAnalysis } from '../lib/clientAnalysisExport';
 import {usePersistentState} from '../lib/usePersistentState';
+import {BrokerGroupSelect} from '../components/BrokerGroupSelect';
 import './AtdlAnalysis.css';
 
-const defaults = (): AtdlFilters => ({account:'',side:'',fromDate:brokerReportingDay(),toDate:brokerReportingDay(),broker:'',currency:'',market:'',accessCode:'',tradingCode:'',isin:'',bloomberg:'',codeType:'',mapping:'',conversion:'',search:'',minUsd:'',maxUsd:''});
+const defaults = (): AtdlFilters => ({account:'',side:'',fromDate:brokerReportingDay(),toDate:brokerReportingDay(),broker:'',brokerGroup:'',currency:'',market:'',accessCode:'',tradingCode:'',isin:'',bloomberg:'',codeType:'',mapping:'',conversion:'',search:'',minUsd:'',maxUsd:''});
 const tabs: {key:AtdlTab;label:string}[]=[{key:'details',label:'Execution details'},{key:'brokers',label:'Brokers'},{key:'securities',label:'Securities'},{key:'markets',label:'Markets'},{key:'accounts',label:'Account codes'},{key:'daily',label:'Daily trend'}];
 const detailKeys=['clientName','orderDate','broker','bloomberg','market','currency','localAmount','usdAmount','orderCount','direction','buyQuantity','sellQuantity','shortSellQuantity','netQuantity','quantity','executionCount','isin','accessCode','tradingCode','dollarRate','mapping','conversion','codeType'];
-const labels:Record<string,string>={clientName:'End client',account:'Account pair',side:'Direction',direction:'Direction',buyQuantity:'Buy quantity',sellQuantity:'Sell quantity',shortSellQuantity:'Short sell quantity',netQuantity:'Net executed quantity',orderDate:'Order date',broker:'B2B broker',market:'Market code',bloomberg:'Bloomberg',isin:'Source ISIN',currency:'Currency',accessCode:'Access code',tradingCode:'Trading code',orderCount:'Executed orders',executionCount:'Execution rows',quantity:'Executed quantity',localAmount:'Amount local',usdAmount:'Amount USD',coveredUsd:'Covered USD',dollarRate:'Local units / USD',mapping:'Bloomberg mapping',conversion:'USD conversion',codeType:'Source identifier type',rateBasis:'Valuation basis',referenceFetchedAtUtc:'Reference snapshot UTC',localTotals:'Local totals by currency',securities:'Securities',accounts:'Account pairs',groups:'Detail groups'};
+const labels:Record<string,string>={clientName:'End client',account:'Account pair',side:'Direction',direction:'Direction',buyQuantity:'Buy quantity',sellQuantity:'Sell quantity',shortSellQuantity:'Short sell quantity',netQuantity:'Net executed quantity',orderDate:'Order date',broker:'B2B broker',brokerGroup:'Broker group',market:'Market code',bloomberg:'Bloomberg',isin:'Source ISIN',currency:'Currency',accessCode:'Access code',tradingCode:'Trading code',orderCount:'Executed orders',executionCount:'Execution rows',quantity:'Executed quantity',localAmount:'Amount local',usdAmount:'Amount USD',coveredUsd:'Covered USD',dollarRate:'Local units / USD',mapping:'Bloomberg mapping',conversion:'USD conversion',codeType:'Source identifier type',rateBasis:'Valuation basis',referenceFetchedAtUtc:'Reference snapshot UTC',localTotals:'Local totals by currency',securities:'Securities',accounts:'Account pairs',groups:'Detail groups'};
 const dimensions:Record<Exclude<AtdlTab,'details'>,string[]>={brokers:['broker'],securities:['isin','bloomberg','market','mapping'],markets:['market'],accounts:['clientName','accessCode','tradingCode'],daily:['orderDate']};
 const usd=(value:number|null|undefined)=>value==null?'Unavailable':`$${formatDecimal(value)}`;
 const local=(value:Record<string,number>|undefined)=>Object.entries(value??{}).map(([currency,amount])=>`${currency} ${formatDecimal(amount)}`).join(' · ')||'—';
@@ -74,7 +75,7 @@ export function AtdlAnalysisPage() {
   function resetPage(){setPage(1);setSelected(new Set());setExportError('');}
   function apply(event:React.FormEvent){event.preventDefault();const days=(Date.parse(draft.toDate)-Date.parse(draft.fromDate))/86400000+1;if(!Number.isFinite(days)||days<1||days>366){setFormError('Choose an inclusive range of 1–366 days.');return;}setFormError('');setApplied({...draft});resetPage();}
   function switchTab(next:AtdlTab){setTab(next);setHidden([]);setSortKey(next==='daily'||next==='details'?'orderDate':'coveredUsd');setSortDirection(next==='daily'?'asc':'desc');resetPage();}
-  function drill(key:'broker'|'fromDate',value:string){const next={...applied,[key]:value,...(key==='fromDate'?{toDate:value}:{})};setDraft(next);setApplied(next);switchTab('details');}
+  function drill(key:'broker'|'fromDate',value:string){const next={...applied,[key]:value,...(key==='fromDate'?{toDate:value}:{brokerGroup:''})};setDraft(next);setApplied(next);switchTab('details');}
   async function download(format:'csv'|'xlsx'){
     setExporting(true);setExportError('');
     try{
@@ -94,12 +95,13 @@ export function AtdlAnalysisPage() {
         <label>To date<input type="date" value={draft.toDate} onChange={e=>setDraft({...draft,toDate:e.target.value})} required/></label>
         <label className="atdl-search">Search matching results<SearchField label="Search ATDL results" value={draft.search} onChange={search=>setDraft({...draft,search})} placeholder="Broker, Bloomberg, ISIN, market…"/></label>
         <label>Direction<PortalSelect aria-label="ATDL direction" disabled={!report?.directionConfigured} value={draft.side} onChange={e=>setDraft({...draft,side:e.target.value})}><option value="">All directions</option><option>Buy</option><option>Sell</option><option>Short sell</option></PortalSelect></label>
+        <BrokerGroupSelect value={draft.brokerGroup??''} onChange={brokerGroup=>setDraft({...draft,brokerGroup,broker:brokerGroup?'':draft.broker})}/>
         <button className="btn btn--primary" type="submit">Apply filters</button>
         <button className="btn btn--secondary" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setFormError('');resetPage();}}>Clear filters</button>
       </div>
       <details open className="atdl-more-filters"><summary>Refine execution analysis</summary><div>
         {(['broker','market','currency','isin','bloomberg','codeType','accessCode','tradingCode','minUsd','maxUsd'] as const).map(key=><label key={key}>{key==='minUsd'?'Minimum USD / detail group':key==='maxUsd'?'Maximum USD / detail group':labels[key]}
-          <input value={draft[key]} disabled={['accessCode','tradingCode'].includes(key)&&!canRevealAccounts} type={key==='minUsd'||key==='maxUsd'?'number':'text'} min={key==='minUsd'||key==='maxUsd'?0:undefined} step="any" onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}
+          <input value={draft[key]} disabled={['accessCode','tradingCode'].includes(key)&&!canRevealAccounts} type={key==='minUsd'||key==='maxUsd'?'number':'text'} min={key==='minUsd'||key==='maxUsd'?0:undefined} step="any" onChange={e=>setDraft({...draft,[key]:e.target.value,...(key==='broker'?{brokerGroup:''}:{})})}/></label>)}
         <label>Bloomberg mapping<PortalSelect aria-label="Filter by Bloomberg mapping" value={draft.mapping} onChange={e=>setDraft({...draft,mapping:e.target.value})}><option value="">All mappings</option><option value="matched">Matched</option><option value="missing">Missing</option><option value="ambiguous">Ambiguous</option></PortalSelect></label>
         <label>USD conversion<PortalSelect aria-label="Filter by USD conversion" value={draft.conversion} onChange={e=>setDraft({...draft,conversion:e.target.value})}><option value="">All conversions</option><option value="converted">Converted</option><option value="missing-rate">Missing rate</option><option value="stale-rate">Stale rate</option></PortalSelect></label>
       </div></details>

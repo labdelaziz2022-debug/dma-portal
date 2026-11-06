@@ -3,6 +3,7 @@ import {etDatabase} from './etIdentitySql';
 import {AppError} from '../lib/errors';
 import {cache,REFERENCE_TTL_MS} from '../lib/cache';
 import type {ClientListGroup} from '../mockData/accessControl';
+import {clientListGroupsState} from '../mockData/accessControl';
 export interface EtBrokerIdentity {code:string;internationalBrokerId:number|null;adviserId:number|null;internationalBrokerName:string|null;adviserName:string|null}
 export function automaticBrokerGroups(rows:EtBrokerIdentity[]):ClientListGroup[]{
  const groups=new Map<string,ClientListGroup>();for(const row of rows){
@@ -30,4 +31,8 @@ export async function loadEtBrokerIdentities():Promise<EtBrokerIdentity[]>{
 
 export async function brokerCodesForName(search:string){
  const needle=search.toLowerCase(),rows=await loadEtBrokerIdentities();const exact=rows.filter(row=>row.code.toLowerCase()===needle);if(exact.length)return exact.map(row=>row.code);return rows.filter(row=>row.code.toLowerCase()===needle||(row.internationalBrokerName??'').toLowerCase().includes(needle)||(row.adviserName??'').toLowerCase().includes(needle)||search===`auto:ib:${row.internationalBrokerId}`||search===`auto:ibfm:${row.internationalBrokerId}:${row.adviserId}`).map(row=>row.code);
+}
+export async function brokerCodesForGroup(search:string){
+ const manual=clientListGroupsState.find(group=>group.id===search||group.name.toLowerCase()===search.toLowerCase());
+ return manual?[...new Set(manual.rawCodes)]:brokerCodesForName(search);
 }

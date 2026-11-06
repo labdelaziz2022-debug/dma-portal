@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),express=require('../server/node_modul
  const filters=repo.atdlFilters({fromDate:'2026-10-21',toDate:'2026-10-22'});
  assert.throws(()=>repo.atdlFilters({fromDate:'2026-02-30'}));assert.throws(()=>repo.atdlFilters({mapping:'invalid'}));assert.throws(()=>repo.atdlFilters({broker:['ABC']}));assert.throws(()=>repo.atdlFilters({fromDate:'2025-01-01',toDate:'2026-10-21'}));assert.throws(()=>repo.atdlFilters({...filters,minUsd:'2',maxUsd:'1'}));
  const calls=[];
- const repository=load('server/src/db/atdlAnalysisRepository.ts',{'./etBrokerGroups':{brokerCodesForName:async()=>[]},
+ const repository=load('server/src/db/atdlAnalysisRepository.ts',{'./etBrokerGroups':{brokerCodesForGroup:async()=>[]},
   './sqlServer':{getSqlPool:async(database,host,port)=>{
    assert.equal(database,'PostTrade');assert.equal(host,'EFGHorizonDB-AG.uae.efg-Hermes.local');assert.equal(port,null);
    const params={};

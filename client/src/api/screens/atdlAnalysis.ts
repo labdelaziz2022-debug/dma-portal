@@ -1,6 +1,6 @@
 import { apiRequest, toApiParams } from '../client';
 export interface AtdlFilters {
-  fromDate:string; toDate:string; side:string; account:string; broker:string; currency:string; market:string; accessCode:string; tradingCode:string;
+  fromDate:string; toDate:string; side:string; account:string; broker:string; brokerGroup:string; currency:string; market:string; accessCode:string; tradingCode:string;
   isin:string; bloomberg:string; codeType:string; mapping:string; conversion:string; search:string; minUsd:string; maxUsd:string;
 }
 export type AtdlTab='details'|'brokers'|'securities'|'markets'|'accounts'|'daily';

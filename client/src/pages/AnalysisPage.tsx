@@ -18,6 +18,7 @@ import { formatCurrency, formatDecimal, formatUsdCompact, downloadCsv } from '..
 import type { AnalysisQueryParams, TurnoverMatrixRow } from '../api/types';
 import './AnalysisWorkspace.css';
 import {usePersistentState} from '../lib/usePersistentState';
+import {BrokerGroupSelect} from '../components/BrokerGroupSelect';
 
 const MARKETS = [{id:1,code:'EGX',name:'EGX',color:'#1bb1b3'},{id:3,code:'ADX',name:'ADX',color:'#387ee5'},{id:4,code:'DFM',name:'DFM',color:'#9b82ed'},{id:9,code:'NASDAQ',name:'Nasdaq',color:'#75b9f7'},{id:14,code:'KSA',name:'Saudi',color:'#e9ae4e'},{id:7,code:'KWT',name:'KSE',color:'#a5cca6'},{id:11,code:'QSE',name:'Qatar',color:'#c474ce'},{id:10,code:'OMAN',name:'Oman',color:'#9eaab2'}];
 const marketName=(code:string)=>MARKETS.find(m=>m.code===code)?.name??code;
@@ -25,9 +26,9 @@ const color=(code:string)=>MARKETS.find(m=>m.code===code)?.color??'#95a4b8';
 const TABS=[{key:'broker-flow',label:'Overview'},{key:'brokers',label:'Brokers'},{key:'advisers',label:'Advisers'},{key:'clients',label:'Client accounts'},{key:'securities',label:'Securities'},{key:'markets',label:'Markets'},{key:'currencies',label:'Currencies'},{key:'turnover',label:'Consolidated turnover'},{key:'time',label:'Time trends'},{key:'quality',label:'Data quality'}];
 const FLOW_LENSES:FlowLens[]=['brokers','advisers','clients','securities','markets','currencies'];
 const today=()=>new Date().toISOString().slice(0,10);
-interface Filters { source:'today'|'historical';fromDate:string;toDate:string;marketId:string;broker:string;side:''|'buy'|'sell';security:string }
-const defaults=():Filters=>({source:'today',fromDate:today(),toDate:today(),marketId:'',broker:'',side:'',security:''});
-function paramsFor(f:Filters):AnalysisQueryParams { return {source:f.source,fromDate:f.source==='historical'?f.fromDate:undefined,toDate:f.source==='historical'?f.toDate:undefined,marketId:f.marketId||undefined,ibOrClientList:f.broker||undefined,side:f.side||undefined,securitySearch:f.security||undefined}; }
+interface Filters { source:'today'|'historical';fromDate:string;toDate:string;marketId:string;broker:string;brokerGroup:string;side:''|'buy'|'sell';security:string }
+const defaults=():Filters=>({source:'today',fromDate:today(),toDate:today(),marketId:'',broker:'',brokerGroup:'',side:'',security:''});
+function paramsFor(f:Filters):AnalysisQueryParams { return {source:f.source,fromDate:f.source==='historical'?f.fromDate:undefined,toDate:f.source==='historical'?f.toDate:undefined,marketId:f.marketId||undefined,ibOrClientList:f.brokerGroup||f.broker||undefined,side:f.side||undefined,securitySearch:f.security||undefined}; }
 function pivot(rows:TurnoverMatrixRow[],markets:string[]) {
  const groups=new Map<string,Record<string,number>>();
  const totals:Record<string,number>=Object.fromEntries(markets.map(m=>[m,0]));
@@ -38,7 +39,7 @@ export function AnalysisPage(){
  const [draft,setDraft]=usePersistentState<Filters>('efg-et:trade-analysis:draft',defaults),[applied,setApplied]=usePersistentState<Filters>('efg-et:trade-analysis:applied',defaults);
  const [filtersOpen,setFiltersOpen]=useState(false),[activeTab,setActiveTab]=usePersistentState('efg-et:trade-analysis:tab','broker-flow'),[usdRequested,setUsdRequested]=usePersistentState('efg-et:trade-analysis:usd',true);
  const [selection,setSelection]=useState<{broker:string;market:string}|null>(null);
- const filterChips=([{key:'marketId',label:`Market: ${MARKETS.find(m=>String(m.id)===applied.marketId)?.name??applied.marketId}`},{key:'broker',label:`Broker: ${applied.broker}`},{key:'side',label:`Side: ${applied.side}`},{key:'security',label:`Bloomberg: ${applied.security}`} ] as const).filter(item=>Boolean(applied[item.key]));
+ const filterChips=([{key:'marketId',label:`Market: ${MARKETS.find(m=>String(m.id)===applied.marketId)?.name??applied.marketId}`},{key:'broker',label:`Broker: ${applied.broker}`},{key:'brokerGroup',label:`Broker group: ${applied.brokerGroup}`},{key:'side',label:`Side: ${applied.side}`},{key:'security',label:`Bloomberg: ${applied.security}`} ] as const).filter(item=>Boolean(applied[item.key]));
  const params=useMemo(()=>paramsFor(applied),[applied]);
  const query=useScreenQuery({queryKey:queryKeys.analysis(params),queryFn:signal=>fetchAnalysis(params,signal),staleTime:STALE_TIME.reporting,screenKey:'analysis'});
  const bundle=query.data?.data[0];
@@ -74,7 +75,8 @@ export function AnalysisPage(){
     <label>Source<PortalSelect value={draft.source} onChange={e=>setDraft({...draft,source:e.target.value as Filters['source']})}><option value="today">Today · Live</option><option value="historical">Historical</option></PortalSelect></label>
     {draft.source==='historical'&&<><label>From · UTC<input type="date" value={draft.fromDate} onChange={e=>setDraft({...draft,fromDate:e.target.value})}/></label><label>To · UTC<input type="date" value={draft.toDate} onChange={e=>setDraft({...draft,toDate:e.target.value})}/></label></>}
     <label>Market<PortalSelect value={draft.marketId} onChange={e=>setDraft({...draft,marketId:e.target.value})}><option value="">All entitled markets</option>{MARKETS.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</PortalSelect></label>
-    <label>Broker / client list<input value={draft.broker} onChange={e=>setDraft({...draft,broker:e.target.value})} placeholder="Code, international broker, adviser or group"/></label>
+    <label>Broker / client list<input value={draft.broker} onChange={e=>setDraft({...draft,broker:e.target.value,brokerGroup:''})} placeholder="Code, international broker or adviser"/></label>
+    <BrokerGroupSelect value={draft.brokerGroup??''} onChange={brokerGroup=>setDraft({...draft,brokerGroup,broker:brokerGroup?'':draft.broker})}/>
     <button type="button" className="btn btn--secondary" aria-expanded={filtersOpen} aria-controls="ta-filter-fields" onClick={()=>setFiltersOpen(open=>!open)}><ActionIcon name="filter"/>More filters{(applied.side||applied.security)?' · Active':''}</button>
     <button className="btn btn--primary" type="submit">Apply</button><button className="btn btn--ghost" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setSelection(null);}}>Reset</button>
    </div>

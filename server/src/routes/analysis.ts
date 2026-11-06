@@ -137,8 +137,9 @@ function buildBaseRows(
     if (fundManagerId !== undefined && broker.accountsAdviserId !== fundManagerId) continue;
     if (ibNeedle !== undefined) {
       const label = normalizeBrokerLabel(broker.code).toLowerCase();
-      const groupMatch = db.accessControl.clientListGroupsState.some((g) => g.rawCodes.includes(broker.code) && g.name.toLowerCase().includes(ibNeedle));
-      if (!broker.code.toLowerCase().includes(ibNeedle) && !label.includes(ibNeedle) && !groupMatch) continue;
+      const groupMatch = db.accessControl.clientListGroupsState.some((g) => g.rawCodes.includes(broker.code) && (g.id === ibText || g.name.toLowerCase().includes(ibNeedle)));
+      const automatic=ibText?.match(/^auto:(ib|ibfm):(\d+)(?::(\d+))?$/),automaticMatch=Boolean(automatic&&broker.accountsBrokerId===Number(automatic[2])&&(automatic[1]==='ib'||broker.accountsAdviserId===Number(automatic[3])));
+      if (!broker.code.toLowerCase().includes(ibNeedle) && !label.includes(ibNeedle) && !groupMatch&&!automaticMatch) continue;
     }
 
     const dollarRate = dollarRates[order.currencyCode] ?? 1;
@@ -587,8 +588,9 @@ analysisRouter.get('/analysis/top-securities-nin', requireScreen('analysis'), as
       if (!broker || !security || !client) continue;
       if (ibNeedle !== undefined) {
         const label = normalizeBrokerLabel(broker.code).toLowerCase();
-        const groupMatch = db.accessControl.clientListGroupsState.some((g) => g.rawCodes.includes(broker.code) && g.name.toLowerCase().includes(ibNeedle));
-        if (!broker.code.toLowerCase().includes(ibNeedle) && !label.includes(ibNeedle) && !groupMatch) continue;
+        const groupMatch = db.accessControl.clientListGroupsState.some((g) => g.rawCodes.includes(broker.code) && (g.id === ibText || g.name.toLowerCase().includes(ibNeedle)));
+        const automatic=ibText?.match(/^auto:(ib|ibfm):(\d+)(?::(\d+))?$/),automaticMatch=Boolean(automatic&&broker.accountsBrokerId===Number(automatic[2])&&(automatic[1]==='ib'||broker.accountsAdviserId===Number(automatic[3])));
+        if (!broker.code.toLowerCase().includes(ibNeedle) && !label.includes(ibNeedle) && !groupMatch&&!automaticMatch) continue;
       }
       if (ninNeedle !== undefined && !maskNin(client.nin ?? '').toLowerCase().includes(ninNeedle)) continue;
 

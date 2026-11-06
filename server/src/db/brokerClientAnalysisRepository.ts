@@ -3,7 +3,9 @@ import sql from 'mssql';
 import { currencyRatesView } from './analysisRepository';
 import { AppError, badRequest } from '../lib/errors';
 import { getSqlPool, ordersDatabase, tradeAnalysisUseSqlServer, tradeAnalysisDatabase } from './sqlServer';
-export interface ClientAnalysisFilters {source?:'today'|'historical';fromDate:string;toDate:string;broker:string;market:string;side:string;nin:string;security:string;currency:string;system:string;minUsd:string}
+import {brokerCodesForGroup} from './etBrokerGroups';
+import {normalizeBrokerLabel} from '../mockData/b2brokers';
+export interface ClientAnalysisFilters {source?:'today'|'historical';fromDate:string;toDate:string;broker:string;brokerGroup:string;market:string;side:string;nin:string;security:string;currency:string;system:string;minUsd:string}
 export interface ExecutionAnalysisRecord {clientName?:string|null;orderDate:string;broker:string;bloomberg:string;direction:'Buy'|'Sell';nin:string;market:string;currency:string;dollarRate:number|null;system:string;localAmount:number;usdAmount:number|null;quantity:number}
 export const CLIENT_ANALYSIS_LIMIT=50000;
 export function clientAnalysisView(source?:'today'|'historical'):string {
@@ -50,7 +52,7 @@ export function clientAnalysisFilters(query:Record<string,unknown>):ClientAnalys
  const part=(type:string)=>parts.find(value=>value.type===type)!.value;
  const today=`${part('year')}-${part('month')}-${part('day')}`;
  const result={} as ClientAnalysisFilters;
- for(const key of ['fromDate','toDate','broker','market','side','nin','security','currency','system','minUsd'] as const){
+ for(const key of ['fromDate','toDate','broker','brokerGroup','market','side','nin','security','currency','system','minUsd'] as const){
   const value=query[key];if(value!==undefined&&(typeof value!=='string'||value.length>200))throw badRequest(`Invalid ${key} filter.`);
   result[key]=typeof value==='string'?value.trim():key==='fromDate'||key==='toDate'?today:'';
  }
@@ -74,6 +76,7 @@ export async function findClientAnalysisRecords(filters:ClientAnalysisFilters,sa
  for(const [key,column] of Object.entries({broker:'Broker',market:'Market Name',side:'Direction',currency:'Currency Code',system:'Internal System'})){
   const value=filters[key as keyof ClientAnalysisFilters];if(value){request.input(key,sql.NVarChar(200),value);predicates.push(`[${column}]=@${key}`);}
  }
+ if(filters.brokerGroup){const raw=await brokerCodesForGroup(filters.brokerGroup);const codes=[...new Set(raw.flatMap(code=>[code,normalizeBrokerLabel(code)]))];if(!codes.length)throw badRequest('Choose a valid broker group.');request.input('BrokerGroupCodes',sql.NVarChar(sql.MAX),JSON.stringify(codes));predicates.push('[Broker] IN (SELECT value FROM OPENJSON(@BrokerGroupCodes))');}
  if(filters.security){request.input('Security',sql.NVarChar(410),`%${filters.security.replace(/[~%_[]/g,'~$&')}%`);predicates.push("[Bloomberg] LIKE @Security ESCAPE '~'");}
  if(filters.nin){request.input('NIN',sql.NVarChar(200),filters.nin);predicates.push('[NIN]=@NIN');}
  if(filters.minUsd){request.input('MinUsd',sql.Decimal(28,6),Number(filters.minUsd));predicates.push('[Total Amount USD]>=@MinUsd');}

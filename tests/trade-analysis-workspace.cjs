@@ -3,6 +3,7 @@ const React=require('../client/node_modules/react'),{renderToStaticMarkup:render
 function page(available){
  const {AnalysisPage}=load('client/src/pages/AnalysisPage.tsx',{
  './AnalysisWorkspace.css':{},'react-router-dom':{Link:({to,children})=>React.createElement('a',{href:to},children)},
+ '../components/BrokerGroupSelect':{BrokerGroupSelect:()=>React.createElement('label',null,'Broker group')},
  '../api/screens/analysis':{fetchAnalysis:()=>{}},
  '../lib/useScreenQuery':{STALE_TIME:{reporting:0},useScreenQuery:()=>({data:{lastUpdatedUtc:'2026-10-15T09:00:00Z',data:[{usdAvailable:available,overview:{activeBrokers:2},turnoverMatrixUsd:[{clientListGroup:'A',market:'ADX',currency:'USD',buyTurnover:30,sellTurnover:10,totalTurnover:40},{clientListGroup:'B',market:'EGX',currency:'USD',buyTurnover:20,sellTurnover:40,totalTurnover:60}],turnoverMatrixLocal:[{clientListGroup:'A',market:'ADX',currency:'AED',buyTurnover:110,sellTurnover:37,totalTurnover:147},{clientListGroup:'B',market:'EGX',currency:'EGP',buyTurnover:1000,sellTurnover:2000,totalTurnover:3000}],base:[],brokerGrouping:[]}]},refresh(){}})}
  });return render(React.createElement(AnalysisPage));
