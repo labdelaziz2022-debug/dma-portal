@@ -2,6 +2,9 @@
 **/bin/
 **/obj/
 **/dist/
+**/playwright-report/
+**/test-results/
+**/.lighthouseci/
 **/*.tsbuildinfo
 **/.env
 **/.env.*
