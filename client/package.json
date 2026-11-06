@@ -9,8 +9,7 @@
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:e2e": "playwright test",
-    "audit:ui": "lhci autorun --config=./lighthouserc.json"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/inter": "^5.1.0",
@@ -23,7 +22,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@lhci/cli": "^0.16.0",
     "@playwright/test": "^1.65.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -40,6 +38,12 @@
     "esbuild@0.21.5": true
   },
   "overrides": {
-    "uuid": "^11.1.1"
+    "uuid": "^11.1.1",
+    "minimatch": "^11.0.5",
+    "exceljs": {
+      "archiver": "^8.0.0",
+      "fast-csv": "^5.0.8",
+      "unzipper": "^0.12.5"
+    }
   }
 }

@@ -43,5 +43,8 @@ jobs:
         working-directory: client
       - run: npm run build
         working-directory: client
-      - run: npm run audit:ui
-        working-directory: client
+      - uses: treosh/lighthouse-ci-action@v12
+        with:
+          configPath: client/lighthouserc.json
+          uploadArtifacts: true
+          temporaryPublicStorage: false
