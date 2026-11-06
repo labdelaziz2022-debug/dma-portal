@@ -22,8 +22,9 @@ localBrokersRouter.post('/local-brokers/manage/:operation', requireScreen('local
     if (user.role !== 'admin' && !user.isSuperAdmin) throw forbidden('Administrator access is required.');
     if (!routingWritesEnabled()) throw forbidden('Database writes are disabled on the compatibility service.');
     if (!ordersUseSqlServer()) throw badRequest('Local broker changes require a live DMA SQL connection.');
-    if (!['create','update','default','delete'].includes(req.params.operation)) throw badRequest('Unknown local broker operation.');
-    const result = await changeLocalBrokerAssignment(req.params.operation as LocalBrokerOperation, req.body);
+    const operation = String(req.params.operation);
+    if (!['create','update','default','delete'].includes(operation)) throw badRequest('Unknown local broker operation.');
+    const result = await changeLocalBrokerAssignment(operation as LocalBrokerOperation, req.body);
     cache.delete('local-brokers:lookup');
     console.info(JSON.stringify({event:'local_broker_changed',actor:user.userId,...result,atUtc:new Date().toISOString()}));
     res.status(204).end();

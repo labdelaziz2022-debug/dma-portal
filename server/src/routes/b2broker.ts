@@ -23,14 +23,14 @@ function requireBrokerAdmin(req: Parameters<typeof requireAuthenticatedUser>[0])
   return user;
 }
 b2brokerRouter.get('/b2broker/:id/manage/:section',requireScreen('b2broker'),requireScreen('access-control'),async(req,res,next)=>{
-  try{requireBrokerAdmin(req);const data=await brokerMaintenanceView(brokerInteger(req.params.id),req.params.section);res.json({data:[{...data,writesEnabled:routingWritesEnabled()}]});}
+  try{requireBrokerAdmin(req);const data=await brokerMaintenanceView(brokerInteger(String(req.params.id)),String(req.params.section));res.json({data:[{...data,writesEnabled:routingWritesEnabled()}]});}
   catch(error){next(error instanceof AppError?error:asDmaReferenceDatabaseError(error));}
 });
 b2brokerRouter.post('/b2broker/:id/manage/:section/:operation',requireScreen('b2broker'),requireScreen('access-control'),async(req,res,next)=>{
   try{
     const user=requireBrokerAdmin(req);if(!routingWritesEnabled())throw forbidden('Database writes are disabled on the compatibility service.');
     if(!req.body||typeof req.body!=='object'||Array.isArray(req.body))throw badRequest('Configuration values are required.');
-    const id=brokerInteger(req.params.id);await changeBrokerConfiguration(id,req.params.section,req.params.operation,req.body);
+    const id=brokerInteger(String(req.params.id));await changeBrokerConfiguration(id,String(req.params.section),String(req.params.operation),req.body);
     cache.delete('b2broker:reference');
     console.info(JSON.stringify({event:'broker_configuration_changed',actor:user.userId,brokerId:id,section:req.params.section,operation:req.params.operation,atUtc:new Date().toISOString()}));
     res.status(204).end();

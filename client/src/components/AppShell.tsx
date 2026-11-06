@@ -79,6 +79,9 @@ export function AppShell() {
         />
       )}
       <div className="app-shell__main">
+        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {currentTitle} workspace loaded
+        </span>
         <div className="app-shell__topbar">
           <button
             type="button"

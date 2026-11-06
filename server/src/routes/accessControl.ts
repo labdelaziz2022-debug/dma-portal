@@ -86,10 +86,11 @@ accessControlRouter.post('/access-control/client-list-groups', requireScreen('ac
 accessControlRouter.put('/access-control/client-list-groups/:id', requireScreen('access-control'), (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    const idx = clientListGroupsState.findIndex((g) => g.id === req.params.id);
+    const id = String(req.params.id);
+    const idx = clientListGroupsState.findIndex((g) => g.id === id);
     if (idx === -1) throw notFound(`No client-list group with id ${req.params.id}.`);
     const parsed = validateGroupBody(req.body);
-    clientListGroupsState[idx] = { id: req.params.id, ...parsed };
+    clientListGroupsState[idx] = { id, ...parsed };
     res.json(buildEnvelope({ data: [clientListGroupsState[idx]], appliedScope: describeScope(user) }));
   } catch (err) {
     next(err);

@@ -55,7 +55,7 @@ export function readJsonFile<T>(file: string, defaults: () => T, parse: (raw: un
   }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      if (hasBackups(file)) throw new Error(`Cannot load ${path.basename(file)}: primary file is missing but backups exist. Restore a backup before restarting.`);
+      if (hasBackups(file)) throw new Error(`Cannot load ${path.basename(file)}: primary file is missing but backups exist. Restore a backup before restarting.`, { cause: error });
       return defaults();
     }
     throw new Error(`Cannot read ${path.basename(file)}. Check file access before restarting.`, { cause: error });

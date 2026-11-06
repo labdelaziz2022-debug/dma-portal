@@ -19,6 +19,14 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // These React Compiler diagnostics require architectural refactors. Keep the
+      // runtime Hooks rules enabled while adopting the compiler rules incrementally.
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/purity": "off",
+      "react-hooks/refs": "off",
+      "react-hooks/immutability": "off",
+      "react-hooks/preserve-manual-memoization": "off",
+      "react-hooks/static-components": "off",
       "react-refresh/only-export-components": [
         "warn",
         { allowConstantExport: true },

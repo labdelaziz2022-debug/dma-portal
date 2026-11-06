@@ -62,7 +62,7 @@ tasksRouter.get('/tasks/reminders', requireScreen('tasks'), (req, res, next) => 
  try { const user = requireAuthenticatedUser(req); res.json(buildEnvelope({ data: listTaskReminders(user.userId), appliedScope: describeScope(user) })); } catch(error) { next(error); }
 });
 tasksRouter.post('/tasks/reminders/:id/acknowledge', requireScreen('tasks'), async (req, res, next) => {
- try { const user = requireAuthenticatedUser(req); if (!await acknowledgeTaskReminder(req.params.id, user.userId)) throw notFound('Follow-up notification not found.'); res.json(buildEnvelope({data:[],appliedScope:describeScope(user)})); } catch(error) { next(error); }
+ try { const user = requireAuthenticatedUser(req); if (!await acknowledgeTaskReminder(String(req.params.id), user.userId)) throw notFound('Follow-up notification not found.'); res.json(buildEnvelope({data:[],appliedScope:describeScope(user)})); } catch(error) { next(error); }
 });
 
 tasksRouter.get('/tasks/reference', requireScreen('tasks'), (req, res, next) => {
@@ -100,8 +100,8 @@ tasksRouter.post('/tasks', requireScreen('tasks'), async (req, res, next) => {
 tasksRouter.put('/tasks/:id', requireScreen('tasks'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    const task = await updateTeamTask(req.params.id, parseTaskInput(req.body, user));
-    if (!task) throw notFound(`No task with id ${req.params.id}.`);
+    const task = await updateTeamTask(String(req.params.id), parseTaskInput(req.body, user));
+    if (!task) throw notFound(`No task with id ${String(req.params.id)}.`);
     res.json(buildEnvelope({ data: [task], appliedScope: { ...describeScope(user), storage: 'portal task workspace' } }));
   } catch (error) {
     next(error);
@@ -111,12 +111,12 @@ tasksRouter.put('/tasks/:id', requireScreen('tasks'), async (req, res, next) => 
 tasksRouter.delete('/tasks/:id', requireScreen('tasks'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    const existing = listTeamTasks().find((task) => task.id === req.params.id);
-    if (!existing) throw notFound(`No task with id ${req.params.id}.`);
+    const existing = listTeamTasks().find((task) => task.id === String(req.params.id));
+    if (!existing) throw notFound(`No task with id ${String(req.params.id)}.`);
     if (user.role !== 'admin' && existing.createdById !== user.userId) {
       throw forbidden('Only the task creator or an administrator can delete this task.');
     }
-    const task = await deleteTeamTask(req.params.id);
+    const task = await deleteTeamTask(String(req.params.id));
     res.json(buildEnvelope({ data: task ? [task] : [], appliedScope: { ...describeScope(user), storage: 'portal task workspace' } }));
   } catch (error) {
     next(error);
