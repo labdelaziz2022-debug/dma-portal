@@ -16,13 +16,13 @@ const mocks={
  '../lib/alerts':{playAlertBeep:()=>{},inQuietHours:()=>false},
  './AlertsContext':{useAlertsStore:()=>({notifyPrefs:{sound:false,quietFrom:'22:00',quietTo:'07:00'}})},
  '../lib/monitoringEvent':{monitoringRejectionLabel:()=> 'Rejected'},
- '../api/screens/monitoring':{},'../api/screens/accountCodes':{}
+ '../api/screens/monitoring':{},'../api/screens/portalApis':{},'../api/screens/accountCodes':{}
 };
 try{
  let calls=0;
  const event={id:'event ?&',cardId:'card /?',cardTitle:'Rejections',newRowCount:1,severity:'warning',alertMode:'bell',createdAtUtc:new Date().toISOString(),rowPreview:{RejectReason:'Rejected'}};
  const monitoring=load('client/src/context/MonitoringAlertsContext.tsx',{
-  ...mocks,'@tanstack/react-query':{useQueryClient:()=>({}),useQuery:()=>({data:{data:calls++===0?[]:[event]}})}
+  ...mocks,'@tanstack/react-query':{useQueryClient:()=>({}),useQuery:options=>options.queryKey[0]==='api-rejected-orders'?({data:{configured:true,data:[],totalCount:0,reportedCount:0,warnings:[],lastUpdatedUtc:null}}):({data:{data:calls++===0?[]:[event]}})}
  });
  renderToStaticMarkup(React.createElement(monitoring.MonitoringAlertsProvider));
  effects.forEach(effect=>effect());

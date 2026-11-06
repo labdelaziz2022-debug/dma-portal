@@ -17,8 +17,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('nod
  global.window={};let suppressed=true,calls=0,captured;
  const {MonitoringAlertsProvider,useMonitoringAlerts}=load('client/src/context/MonitoringAlertsContext.tsx',{
   'react-router-dom':{useNavigate:()=>()=>{}},
-  '@tanstack/react-query':{useQueryClient:()=>({}),useQuery:()=>({isPending:false,data:{data:calls++%2===0?[{id:'1'}]:[{id:'event',cardId:'1',acknowledgedAtUtc:null,thresholdSuppressed:suppressed}]}})},
-  '../api/screens/monitoring':{},'../lib/alerts':{inQuietHours:()=>false},'../lib/permissions':{canAccessScreen:()=>true},'../lib/monitoringEvent':{},'./AuthContext':{useAuth:()=>({user:{id:'admin',role:'admin'}})},'./AlertsContext':{useAlertsStore:()=>({notifyPrefs:{sound:false,quietFrom:'22:00',quietTo:'07:00'}})}
+  '@tanstack/react-query':{useQueryClient:()=>({}),useQuery:options=>options.queryKey[0]==='api-rejected-orders'?({isPending:false,data:{configured:true,data:[],totalCount:0,reportedCount:0,warnings:[],lastUpdatedUtc:null}}):({isPending:false,data:{data:calls++%2===0?[{id:'1'}]:[{id:'event',cardId:'1',acknowledgedAtUtc:null,thresholdSuppressed:suppressed}]}})},
+  '../api/screens/monitoring':{},'../api/screens/portalApis':{},'../lib/alerts':{inQuietHours:()=>false},'../lib/permissions':{canAccessScreen:()=>true},'../lib/monitoringEvent':{},'./AuthContext':{useAuth:()=>({user:{id:'admin',role:'admin'}})},'./AlertsContext':{useAlertsStore:()=>({notifyPrefs:{sound:false,quietFrom:'22:00',quietTo:'07:00'}})}
  });
  function Read(){captured=useMonitoringAlerts();return null;}
  renderToStaticMarkup(React.createElement(MonitoringAlertsProvider,null,React.createElement(Read)));assert.equal(captured.pendingEvents.length,0);assert.equal(captured.cards[0].pendingAlertCount,0);

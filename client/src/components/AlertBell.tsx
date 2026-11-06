@@ -14,7 +14,7 @@ import { fetchTaskReminders, acknowledgeTaskReminder } from '../api/screens/task
 export function AlertBell() {
  const navigate=useNavigate(); const client=useQueryClient();const {user}=useAuth();
  const { evaluated, notifyPrefs, setNotifyPrefs }=useAlertsStore();
- const {pendingEvents,acknowledge,mute,desktopPermission,requestDesktopPermission}=useMonitoringAlerts();
+ const {pendingEvents,acknowledge,mute,desktopPermission,requestDesktopPermission,apiRejectionPendingCount,acknowledgeApiRejections}=useMonitoringAlerts();
  const {pending:codePending,acknowledge:acknowledgeCodes,alert:codeAlert}=useAccountCodeAlerts();
  const [open,setOpen]=useState(false);const wrapper=useRef<HTMLDivElement>(null);
  const reminderQuery=useQuery({queryKey:['task-reminders',user?.id],queryFn:({signal})=>fetchTaskReminders(signal),enabled:!!user&&canAccessScreen(user.role,'tasks'),refetchInterval:10000,refetchIntervalInBackground:true});
@@ -33,7 +33,7 @@ export function AlertBell() {
  useEffect(()=>{const onClick=(event:MouseEvent)=>{if(wrapper.current&&!wrapper.current.contains(event.target as Node))setOpen(false);};if(open)document.addEventListener('mousedown',onClick);return()=>document.removeEventListener('mousedown',onClick);},[open]);
  const groups=groupMonitoringEvents(pendingEvents);
  const breaches=evaluated.filter(item=>item.alert.enabled&&item.breached);
- const count=groups.length+reminders.length+breaches.length+(codePending?1:0);
+ const count=groups.length+reminders.length+breaches.length+(codePending?1:0)+(apiRejectionPendingCount?1:0);
  const go=(path:string)=>{setOpen(false);navigate(path);};
  return <div className="alert-bell" ref={wrapper}>
   <button type="button" className={`alert-bell__btn${count&&notifyPrefs.bellFlash?' alert-bell__btn--flashing':''}`} aria-label={`${count} notifications`} aria-expanded={open} onClick={()=>setOpen(!open)}><span aria-hidden="true">🔔</span>{count>0&&<span className="alert-bell__badge">{count}</span>}</button>
@@ -42,6 +42,7 @@ export function AlertBell() {
    {reminderQuery.isError&&<p role="alert">Task follow-ups could not be loaded.</p>}
    {!count&&<p className="empty-state__message">No notifications need attention.</p>}
    {!!reminders.length&&<><h3>Task follow-ups</h3>{reminders.map(item=><article key={item.id} className="notification-inbox-item"><button type="button" className="alert-bell__monitor-link" onClick={()=>go(`/tasks?taskId=${encodeURIComponent(item.taskId)}`)}><strong>{item.title}</strong><small>{new Date(item.createdAtUtc).toLocaleString()} · {item.audience==='team'?'Team follow-up':'Your follow-up'}</small></button><button type="button" className="btn btn--secondary" disabled={reminderAck.isPending} onClick={()=>reminderAck.mutate(item.id)}>Acknowledge</button></article>)}</>}
+   {!!apiRejectionPendingCount&&<><h3>API monitoring</h3><article className="notification-inbox-item notification-inbox-item--star"><button type="button" className="alert-bell__monitor-link" onClick={()=>go('/monitoring?apiRejectedOrders=1')}><strong>★ Rejected Orders API</strong><span>{apiRejectionPendingCount} new rejection{apiRejectionPendingCount===1?'':'s'}</span><small>Sound, visual alarm and desktop notification active</small></button><button type="button" className="btn btn--secondary" onClick={acknowledgeApiRejections}>Acknowledge</button></article></>}
    {!!groups.length&&<><h3>Monitoring · {groups.length} issues / {pendingEvents.length} events</h3>{groups.map(group=><article key={group.key} className={`notification-inbox-item${group.critical?' notification-inbox-item--star':''}`}><button type="button" className="alert-bell__monitor-link" onClick={()=>go(`/monitoring/${encodeURIComponent(group.latest.cardId)}?event=${encodeURIComponent(group.latest.id)}`)}><strong>{group.critical?'★ ':''}{group.latest.cardTitle}</strong><span>{monitoringRejectionLabel(group.latest)}</span><small>{group.rows} new rows · {group.events.length} pending events</small></button><details><summary>Event details &amp; acknowledgements</summary>{group.events.map(event=><div key={event.id}><small>{new Date(event.createdAtUtc).toLocaleString()} · {event.newRowCount} rows{event.muted?' · Muted':''}</small><button type="button" className="btn btn--secondary" onClick={()=>void acknowledge(event.cardId,event.id)}>Acknowledge event</button></div>)}</details><button type="button" className="btn btn--ghost" onClick={()=>void mute(group.latest.cardId,'today')}>Mute sound today</button>{user?.role==='admin'&&<button type="button" className="portal-text-link" onClick={()=>go(`/access-control?monitorCardId=${encodeURIComponent(group.latest.cardId)}`)}>Edit</button>}</article>)}</>}
 
    {codePending&&codeAlert&&<article className="notification-inbox-item"><button type="button" className="alert-bell__monitor-link" onClick={()=>go('/codes?tab=coverage')}><strong>Client code coverage</strong><span>{codeAlert.duplicateGroups} duplicate groups</span></button><button type="button" className="btn btn--secondary" onClick={acknowledgeCodes}>Acknowledge</button></article>}
@@ -53,10 +54,10 @@ export function AlertBell() {
 
 export function AlertEdgeFlash() {
   const { notifyPrefs, evaluated } = useAlertsStore();
-  const { pendingEvents } = useMonitoringAlerts();
+  const { pendingEvents,apiRejectionPendingCount } = useMonitoringAlerts();
   const breachedCount = evaluated.filter((e) => e.alert.enabled && e.breached).length;
-  const monitoringScreenFlash = pendingEvents.length > 0 && notifyPrefs.edgeFlash;
+  const monitoringScreenFlash = (pendingEvents.length > 0||apiRejectionPendingCount>0) && notifyPrefs.edgeFlash;
   if (!(monitoringScreenFlash || (breachedCount > 0 && notifyPrefs.edgeFlash))) return null;
-  const critical = pendingEvents.some((event) => event.severity === "critical");
+  const critical = apiRejectionPendingCount>0||pendingEvents.some((event) => event.severity === "critical");
   return <div className={`alert-edge-flash${critical ? " alert-edge-flash--critical" : ""}`} aria-hidden="true" />;
 }

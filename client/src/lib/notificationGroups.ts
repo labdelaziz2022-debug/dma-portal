@@ -17,7 +17,7 @@ export function groupMonitoringEvents(events:readonly MonitoringAlertEvent[]) {
  }
  return [...groups.values()].sort((a,b)=>Number(b.critical)-Number(a.critical)||b.latest.createdAtUtc.localeCompare(a.latest.createdAtUtc));
 }
-export interface NotificationReceipt {at:number;rows:number;critical:boolean}
+export interface NotificationReceipt {at:number;rows:number;critical:boolean;fingerprint?:string}
 export function shouldNotifyIssue(previous:NotificationReceipt|undefined,rows:number,critical:boolean,now:number):boolean {
  return !previous || (critical&&!previous.critical) || rows>=previous.rows+Math.max(5,Math.ceil(previous.rows*.5)) || now-previous.at>=60000;
 }
