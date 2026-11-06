@@ -10,6 +10,7 @@ import { ErrorBanner } from "./ErrorBanner";
 import { ROUTE_DEFS, navigationCategory } from "../routeConfig";
 import { GlobalSearch, InvestigationShortcut, SavedViewsMenu } from "./WorkspaceTools";
 import {PortalOnboarding} from './PortalOnboarding';
+import { ScreenBoundary } from './ScreenBoundary';
 
 const SIDEBAR_COLLAPSED_KEY = "dma-portal.ui.sidebarCollapsed";
 
@@ -55,6 +56,10 @@ export function AppShell() {
   }, []);
 
   useEffect(()=>{if(location.pathname==='/router'||location.pathname.startsWith('/router/')){window.scrollTo({top:0,left:0,behavior:'instant'});const content=document.getElementById('main-content');if(content)content.scrollLeft=0;}},[location.pathname]);
+
+  useEffect(() => {
+    document.title = `${currentTitleForPath(location.pathname)} · EFG ET Portal`;
+  }, [location.pathname]);
 
   const currentRoute = [...ROUTE_DEFS].sort((a,b)=>b.path.length-a.path.length).find((route) =>
     location.pathname === route.path || (route.path !== "/" && location.pathname.startsWith(route.path)),
@@ -126,11 +131,21 @@ export function AppShell() {
         <main className="app-shell__content et-modern-content" id="main-content" tabIndex={-1}>
           {location.pathname!=='/'&&<div className="et-workspace-breadcrumb" aria-label="Workspace category"><span>{navigationCategory(location.pathname)}</span><span aria-hidden="true">/</span><strong>{currentTitle}</strong></div>}
           {saveError && <ErrorBanner message={saveError} />}
-          <Outlet />
+          <ScreenBoundary resetKey={`${location.pathname}${location.search}`}>
+            <Outlet />
+          </ScreenBoundary>
         </main>
       </div>
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
       <PortalOnboarding />
     </div>
   );
+}
+
+function currentTitleForPath(pathname: string) {
+  if (pathname === '/router/rules') return 'Routing Rules';
+  if (pathname === '/router/brokers') return 'B2B Brokers';
+  return [...ROUTE_DEFS].sort((a,b)=>b.path.length-a.path.length).find((route) =>
+    pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path)),
+  )?.label ?? 'Control center';
 }

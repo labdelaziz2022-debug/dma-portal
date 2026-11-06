@@ -34,6 +34,12 @@
 @media(max-width:640px){.app-shell .et-modern-content .orders-filter-panel__main{grid-template-columns:1fr}.orders-filter-panel__main>.portal-search-field{grid-column:auto}.app-shell .et-modern-content .orders-filter-panel{padding:14px}.orders-workspace-header{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.app-shell .et-modern-content .btn{transition:none;transform:none!important}}
 
+.portal-screen-error{display:flex;align-items:flex-start;gap:18px;max-width:720px;margin:48px auto;padding:28px;border:1px solid #e5d2cf;border-radius:16px;background:#fff;box-shadow:var(--shadow-sm)}
+.portal-screen-error__icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:12px;background:#fff0ee;color:#a33c35;font-size:20px;font-weight:700}
+.portal-screen-error h2{margin:0 0 6px}.portal-screen-error p{margin:0;color:var(--portal-muted)}
+.portal-screen-error__actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+@media(max-width:640px){.portal-screen-error{margin:24px 0;padding:20px}}
+
 /* Portal design tokens. Shared components and legacy screens consume one palette. */
 :root{
  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--font-sans:var(--font-body);--font-serif:var(--font-body);
