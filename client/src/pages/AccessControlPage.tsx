@@ -26,6 +26,7 @@ import { fetchUserSettings, updateUserSettings } from "../api/screens/userSettin
 import { useSearchParams } from "react-router-dom";
 import "./AccessControlPage.css";
 import { useAuth } from "../context/AuthContext";
+import { DataTable, type ColumnDef } from "../components/DataTable";
 import { ROUTE_DEFS } from "../routeConfig";
 import {
   AUTO_REFRESH_SCREENS,
@@ -125,6 +126,16 @@ export function AccessControlPage() {
   const isDirty =
     matrixDraft && matrixQuery.data?.data[0] &&
     JSON.stringify(matrixDraft) !== JSON.stringify(matrixQuery.data.data[0]);
+  const permissionRows=ROUTE_DEFS.filter(route=>route.label.toLowerCase().includes(screenSearch.trim().toLowerCase()));
+  const permissionColumns:ColumnDef<(typeof ROUTE_DEFS)[number]>[]=[{key:'screen',label:'Screen',render:route=>route.label,sortAccessor:route=>route.label},...ROLES.map((role):ColumnDef<(typeof ROUTE_DEFS)[number]>=>({key:role,label:roleLabel(role),align:'right',render:route=><input type="checkbox" aria-label={`${roleLabel(role)} can access ${route.label}`} checked={!!matrixDraft?.[role][route.screen]} onChange={()=>toggleCell(role,route.screen)}/>}))];
+  const groupRows=(groupsQuery.data?.data??[]).filter(group=>[group.name,...group.rawCodes].join(' ').toLowerCase().includes(groupSearch.toLowerCase()));
+  const groupColumns:ColumnDef<ClientListGroup>[]=[
+    {key:'name',label:'Name',render:group=><>{group.name}{group.automatic&&<small> · Automatic · BS reference tables</small>}</>,sortAccessor:group=>group.name},
+    {key:'side',label:'Side',render:group=>group.side,sortAccessor:group=>group.side},
+    {key:'groupingKey',label:'Grouping key',render:group=>group.groupingKey,sortAccessor:group=>group.groupingKey,monospace:true},
+    {key:'codes',label:'Raw codes',render:group=>group.rawCodes.join(', ')||'—',sortAccessor:group=>group.rawCodes.join(','),monospace:true},
+    {key:'actions',label:'Actions',render:group=><button type="button" className="btn btn--ghost" disabled={deleteGroupMutation.isPending||group.automatic} onClick={()=>deleteGroupMutation.mutate(group.id)}>Delete</button>}
+  ];
 
   return (
     <div className="access-page operations-workspace">
@@ -159,37 +170,7 @@ export function AccessControlPage() {
       {matrixQuery.isPending && <LoadingSkeleton variant="block" />}
 
       {matrixDraft && (
-        <div className="data-table-scroll" style={{ marginBottom: 12 }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Screen</th>
-                {ROLES.map((role) => (
-                  <th scope="col" key={role} className="data-table__th--right">
-                    {roleLabel(role)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {ROUTE_DEFS.filter(r=>r.label.toLowerCase().includes(screenSearch.trim().toLowerCase())).map((r) => (
-                <tr key={r.screen}>
-                  <td>{r.label}</td>
-                  {ROLES.map((role) => (
-                    <td className="access-permission-cell" data-role-label={roleLabel(role)} key={role}>
-                      <input
-                        type="checkbox"
-                        aria-label={`${roleLabel(role)} can access ${r.label}`}
-                        checked={!!matrixDraft[role][r.screen]}
-                        onChange={() => toggleCell(role, r.screen)}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable caption="Screen permissions" columns={permissionColumns} rows={permissionRows} getRowId={route=>route.screen}/>
       )}
 
       <div className="access-save-row">
@@ -238,39 +219,7 @@ export function AccessControlPage() {
       )}
 
       {groupsQuery.data && groupsQuery.data.data.length > 0 && (
-        <div className="data-table-scroll" style={{ marginBottom: 16 }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Side</th>
-                <th scope="col">Grouping key</th>
-                <th scope="col">Raw codes</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groupsQuery.data.data.filter(g=>[g.name,...g.rawCodes].join(' ').toLowerCase().includes(groupSearch.toLowerCase())).map((g) => (
-                <tr key={g.id}>
-                  <td>{g.name}{g.automatic&&<small> · Automatic · BS reference tables</small>}</td>
-                  <td>{g.side}</td>
-                  <td className="mono">{g.groupingKey}</td>
-                  <td className="mono">{g.rawCodes.join(", ") || "—"}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn--ghost"
-                      disabled={deleteGroupMutation.isPending||g.automatic}
-                      onClick={() => { deleteGroupMutation.mutate(g.id); }}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable caption="Broker groups and client lists" columns={groupColumns} rows={groupRows} getRowId={group=>group.id}/>
       )}
 
       <div className="card" style={{ maxWidth: 560 }}>

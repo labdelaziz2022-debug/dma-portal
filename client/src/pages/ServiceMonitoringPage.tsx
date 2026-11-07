@@ -9,6 +9,8 @@ import { SearchField } from '../components/SearchField';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { EmptyState } from '../components/EmptyState';
+import { DataTable, type ColumnDef } from '../components/DataTable';
+import type { ServiceEvent } from '../api/screens/serviceMonitoring';
 import './ServiceMonitoring.css';
 const elapsed=(since:string|null,now:number)=>{if(!since)return'Not checked';const seconds=Math.max(0,Math.floor((now-Date.parse(since))/1000));return seconds<60?`${seconds}s`:seconds<3600?`${Math.floor(seconds/60)}m ${seconds%60}s`:`${Math.floor(seconds/3600)}h ${Math.floor(seconds%3600/60)}m`;};
 export function ServiceMonitoringPage(){
@@ -22,6 +24,13 @@ export function ServiceMonitoringPage(){
  const knownIds=new Set((monitor.data?.services??[]).map(service=>service.id));
  const visibleIds=new Set(services.map(service=>service.id));
  const events=(monitor.data?.events??[]).filter(item=>(!history||item.serviceId===history)&&(visibleIds.has(item.serviceId)||(!knownIds.has(item.serviceId)&&!serviceFilter&&(!category||item.category===category)&&(!status||item.status===status)&&`${item.serviceName} ${item.category}`.toLowerCase().includes(search.toLowerCase()))));
+ const eventColumns:ColumnDef<ServiceEvent>[]=[
+  {key:'time',label:'Time',render:event=>new Date(event.atUtc).toLocaleString(),sortAccessor:event=>event.atUtc},
+  {key:'service',label:'Service',render:event=>event.serviceName,sortAccessor:event=>event.serviceName},
+  {key:'category',label:'Category',render:event=>event.category,sortAccessor:event=>event.category},
+  {key:'event',label:'Event',render:event=><span className={`service-status status-${event.status}`}>{event.status==='connected'&&['disconnected','reconnecting','unavailable'].includes(event.previous)?'Recovered':statusLabel(event.status)}</span>,sortAccessor:event=>event.status},
+  {key:'ack',label:'Acknowledgement',render:event=>event.ack?`${event.ack.displayName} · ${new Date(event.ack.atUtc).toLocaleString()}`:event.incidentId?'Not acknowledged':'—',sortAccessor:event=>event.ack?.atUtc??''}
+ ];
  return <div className="service-page operations-workspace">
   <ScreenHeader title="Service Monitoring" lastUpdatedUtc={monitor.data?.lastUpdatedUtc} isRefreshing={false} onRefresh={monitor.refresh} error={monitor.isError}/>
   <p className="service-intro">Automatic backend checks · 0 = immediate critical · 0.5 = reconnecting · 1 = connected. Detection follows each service’s check interval.</p>
@@ -38,6 +47,6 @@ export function ServiceMonitoringPage(){
    {service.error&&<p className="service-error-note">{service.error}</p>}<div className="service-timeline" aria-label="Recent status changes">{service.history.map(event=><i key={event.id} className={`status-${event.status}`} title={`${statusLabel(event.status)} · ${new Date(event.atUtc).toLocaleString()}`}/>)}</div>
    <footer>{service.incidentId&&!service.ack&&<button className="btn btn--primary" disabled={busy===service.id} onClick={()=>void acknowledge(service)}>{busy===service.id?'Acknowledging…':'Acknowledge'}</button>}<button className="btn btn--secondary" onClick={()=>{setHistory(service.id);document.getElementById('service-events')?.scrollIntoView({behavior:'smooth'});}}>History</button></footer>
   </article>)}</div></section>)}
-  <section id="service-events" className="service-panel"><div className="service-section-heading"><h2>Recent status changes</h2>{history&&<button className="btn btn--ghost" onClick={()=>setHistory(null)}>All matching history ×</button>}</div><div className="service-table-scroll"><table className="data-table"><thead><tr><th>Time</th><th>Service</th><th>Category</th><th>Event</th><th>Acknowledgement</th></tr></thead><tbody>{events.slice(0,100).map(event=><tr key={event.id}><td>{new Date(event.atUtc).toLocaleString()}</td><td>{event.serviceName}</td><td>{event.category}</td><td><span className={`service-status status-${event.status}`}>{event.status==='connected'&&['disconnected','reconnecting','unavailable'].includes(event.previous)?'Recovered':statusLabel(event.status)}</span></td><td>{event.ack?`${event.ack.displayName} · ${new Date(event.ack.atUtc).toLocaleString()}`:event.incidentId?'Not acknowledged':'—'}</td></tr>)}{!events.length&&<tr><td colSpan={5}>No matching status changes.</td></tr>}</tbody></table></div><p className="service-footnote">Latest 100 matching changes from the 200 most recent events. Outside active hours is inactive, not a confirmed outage. Acknowledgement silences shared reminders without changing service status.</p></section>
+  <section id="service-events" className="service-panel"><div className="service-section-heading"><h2>Recent status changes</h2>{history&&<button className="btn btn--ghost" onClick={()=>setHistory(null)}>All matching history ×</button>}</div><DataTable caption="Recent service status changes" columns={eventColumns} rows={events.slice(0,100)} getRowId={event=>event.id}/><p className="service-footnote">Latest 100 matching changes from the 200 most recent events. Outside active hours is inactive, not a confirmed outage. Acknowledgement silences shared reminders without changing service status.</p></section>
  </div>;
 }

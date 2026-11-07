@@ -395,6 +395,14 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
   const remaining = Math.max(0, order.quantity - executedQuantity);
   const fillProgress = percentage(executedQuantity, order.quantity);
   const taskPath = `/tasks?create=1&title=${encodeURIComponent(`Review order #${orderId}`)}&details=${encodeURIComponent(`${order.bloombergCode ?? order.stock} · ${order.b2bBroker} · ${order.orderStatus}`)}`;
+  const executionColumns:ColumnDef<OrderExecutionRow>[]=[
+    {key:'fill',label:'Fill',render:fill=><span className="order-fill-badge">{fill.fillNumber}</span>,sortAccessor:fill=>fill.fillNumber},
+    {key:'operation',label:'Operation no.',render:fill=>fill.operationNumber,sortAccessor:fill=>fill.operationNumber,monospace:true},
+    {key:'time',label:'Operation time',render:fill=>formatCairoDateTime(fill.operationTime),sortAccessor:fill=>fill.operationTime,monospace:true},
+    {key:'shares',label:'Last shares',render:fill=>formatNumber(fill.lastShares),sortAccessor:fill=>fill.lastShares,align:'right',monospace:true},
+    {key:'price',label:'Fill price',render:fill=>formatDecimal(fill.price),sortAccessor:fill=>fill.price,align:'right',monospace:true},
+    {key:'cumulative',label:'Cumulative',render:fill=>formatNumber(fill.cumulativeQuantity),sortAccessor:fill=>fill.cumulativeQuantity,align:'right',monospace:true}
+  ];
 
   return (
     <section className="order-execution-panel" aria-label={`Executions for order ${orderId}`}>
@@ -510,32 +518,7 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
             </div>
           )}
           {executions.length > 0 && (
-            <div className="order-executions__table-wrap">
-              <table className="order-executions__table">
-                <thead>
-                  <tr>
-                    <th>Fill</th>
-                    <th>Operation no.</th>
-                    <th>Operation time</th>
-                    <th className="numeric">Last shares</th>
-                    <th className="numeric">Fill price</th>
-                    <th className="numeric">Cumulative</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {executions.map((fill: OrderExecutionRow) => (
-                    <tr key={fill.executionId}>
-                      <td><span className="order-fill-badge">{fill.fillNumber}</span></td>
-                      <td className="mono">{fill.operationNumber}</td>
-                      <td className="mono">{formatCairoDateTime(fill.operationTime)}</td>
-                      <td className="numeric mono">{formatNumber(fill.lastShares)}</td>
-                      <td className="numeric mono">{formatDecimal(fill.price)}</td>
-                      <td className="numeric mono">{formatNumber(fill.cumulativeQuantity)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable embedded caption={`Order ${orderId} executions`} columns={executionColumns} rows={executions} getRowId={fill=>String(fill.executionId)}/>
           )}
         </div>
         </div>

@@ -32,6 +32,8 @@ interface DataTableProps<T> {
   sorting?: { key: string; direction: SortDir };
   onSortChange?: (key: string, direction: SortDir) => void;
   onExportAll?: (columnKeys:string[])=>void|Promise<void>;
+  embedded?: boolean;
+  rowClassName?: (row:T)=>string|undefined;
 }
 
 type SortDir = "asc" | "desc";
@@ -54,6 +56,8 @@ export function DataTable<T>({
   sorting,
   onSortChange,
   onExportAll,
+  embedded=false,
+  rowClassName,
 }: DataTableProps<T>) {
   const [localSortKey, setSortKey] = useState<string | null>(null);
   const [localSortDir, setSortDir] = useState<SortDir>("asc");
@@ -130,15 +134,15 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={`workspace-table-panel workspace-table-panel--${density}${pinned ? " workspace-table-panel--pinned" : ""}`}>
-      <div className="workspace-table-toolbar"><strong>{caption??'Results'}</strong><div><span aria-live="polite">{rows.length.toLocaleString()} rows shown</span>{sortKey&&<span>Sorted by {columns.find(column=>column.key===sortKey)?.label??sortKey} · {sortDir==='asc'?'ascending':'descending'} · {onSortChange?'All matching results':'Loaded rows'}</span>}{selectable&&<span>{rows.filter(row=>selectedIds?.has(getRowId(row))).length} selected</span>}</div></div>
-      <div className="portal-table-tools">
+    <div className={`workspace-table-panel workspace-table-panel--${density}${pinned ? " workspace-table-panel--pinned" : ""}${embedded ? " workspace-table-panel--embedded" : ""}`}>
+      {!embedded&&<div className="workspace-table-toolbar"><strong>{caption??'Results'}</strong><div><span aria-live="polite">{rows.length.toLocaleString()} rows shown</span>{sortKey&&<span>Sorted by {columns.find(column=>column.key===sortKey)?.label??sortKey} · {sortDir==='asc'?'ascending':'descending'} · {onSortChange?'All matching results':'Loaded rows'}</span>}{selectable&&<span>{rows.filter(row=>selectedIds?.has(getRowId(row))).length} selected</span>}</div></div>}
+      {!embedded&&<div className="portal-table-tools">
         {hasColumnFilters&&<button type="button" className="btn btn--ghost" aria-pressed={filtersVisible} onClick={()=>savePreferences(hiddenColumns,columnOrder,density,pinned,!filtersVisible)}>{filtersVisible?'Hide column filters':'Column filters'}</button>}
         <button type="button" className="btn btn--ghost" aria-pressed={pinned} onClick={()=>savePreferences(hiddenColumns,columnOrder,density,!pinned,filtersVisible)}>Pin first column</button>
         <details className="portal-column-widths portal-table-customize"><summary className="btn btn--ghost">Customize table</summary><div><label>Row density<select value={density} onChange={event=>savePreferences(hiddenColumns,columnOrder,event.target.value as typeof density)}><option value="compact">Compact</option><option value="standard">Standard</option><option value="comfortable">Comfortable</option></select></label><div className="portal-table-view-save"><input aria-label="Table view name" value={viewName} onChange={event=>setViewName(event.target.value)} placeholder="View name" maxLength={40}/><button type="button" disabled={!viewName.trim()} onClick={saveCurrentView}>Save view</button></div>{savedTableViews.length>0&&<div className="portal-table-views" aria-label="Saved table views">{savedTableViews.map(view=><span key={view.name}><button type="button" onClick={()=>applyView(view)}>{view.name}</button><button type="button" aria-label={`Delete ${view.name} view`} onClick={()=>persistViews(savedTableViews.filter(item=>item.name!==view.name))}>×</button></span>)}</div>}{orderedColumns.map((column,index)=><section key={column.key}><label><input type="checkbox" checked={!hiddenColumns.includes(column.key)} disabled={!hiddenColumns.includes(column.key)&&visibleColumns.length===1} onChange={event=>savePreferences(event.target.checked?hiddenColumns.filter(key=>key!==column.key):[...hiddenColumns,column.key],columnOrder)}/><span>{column.label}</span></label><button type="button" aria-label={`Move ${column.label} left`} disabled={!index} onClick={()=>moveColumn(column.key,-1)}>←</button><button type="button" aria-label={`Move ${column.label} right`} disabled={index===orderedColumns.length-1} onClick={()=>moveColumn(column.key,1)}>→</button><input type="range" aria-label={`${column.label} width`} min={100} max={600} step={10} value={widths[column.key]??180} onChange={event=>resize(column.key,Number(event.target.value))}/></section>)}<button type="button" className="btn btn--secondary" onClick={()=>{setLayouts(current=>({...current,[layoutKey]:{}}));savePreferences([],[],'standard',false,true);try{localStorage.removeItem(layoutKey);}catch{/* Reset session state. */}}}>Reset table</button></div></details>
         <details className="portal-table-export"><summary className="btn btn--ghost">Export</summary><div><button type="button" onClick={()=>exportRows('loaded')}>Loaded rows · visible columns</button>{selectable&&<button type="button" disabled={!selectedIds?.size} onClick={()=>exportRows('selected')}>Selected rows · visible columns</button>}{onExportAll&&<button type="button" onClick={()=>void onExportAll(visibleColumns.map(column=>column.key))}>All filtered data · visible columns</button>}</div></details>
         {selectable&&<button type="button" className="btn btn--ghost" onClick={()=>{const allSelected=rows.length>0&&rows.every(row=>selectedIds?.has(getRowId(row)));rows.forEach(row=>{const id=getRowId(row);if(allSelected?selectedIds?.has(id):!selectedIds?.has(id))onToggleSelect?.(id);});}}>{rows.length>0&&rows.every(row=>selectedIds?.has(getRowId(row)))?'Clear page selection':'Select page'}</button>}
-      </div>
+      </div>}
     <div ref={scrollRef} className="data-table-scroll" role="region" aria-label={caption??'Results table'} tabIndex={0} data-virtualized={virtualEnabled||undefined}>
       <table className="data-table">
         {caption && <caption className="sr-only">{caption}</caption>}
@@ -201,7 +205,7 @@ export function DataTable<T>({
             return (
               <Fragment key={id}>
                 <tr
-                  className={onRowClick ? "data-table__row--clickable" : undefined}
+                  className={[onRowClick ? "data-table__row--clickable" : "",rowClassName?.(row)??""].filter(Boolean).join(" ")||undefined}
                   onClick={onRowClick ? event => {if(!(event.target as HTMLElement).closest('button,a,input,select,textarea,label,summary,details,[role="button"],[role="link"]'))onRowClick(row);} : undefined}
                   tabIndex={onRowClick ? 0 : undefined}
                   onKeyDown={

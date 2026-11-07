@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MonitoringCardSnapshot } from '../api/types';
 import { RejectionOrdersButton } from './RejectionOrdersButton';
 import { rowTime } from '../lib/monitoringView';
+import { DataTable, type ColumnDef } from './DataTable';
 export function isRejectionCard(card: MonitoringCardSnapshot): boolean {
  if (card.displayMode==='table') return false;
  if (card.displayMode==='rejection') return true;
@@ -27,8 +28,6 @@ export function MonitoringCardTable({card,rows,columns,previewLimit,compact=fals
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),15000);return()=>window.clearInterval(timer);},[]);
  const firstSeenByRow=useMemo(()=>new Map(card.rows.map((row,index)=>[row,card.rowFirstSeenAtUtc?.[index]])),[card.rows,card.rowFirstSeenAtUtc]);
  const summary=isRejectionCard(card)&&!compact;const visible=rows.slice(0,previewLimit ?? limit);
- return <><div className="monitor-alert-card__preview"><table>
-  <thead><tr>{summary && <th className="monitor-rejection-age">Age (UTC)</th>}{columns.map(column=><th key={column.key} className={column.key==='__age'?'monitor-rejection-age':undefined} style={compact?undefined:{minWidth:column.width,width:column.width}}>{column.label||column.key}</th>)}</tr></thead>
-  <tbody>{visible.map((row,index)=><tr key={index}>{summary && <td className="monitor-rejection-age">{rejectionAge(row,firstSeenByRow.get(row),now)}</td>}{columns.map((column,columnIndex)=><td key={column.key} style={compact?undefined:{minWidth:column.width,width:column.width,maxWidth:column.width}} title={cell(row[column.key])}>{column.key==='__age'?rejectionAge(row,firstSeenByRow.get(row),now):cell(row[column.key])}{isRejectionCard(card)&&columnIndex===rejectionBrokerColumn(columns)&&<RejectionOrdersButton row={row}/>}</td>)}</tr>)}</tbody>
- </table></div>{previewLimit!==undefined&&rows.length>previewLimit?<small className="monitor-preview-count">Showing {visible.length} of {rows.length.toLocaleString()} rows · Open details for all results</small>:previewLimit===undefined&&rows.length>limit&&<button type="button" className="btn btn--secondary" onClick={event=>{event.stopPropagation();setLimit(current=>current+100);}}>Show 100 more ({limit} of {rows.length})</button>}</>;
+ const tableColumns:ColumnDef<Record<string,unknown>>[]=[...(summary?[{key:'__summaryAge',label:'Age (UTC)',render:(row:Record<string,unknown>)=>rejectionAge(row,firstSeenByRow.get(row),now),sortAccessor:(row:Record<string,unknown>)=>rowTime(row)??0}]:[]),...columns.map((column,columnIndex):ColumnDef<Record<string,unknown>>=>({key:column.key,label:column.label||column.key,render:row=><>{column.key==='__age'?rejectionAge(row,firstSeenByRow.get(row),now):cell(row[column.key])}{isRejectionCard(card)&&columnIndex===rejectionBrokerColumn(columns)&&<RejectionOrdersButton row={row}/>}</>,sortAccessor:row=>cell(row[column.key])}))];
+ return <><div className="monitor-alert-card__preview"><DataTable embedded caption={`${card.title} preview`} columns={tableColumns} rows={visible} getRowId={(row)=>String(card.rows.indexOf(row))}/></div>{previewLimit!==undefined&&rows.length>previewLimit?<small className="monitor-preview-count">Showing {visible.length} of {rows.length.toLocaleString()} rows · Open details for all results</small>:previewLimit===undefined&&rows.length>limit&&<button type="button" className="btn btn--secondary" onClick={event=>{event.stopPropagation();setLimit(current=>current+100);}}>Show 100 more ({limit} of {rows.length})</button>}</>;
 }

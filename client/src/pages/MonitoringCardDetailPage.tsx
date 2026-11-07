@@ -7,6 +7,7 @@ import { emptyRejectionFilters, matchesRejection, newestRows } from "../lib/moni
 import { MonitoringColumnEditor, MonitoringRejectionFilters, useMonitoringColumns } from "../components/MonitoringViewControls";
 import { fetchOrdersScope } from "../api/screens/orders";
 import { RejectionOrdersButton } from "../components/RejectionOrdersButton";
+import { DataTable, type ColumnDef } from "../components/DataTable";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -141,6 +142,7 @@ export function MonitoringCardDetailPage() {
     return commonColumns.length > 0 && commonColumns.every((column) => JSON.stringify(row[column]) === JSON.stringify(newRow[column]));
   });
   const mutedToday = Boolean(card.mutedUntilUtc && Date.parse(card.mutedUntilUtc) > Date.now());
+  const dataColumns:ColumnDef<Record<string,unknown>>[]=columns.map((column,columnIndex)=>({key:column.key,label:column.label||column.key,render:row=><>{formatCell(row[column.key])}{columnIndex===rejectionBrokerColumn(columns)&&<RejectionOrdersButton row={row} sides={ordersScope.data?.data[0]?.sides??[]}/>}</>,sortAccessor:row=>formatCell(row[column.key])}));
 
   return (
     <div className="monitor-detail-page operations-workspace">
@@ -161,12 +163,7 @@ export function MonitoringCardDetailPage() {
       {result && visibleRows.length > 0 && (
         <section className="monitor-detail-result">
           <div className="monitor-detail-result__heading"><div><span>Detailed query</span><h2>Complete alert data</h2></div><p>{visibleRows.length.toLocaleString()} rows · {columns.length.toLocaleString()} columns{result.truncated ? " · first 200 rows" : ""}</p></div>
-          <div className="monitor-card__data-scroll">
-            <table className="data-table monitor-card__data-table">
-              <thead><tr>{columns.map((column) => <th key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }}>{column.label || column.key}</th>)}</tr></thead>
-              <tbody>{visibleRows.map((row, index) => <tr key={`${card.id}-${index}`} className={isNewRow(row) ? "monitor-rejection--unacknowledged" : undefined}>{columns.map((column, columnIndex) => <td key={column.key} style={{ minWidth: column.width, width: column.width, maxWidth: column.width }} title={formatCell(row[column.key])}>{formatCell(row[column.key])}{columnIndex === rejectionBrokerColumn(columns) && <RejectionOrdersButton row={row} sides={ordersScope.data?.data[0]?.sides ?? []} />}</td>)}</tr>)}</tbody>
-            </table>
-          </div>
+          <DataTable caption={`${card.title} complete alert data`} columns={dataColumns} rows={visibleRows} getRowId={(row)=>`${card.id}-${rows.indexOf(row)}`} rowClassName={row=>isNewRow(row)?"monitor-rejection--unacknowledged":undefined}/>
         </section>
       )}
 

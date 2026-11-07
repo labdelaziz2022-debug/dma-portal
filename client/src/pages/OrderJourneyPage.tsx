@@ -12,6 +12,8 @@ import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { ApiError } from "../api/client";
 import { useWorkspace } from "../context/WorkspaceContext";
+import { DataTable, type ColumnDef } from "../components/DataTable";
+import type { OrderExecutionRow } from "../api/types";
 import "./OperationsSuite.css";
 
 function journeyRange(source: "today" | "historical") {
@@ -36,6 +38,14 @@ export function OrderJourneyPage() {
   const executed = executions.reduce((sum, item) => sum + item.lastShares, 0);
   const avgPrice = executed > 0 ? executions.reduce((sum, item) => sum + item.price * item.lastShares, 0) / executed : null;
   const pinned = investigationItems.some((item) => item.kind === "order" && item.path.includes(`/orders/${encodeURIComponent(orderId)}/journey`));
+  const executionColumns:ColumnDef<OrderExecutionRow>[]=[
+    {key:'fill',label:'Fill',render:fill=>fill.fillNumber,sortAccessor:fill=>fill.fillNumber},
+    {key:'operation',label:'Operation no.',render:fill=>fill.operationNumber,sortAccessor:fill=>fill.operationNumber},
+    {key:'time',label:'Operation time (machine time)',render:fill=>new Date(fill.operationTime).toLocaleString(),sortAccessor:fill=>fill.operationTime},
+    {key:'shares',label:'Last shares',render:fill=>formatNumber(fill.lastShares),sortAccessor:fill=>fill.lastShares,align:'right'},
+    {key:'price',label:'Fill price',render:fill=>formatDecimal(fill.price),sortAccessor:fill=>fill.price,align:'right'},
+    {key:'cumulative',label:'Cumulative',render:fill=>formatNumber(fill.cumulativeQuantity),sortAccessor:fill=>fill.cumulativeQuantity,align:'right'}
+  ];
 
   if (orderQuery.isPending) return <div className="ops-page"><LoadingSkeleton variant="block" rows={5} /></div>;
   if (orderQuery.isError) return <div className="ops-page"><ErrorBanner message={orderQuery.error instanceof ApiError ? orderQuery.error.message : "Unable to load this order."} onRetry={() => void orderQuery.refetch()} /></div>;
@@ -66,6 +76,6 @@ export function OrderJourneyPage() {
         <div><dt>Bloomberg</dt><dd>{order.bloombergCode ?? "—"}</dd></div><div><dt>Security ID</dt><dd>{order.securityId}</dd></div><div><dt>Market / ID</dt><dd>{order.market} / {order.marketId}</dd></div><div><dt>B2B broker</dt><dd>{order.b2bBroker}</dd></div><div><dt>Local broker</dt><dd>{order.localBrokerCode ?? "—"}</dd></div><div><dt>Account</dt><dd>{order.account}</dd></div><div><dt>ISIN</dt><dd>{order.isin ?? "—"}</dd></div><div><dt>SEDOL</dt><dd>{order.sedol ?? "—"}</dd></div><div><dt>Exchange symbol</dt><dd>{order.exchangeSymbol ?? "—"}</dd></div><div><dt>Expiry</dt><dd>{order.orderExpiryTerm}</dd></div>
       </dl>{order.rejectReason && <div className="journey-reject"><span>Rejection reason</span><strong>{order.rejectReason}</strong></div>}</aside>
     </div>
-    <section className="ops-panel journey-fill-panel"><header className="operations-header__main"><h2>Fill history · {executions.length} loaded</h2><OperationsExport rows={executions} filename={`dma-order-${order.orderId}-fills.csv`}/></header>{executionsQuery.isPending?<LoadingSkeleton rows={3}/>:executionsQuery.isError?<p>Fill history could not be loaded.</p>:<div className="data-table-scroll"><table className="data-table"><thead><tr><th>Fill</th><th>Operation no.</th><th>Operation time (machine time)</th><th>Last shares</th><th>Fill price</th><th>Cumulative</th></tr></thead><tbody>{executions.map(fill=><tr key={fill.executionId}><td>{fill.fillNumber}</td><td>{fill.operationNumber}</td><td>{new Date(fill.operationTime).toLocaleString()}</td><td>{formatNumber(fill.lastShares)}</td><td>{formatDecimal(fill.price)}</td><td>{formatNumber(fill.cumulativeQuantity)}</td></tr>)}</tbody></table>{!executions.length&&<p>No executions returned for this order.</p>}</div>}</section>
+    <section className="ops-panel journey-fill-panel"><header className="operations-header__main"><h2>Fill history · {executions.length} loaded</h2><OperationsExport rows={executions} filename={`dma-order-${order.orderId}-fills.csv`}/></header>{executionsQuery.isPending?<LoadingSkeleton rows={3}/>:executionsQuery.isError?<p>Fill history could not be loaded.</p>:<DataTable caption={`Order ${order.orderId} fill history`} columns={executionColumns} rows={executions} getRowId={fill=>String(fill.executionId)}/>}</section>
   </div>;
 }

@@ -12,6 +12,7 @@ import { sampleJourneyFiles } from "../lib/unifiedFixJourney";
 import { Badge } from "../components/Badge";
 import { EmptyState } from "../components/EmptyState";
 import { LineChart } from "../components/charts/LineChart";
+import { DataTable, type ColumnDef } from "../components/DataTable";
 import {
   computeLegacyMessageDelays,
   computeReplayDelays,
@@ -21,6 +22,7 @@ import {
   parseFixTags,
   parseFixText,
   type FixDelayKind,
+  type FixDelay,
   type FixDirection,
   type FixOrderLatencyFlow,
   type FixMessage,
@@ -155,6 +157,24 @@ export function FixParserPage() {
     return delays.filter((_, index) => index % step === 0);
   }, [delays]);
   const longestDelays = useMemo(() => [...delays].sort((left, right) => right.delayMs - left.delayMs).slice(0, 100), [delays]);
+  const messageColumns:ColumnDef<FixMessage>[]=[
+    {key:'time',label:'Time',render:message=><><span>{shortTime(message.logTime)}</span><small>{message.fileName}</small></>,sortAccessor:message=>message.logTime,monospace:true},
+    {key:'flow',label:'Flow',render:message=><Badge tone={message.direction==='IN'?'good':message.direction==='OUT'?'info':undefined}>{message.direction}</Badge>,sortAccessor:message=>message.direction},
+    {key:'type',label:'Type',render:message=><><span className="fix-type-code mono">{message.messageType}</span><small>{message.messageTypeName}</small></>,sortAccessor:message=>message.messageType},
+    {key:'session',label:'Session',render:message=><span>{message.senderCompId||'—'} <b>→</b> {message.targetCompId||'—'}</span>,sortAccessor:message=>`${message.senderCompId}:${message.targetCompId}`,monospace:true},
+    {key:'clOrdId',label:'ClOrdID',render:message=>message.clOrdId||message.origClOrdId||'—',sortAccessor:message=>message.clOrdId||message.origClOrdId,monospace:true},
+    {key:'symbol',label:'Symbol',render:message=>message.symbol||'—',sortAccessor:message=>message.symbol,monospace:true},
+    {key:'sequence',label:'Seq',render:message=>message.sequenceNumber||'—',sortAccessor:message=>Number(message.sequenceNumber)||0,monospace:true},
+    {key:'summary',label:'Summary',render:message=>message.text||(message.orderStatus?`OrdStatus ${message.orderStatus}`:message.account||'—'),sortAccessor:message=>message.text||message.orderStatus||message.account}
+  ];
+  const delayColumns:ColumnDef<FixDelay>[]=[
+    {key:'clOrdId',label:'ClOrdID',render:delay=>delay.clOrdId,sortAccessor:delay=>delay.clOrdId,monospace:true},
+    {key:'flow',label:'Flow',render:delay=>delayKind!=='replay'&&delay.flow?<><span className={`fix-latency-kind fix-latency-kind--${delay.flow}`}>{LATENCY_FLOW_LABELS[delay.flow]}</span><small className="fix-latency-code mono">{delay.messageType}{delay.acceptanceExecType?` · 150=${delay.acceptanceExecType}`:''}</small></>:<span className="mono">{delay.messageType}</span>,sortAccessor:delay=>delay.flow??delay.messageType},
+    {key:'start',label:delayKind==='turnaround'?'Request time':'New time',render:delay=>delay.startTime,sortAccessor:delay=>delay.startTime,monospace:true},
+    {key:'end',label:delayKind==='turnaround'?'Acceptance time':'Replay time',render:delay=>delay.endTime,sortAccessor:delay=>delay.endTime,monospace:true},
+    {key:'delay',label:'Delay',render:delay=><strong className={delay.delayMs>=p95Delay?'fix-delay-high':''}>{formatDelay(delay.delayMs)}</strong>,sortAccessor:delay=>delay.delayMs,align:'right'},
+    {key:'file',label:'File / session',render:delay=>delay.fileName,sortAccessor:delay=>delay.fileName}
+  ];
 
   function resetFilters() {
     setSearch("");
@@ -297,24 +317,7 @@ export function FixParserPage() {
 </OperationsFilters>
                 <section className="fix-filtered-shares" aria-label="Filtered LastShares total"><div><span>LastShares · Tag 32</span><strong>{lastShares.formatted}</strong></div><small>{lastShares.count.toLocaleString()} matching messages with LastShares · all pages · per-message sum{lastShares.invalid?` · ${lastShares.invalid} invalid values excluded`:''}</small></section>
                 <div className="fix-results-head"><div><strong>{filtered.length.toLocaleString()} messages</strong><span> · page {currentPage} of {pageCount}</span></div><span>Click a row to inspect every tag</span></div>
-                <div className="fix-message-table-wrap">
-                  <table className="fix-message-table">
-                    <thead><tr><th>Time</th><th>Flow</th><th>Type</th><th>Session</th><th>ClOrdID</th><th>Symbol</th><th>Seq</th><th>Summary</th></tr></thead>
-                    <tbody>{pageRows.map((message) => (
-                      <tr key={message.id} className={selected?.id === message.id ? "is-selected" : ""} onClick={() => setSelectedId(message.id)}>
-                        <td className="mono"><span>{shortTime(message.logTime)}</span><small>{message.fileName}</small></td>
-                        <td><Badge tone={message.direction === "IN" ? "good" : message.direction === "OUT" ? "info" : undefined}>{message.direction}</Badge></td>
-                        <td><span className="fix-type-code mono">{message.messageType}</span><small>{message.messageTypeName}</small></td>
-                        <td className="mono"><span>{message.senderCompId || "—"} <b>→</b> {message.targetCompId || "—"}</span></td>
-                        <td className="mono">{message.clOrdId || message.origClOrdId || "—"}</td>
-                        <td className="mono">{message.symbol || "—"}</td>
-                        <td className="mono">{message.sequenceNumber || "—"}</td>
-                        <td><span>{message.text || (message.orderStatus ? `OrdStatus ${message.orderStatus}` : message.account || "—")}</span></td>
-                      </tr>
-                    ))}</tbody>
-                  </table>
-                  {pageRows.length === 0 && <EmptyState message="No FIX messages match these filters." />}
-                </div>
+                <div className="fix-message-table-wrap"><DataTable embedded caption="FIX messages" columns={messageColumns} rows={pageRows} getRowId={message=>message.id} onRowClick={message=>setSelectedId(message.id)} rowClassName={message=>selected?.id===message.id?'is-selected':undefined}/>{pageRows.length===0&&<EmptyState message="No FIX messages match these filters."/>}</div>
                 {filtered.length > 0 && <div className="fix-pagination"><span>{((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}–{Math.min(currentPage * PAGE_SIZE, filtered.length).toLocaleString()} of {filtered.length.toLocaleString()}</span><div><button type="button" className="btn btn--ghost" disabled={currentPage <= 1} onClick={() => setPage(1)}>First</button><button type="button" className="btn btn--ghost" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</button><button type="button" className="btn btn--ghost" disabled={currentPage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>Next</button><button type="button" className="btn btn--ghost" disabled={currentPage >= pageCount} onClick={() => setPage(pageCount)}>Last</button></div></div>}
               </section>
 
@@ -339,7 +342,7 @@ export function FixParserPage() {
               <div className="fix-delay-stats"><article><span>Matched pairs</span><strong>{delays.length.toLocaleString()}</strong></article><article><span>Average</span><strong>{delays.length ? formatDelay(averageDelay) : "—"}</strong></article><article><span>P95</span><strong>{delays.length ? formatDelay(p95Delay) : "—"}</strong></article><article><span>Maximum</span><strong>{delays.length ? formatDelay(Math.max(...delayValues)) : "—"}</strong></article></div>
               {delays.length ? <>
                 <div className="fix-delay-chart"><div className="fix-panel-heading"><div><strong>{delayKind === "legacy" ? "Original viewer delay timeline" : delayKind === "turnaround" ? `${latencyFlow === "all" ? "All order" : LATENCY_FLOW_LABELS[latencyFlow]} latency timeline` : "FIX resend timeline"}</strong><span>Sampled to 300 points for readability</span></div><Badge tone={p95Delay > 1000 ? "bad" : p95Delay > 250 ? "warn" : "good"}>P95 {formatDelay(p95Delay)}</Badge></div><LineChart series={[{ name: delayKind === "legacy" ? "Original viewer" : delayKind === "turnaround" ? (latencyFlow === "all" ? "All acceptances" : LATENCY_FLOW_LABELS[latencyFlow]) : "FIX resends", color: "#079669", points: chartDelays.map((delay) => delay.delayMs) }]} labels={chartDelays.map((delay) => shortTime(delay.endTime))} formatYTick={(value) => `${Math.round(value)}ms`} formatTooltipValue={formatDelay} areaFill /></div>
-                <div className="fix-delay-table-wrap"><div className="fix-panel-heading"><div><strong>Longest delays</strong><span>Click a row to inspect the ending message</span></div><span>Top {longestDelays.length}</span></div><table className="fix-delay-table"><thead><tr><th>ClOrdID</th><th>Flow</th><th>{delayKind === "turnaround" ? "Request time" : "New time"}</th><th>{delayKind === "turnaround" ? "Acceptance time" : "Replay time"}</th><th>Delay</th><th>File / session</th></tr></thead><tbody>{longestDelays.map((delay) => <tr key={delay.id} onClick={() => openDelayMessage(delay.endMessageId)}><td className="mono">{delay.clOrdId}</td><td>{delayKind !== "replay" && delay.flow ? <><span className={`fix-latency-kind fix-latency-kind--${delay.flow}`}>{LATENCY_FLOW_LABELS[delay.flow]}</span><small className="fix-latency-code mono">{delay.messageType}{delay.acceptanceExecType ? ` · 150=${delay.acceptanceExecType}` : ""}</small></> : <span className="mono">{delay.messageType}</span>}</td><td className="mono">{delay.startTime}</td><td className="mono">{delay.endTime}</td><td><strong className={delay.delayMs >= p95Delay ? "fix-delay-high" : ""}>{formatDelay(delay.delayMs)}</strong></td><td>{delay.fileName}</td></tr>)}</tbody></table></div>
+                <div className="fix-delay-table-wrap"><div className="fix-panel-heading"><div><strong>Longest delays</strong><span>Click a row to inspect the ending message</span></div><span>Top {longestDelays.length}</span></div><DataTable embedded caption="Longest FIX delays" columns={delayColumns} rows={longestDelays} getRowId={delay=>delay.id} onRowClick={delay=>openDelayMessage(delay.endMessageId)}/></div>
               </> : <EmptyState message={delayKind === "legacy" ? "No v3.0.2 message-delay pairs were found in the currently filtered messages." : delayKind === "turnaround" ? `No ${latencyFlow === "all" ? "accepted New, Cancel, or Edit" : LATENCY_FLOW_LABELS[latencyFlow]} request pairs were found in the same FIX session.` : "No explicitly replayed messages with the same direction, type, and ClOrdID were found."} />}
             </section>
           ) : (

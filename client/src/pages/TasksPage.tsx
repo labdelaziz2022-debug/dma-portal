@@ -14,6 +14,7 @@ import { Badge } from "../components/Badge";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
+import { DataTable, type ColumnDef } from "../components/DataTable";
 import { useAuth } from "../context/AuthContext";
 import "./TasksPage.css";
 
@@ -216,6 +217,15 @@ export function TasksPage() {
   const overdueCount = tasks.filter((task) => isOverdue(task)).length;
   const doneCount = tasks.filter((task) => task.status === "done").length;
 
+  const taskColumns:ColumnDef<TeamTask>[]=[
+    {key:'task',label:'Task',render:task=><><strong>{task.title}</strong>{task.description&&<p>{task.description}</p>}<small>Assigned by {task.createdByName}<br/>Updated {new Date(task.updatedAtUtc).toLocaleString()}</small></>,sortAccessor:task=>task.title},
+    {key:'owner',label:'Owner',render:task=>task.assignee,sortAccessor:task=>task.assignee},
+    {key:'priority',label:'Priority',render:task=><Badge tone={task.priority==='urgent'?'bad':task.priority==='high'?'warn':'neutral'}>{task.priority}</Badge>,sortAccessor:task=>PRIORITY_ORDER[task.priority]},
+    {key:'status',label:'Status',render:task=><><Badge tone={task.status==='done'?'good':task.status==='blocked'?'bad':task.status==='in-progress'?'info':'neutral'}>{STATUS_LABEL[task.status]}</Badge><PortalSelect aria-label={`Status for ${task.title}`} value={task.status} disabled={statusMutation.isPending} onChange={event=>statusMutation.mutate({task,status:event.target.value as TeamTaskStatus})}><option value="todo">To do</option><option value="in-progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></PortalSelect></>,sortAccessor:task=>task.status},
+    {key:'eta',label:'ETA',render:task=><span className={isOverdue(task)?'task-due is-overdue':isDueToday(task)?'task-due is-today':'task-due'}>{isOverdue(task)?'Overdue · ':''}{dueLabel(task)}</span>,sortAccessor:task=>task.dueAtUtc??''},
+    {key:'followup',label:'Next follow-up',render:task=>task.followUp?<><strong>{task.followUp.mode==='after-hours'?`After ${task.followUp.hours} hours`:task.followUp.mode}</strong><small>{task.followUp.audience==='team'?'All team':'Selected user'}</small><small>{task.nextFollowUpAtUtc?new Date(task.nextFollowUpAtUtc).toLocaleString():'Delivered / stopped'}</small></>:'None',sortAccessor:task=>task.nextFollowUpAtUtc??''},
+    {key:'actions',label:'Actions',render:task=><div className="operations-task-actions"><button type="button" className="btn btn--ghost" onClick={()=>beginEdit(task)}>Edit</button>{(user?.role==='admin'||task.createdById===user?.id)&&<button type="button" className="btn btn--ghost" disabled={deleteMutation.isPending} onClick={()=>deleteMutation.mutate(task.id)}>Delete</button>}</div>}
+  ];
   return <div className="tasks-page operations-workspace">
     <section className="tasks-hero">
       <div><span><i /> Team execution workspace</span><h1>Team Tasks</h1><p>Assign operational actions, agree the ETA, and keep every handoff visible until it is completed.</p></div>
@@ -246,14 +256,7 @@ export function TasksPage() {
         <header><div><span>Team queue</span><h2>{filtered.length} task{filtered.length === 1 ? "" : "s"}</h2></div><small>Sorted by risk, priority and ETA</small></header>
         {tasksQuery.isPending && <LoadingSkeleton rows={7} />}
         {!tasksQuery.isPending && filtered.length === 0 && <EmptyState message={tasks.length ? "No tasks match these filters." : "No tasks yet. Add the first team assignment from the panel."} />}
-        <div className="tasks-list data-table-scroll"><table className="data-table operations-task-table"><caption className="sr-only">Team task queue</caption><thead><tr><th>Task</th><th>Owner</th><th>Priority</th><th>Status</th><th>ETA</th><th>Next follow-up</th><th>Actions</th></tr></thead><tbody>{filtered.map(task=><tr key={task.id} className={isOverdue(task)?'operations-task-overdue':undefined}>
-          <td><strong>{task.title}</strong>{task.description&&<p>{task.description}</p>}<small>Assigned by {task.createdByName}<br/>Updated {new Date(task.updatedAtUtc).toLocaleString()}</small></td>
-          <td>{task.assignee}</td><td><Badge tone={task.priority==='urgent'?'bad':task.priority==='high'?'warn':'neutral'}>{task.priority}</Badge></td>
-          <td><Badge tone={task.status==='done'?'good':task.status==='blocked'?'bad':task.status==='in-progress'?'info':'neutral'}>{STATUS_LABEL[task.status]}</Badge><PortalSelect aria-label={`Status for ${task.title}`} value={task.status} disabled={statusMutation.isPending} onChange={event=>statusMutation.mutate({task,status:event.target.value as TeamTaskStatus})}><option value="todo">To do</option><option value="in-progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></PortalSelect></td>
-          <td><span className={isOverdue(task)?'task-due is-overdue':isDueToday(task)?'task-due is-today':'task-due'}>{isOverdue(task)?'Overdue · ':''}{dueLabel(task)}</span></td>
-          <td>{task.followUp?<><strong>{task.followUp.mode==='after-hours'?`After ${task.followUp.hours} hours`:task.followUp.mode}</strong><small>{task.followUp.audience==='team'?'All team':'Selected user'}</small><small>{task.nextFollowUpAtUtc?new Date(task.nextFollowUpAtUtc).toLocaleString():'Delivered / stopped'}</small></>:'None'}</td>
-          <td><div className="operations-task-actions"><button type="button" className="btn btn--ghost" onClick={()=>beginEdit(task)}>Edit</button>{(user?.role==='admin'||task.createdById===user?.id)&&<button type="button" className="btn btn--ghost" disabled={deleteMutation.isPending} onClick={()=>{deleteMutation.mutate(task.id);}}>Delete</button>}</div></td>
-        </tr>)}</tbody></table></div>
+        <div className="tasks-list"><DataTable caption="Team task queue" columns={taskColumns} rows={filtered} getRowId={task=>task.id} rowClassName={task=>isOverdue(task)?'operations-task-overdue':undefined}/></div>
       </section>
 
       <section className="task-editor" ref={editorRef}>
