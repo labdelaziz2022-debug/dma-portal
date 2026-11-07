@@ -99,7 +99,7 @@ export function AtdlAnalysisPage() {
         <button className="btn btn--primary" type="submit">Apply filters</button>
         <button className="btn btn--secondary" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setFormError('');resetPage();}}>Clear filters</button>
       </div>
-      <details open className="atdl-more-filters"><summary>Refine execution analysis</summary><div>
+      <details className="atdl-more-filters"><summary>Refine execution analysis</summary><div>
         {(['broker','market','currency','isin','bloomberg','codeType','accessCode','tradingCode','minUsd','maxUsd'] as const).map(key=><label key={key}>{key==='minUsd'?'Minimum USD / detail group':key==='maxUsd'?'Maximum USD / detail group':labels[key]}
           <input value={draft[key]} disabled={['accessCode','tradingCode'].includes(key)&&!canRevealAccounts} type={key==='minUsd'||key==='maxUsd'?'number':'text'} min={key==='minUsd'||key==='maxUsd'?0:undefined} step="any" onChange={e=>setDraft({...draft,[key]:e.target.value,...(key==='broker'?{brokerGroup:''}:{})})}/></label>)}
         <label>Bloomberg mapping<PortalSelect aria-label="Filter by Bloomberg mapping" value={draft.mapping} onChange={e=>setDraft({...draft,mapping:e.target.value})}><option value="">All mappings</option><option value="matched">Matched</option><option value="missing">Missing</option><option value="ambiguous">Ambiguous</option></PortalSelect></label>

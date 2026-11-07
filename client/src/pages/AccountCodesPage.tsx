@@ -29,7 +29,7 @@ export function AccountCodesPage() {
  const [market, setMarket] = useState('all');
  const [accountCodeTypeId, setAccountCodeTypeId] = useState('');
  const [resultSearch, setResultSearch] = useState('');
- const [filtersOpen, setFiltersOpen] = useState(true);
+ const [filtersOpen, setFiltersOpen] = useState(false);
  const [page, setPage] = useState(1);
  const [uploaded, setUploaded] = useState<UploadedCodeTable | null>(null);
  const [uploadCodeColumn, setUploadCodeColumn] = useState(0);

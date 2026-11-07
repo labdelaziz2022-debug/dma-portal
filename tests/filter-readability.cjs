@@ -13,5 +13,5 @@ assert.equal(walk(view,n=>n.type==='input')[0].props['aria-label'],'Search Marke
 const React=require('../client/node_modules/react'),{renderToStaticMarkup:render}=require('../client/node_modules/react-dom/server');
 const {OperationsFilters}=load('client/src/components/OperationsWorkspace.tsx',{'./OperationsWorkspace.css':{},'../lib/workspaceExport':{exportWorkspaceRows(){}}});
 const html=render(React.createElement(OperationsFilters,{active:['Broker: ABC'],onReset(){},count:4},React.createElement('input',{defaultValue:'ABC'})));
-assert(html.includes('aria-expanded="true"'));assert(html.indexOf('Broker: ABC')>html.indexOf('</details>'));assert(html.includes('Clear filters'));assert(html.includes('value="ABC"'));
+assert(html.includes('aria-expanded="false"'));assert(html.indexOf('Broker: ABC')>html.indexOf('</details>'));assert(html.includes('Clear filters'));assert(html.includes('value="ABC"'));
 console.log('Passed: explicit applied-filter summaries, collapsed-panel visibility, retained filter values, option search keeps hidden selections, and global select/clear semantics.');

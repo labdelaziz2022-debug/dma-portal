@@ -272,7 +272,7 @@ export function PerformancePage() {
   const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
   const [refreshFailure, setRefreshFailure] = useState(false);
   const [refreshStatus, setRefreshStatus] = useState(() => getScreenAutoRefreshConfig("performance"));
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchDraft, setSearchDraft] = useState("");
   const [activeTab, setActiveTab] = usePersistentState('efg-et:performance:tab',"overview");
   const { alerts, reportEvaluated } = useAlertsStore();

@@ -218,3 +218,23 @@ dialog::backdrop{background:#102b2266;backdrop-filter:blur(2px)}
 .investigation-compare{margin:14px 0;padding:18px;border:1px solid #bdd4c5;border-radius:12px;background:white}.investigation-compare>header{display:flex;justify-content:space-between;align-items:center}.investigation-compare h2{margin:2px 0 12px;font-size:18px}.investigation-compare header span{font-size:10px;font-weight:700;color:var(--brand-700);text-transform:uppercase}.investigation-compare__grid{display:grid;grid-template-columns:minmax(90px,.4fr) repeat(2,minmax(0,1fr));border:1px solid var(--portal-line);border-radius:9px;overflow:hidden}.investigation-compare__grid>*{margin:0;padding:11px;border-right:1px solid var(--portal-line);border-bottom:1px solid var(--portal-line);overflow-wrap:anywhere}.investigation-compare__grid article{display:grid;background:var(--brand-50)}.investigation-compare__grid b{text-transform:capitalize;font-size:12px;color:var(--portal-muted)}.investigation-compare-toggle{display:flex;gap:5px;align-items:center;font-size:11px;color:var(--portal-muted)}
 .alert-bell__notify-prefs label:has(input[type=time]){display:grid;gap:4px}.alert-bell__notify-prefs input[type=time]{min-height:32px;border:1px solid var(--portal-line);border-radius:6px;padding:4px 7px;font:inherit}
 @media(max-width:760px){.portal-toast-stack{right:16px;bottom:16px}.portal-onboarding>div{padding:22px}.workspace-search__commands,.workspace-search__recent{grid-template-columns:1fr}.investigation-compare__grid{grid-template-columns:80px repeat(2,minmax(150px,1fr));overflow:auto}.home-shortcuts details>div{position:fixed;left:16px;right:16px;top:auto;width:auto}.home-shortcuts>div{grid-template-columns:1fr 1fr}}
+
+/* Data-first workspace layout: filters stay compact and tables own the viewport. */
+.app-shell.portal-theme .app-shell__content>*{width:min(100%,1800px);margin-inline:auto}
+.app-shell.portal-theme :is(.portal-filter-group,.orders-filter-panel,.bca-filters,.atdl-filters,.ta-workspace-filters,.performance-filter-panel,.codes-search-panel,.service-toolbar,.local-brokers-filters,.monitor-layout-toolbar,.force-cancel-filters){margin-block:10px 14px}
+.app-shell.portal-theme :is(.operations-filters,.orders-filter-panel,.bca-filters,.atdl-filters,.ta-workspace-filters,.service-toolbar,.local-brokers-filters,.monitor-inbox-toolbar,.codes-search-filters,.force-cancel-filters){padding:10px 12px;gap:9px}
+.app-shell.portal-theme .operations-filters>summary{min-height:34px;padding:0 2px}
+.app-shell.portal-theme .operations-filters>summary small{margin-left:auto}
+.app-shell.portal-theme :is(.workspace-filter-body,.orders-filter-panel__advanced){gap:10px;padding-top:10px}
+.app-shell.portal-theme .workspace-filter-body{max-height:min(38vh,420px);overflow:auto;overscroll-behavior:contain}
+.app-shell.portal-theme .orders-filter-panel__heading{margin-bottom:10px}
+.app-shell.portal-theme .orders-filter-panel__main{grid-template-columns:minmax(260px,2fr) repeat(4,minmax(135px,1fr));gap:10px}
+.app-shell.portal-theme .orders-filter-panel__main>.portal-search-field{grid-column:span 1}
+.app-shell.portal-theme .orders-filter-panel__advanced{max-height:min(38vh,420px);overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--portal-line)}
+.app-shell.portal-theme .orders-filter-panel__toggle{min-height:38px}
+.app-shell.portal-theme .data-table-scroll{max-height:calc(100vh - 245px);min-height:420px}
+.app-shell.portal-theme :is(.service-table-scroll,.routing-table-scroll,.codes-table-scroll){max-height:calc(100vh - 260px);min-height:380px}
+.app-shell.portal-theme .workspace-table-panel{margin-top:10px}
+.app-shell.portal-theme :is(.screen-header,.operations-header,.orders-workspace-header,.codes-workspace-header,.performance-workspace-header,.ta-workspace-header){margin-bottom:12px}
+@media(max-width:1100px){.app-shell.portal-theme .orders-filter-panel__main{grid-template-columns:repeat(3,minmax(140px,1fr))}.app-shell.portal-theme .orders-filter-panel__main>.portal-search-field{grid-column:1/-1}}
+@media(max-width:760px){.app-shell.portal-theme .app-shell__content>*{width:100%}.app-shell.portal-theme .data-table-scroll,.app-shell.portal-theme :is(.service-table-scroll,.routing-table-scroll,.codes-table-scroll){min-height:280px;max-height:65vh}.app-shell.portal-theme .orders-filter-panel__main{grid-template-columns:1fr}.app-shell.portal-theme .orders-filter-panel__main>.portal-search-field{grid-column:auto}}
