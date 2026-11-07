@@ -20,6 +20,7 @@ import {
 } from "../api/screens/orders";
 import { queryKeys } from "../api/queryKeys";
 import { STALE_TIME } from "../lib/useScreenQuery";
+import { filtersToSearchParams } from "../lib/filterUrl";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
@@ -553,7 +554,7 @@ function OrderDetailsDrawer({order,source,onClose}:{order:OrderRow|undefined;sou
 export function OrdersPage() {
   const queryClient = useQueryClient();
   const { user: columnUser } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams,setSearchParams] = useSearchParams();
   const filterStorageKey=`efg-et:orders:${columnUser?.id??'anonymous'}:filters`;
   const initialFilters = useMemo(() => {const fromUrl=filtersFromSearchParams(searchParams);if(searchParams.toString())return fromUrl;try{const saved=JSON.parse(sessionStorage.getItem(filterStorageKey)??'null') as OrdersFilters|null;return saved&&typeof saved==='object'?{...fromUrl,...saved}:fromUrl;}catch{return fromUrl;}}, [searchParams,filterStorageKey]);
   const [draft, setDraft] = useState<OrdersFilters>(initialFilters);
@@ -566,6 +567,10 @@ export function OrdersPage() {
     setExpandedRowId(null);
   }, [initialFilters]);
   useEffect(()=>{try{sessionStorage.setItem(filterStorageKey,JSON.stringify(applied));}catch{/* Keep filters for this mounted screen. */}},[applied,filterStorageKey]);
+  useEffect(()=>{
+    const next=filtersToSearchParams(applied,defaultFilters(),applied.source==='historical'?['source','fromUtc','toUtc']:[]);
+    if(next.toString()!==searchParams.toString())setSearchParams(next,{replace:true});
+  },[applied,searchParams,setSearchParams]);
   const [archiveDateMode, setArchiveDateMode] = useState<"exact" | "range">(initialFilters.toUtc === new Date(Date.parse(initialFilters.fromUtc.slice(0,10) + "T00:00:00.000Z") + 86400000).toISOString() && initialFilters.fromUtc.endsWith("T00:00:00.000Z") ? "exact" : "range");
   const [dateError, setDateError] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);

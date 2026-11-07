@@ -247,3 +247,9 @@ dialog::backdrop{background:#102b2266;backdrop-filter:blur(2px)}
 .app-shell.portal-theme .orders-table-heading h2{font-size:15px;margin:0}.app-shell.portal-theme .orders-table-heading p,.app-shell.portal-theme .orders-table-heading>div:first-child>span{display:none}
 .orders-table-heading__actions{flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:760px){.orders-commandbar{align-items:stretch;flex-wrap:wrap}.orders-commandbar__context{order:3;flex-basis:100%}.app-shell.portal-theme .orders-table-heading{position:static}.orders-table-heading__actions{justify-content:flex-start}}
+.data-table__virtual-space>td{padding:0!important;border:0!important;background:transparent!important}
+.data-table-scroll[data-virtualized=true]{overflow-anchor:none;contain:strict}
+.data-table-scroll[data-virtualized=true] .data-table{contain:layout style}
+.portal-table-view-save{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:7px 0;border-bottom:1px solid var(--portal-line)}
+.portal-table-view-save input{min-width:0;min-height:32px;padding:5px 8px;border:1px solid var(--portal-line);border-radius:7px;font:inherit}.portal-table-view-save button,.portal-table-views button{border:1px solid var(--portal-line);border-radius:6px;background:#fff;color:var(--brand-800);cursor:pointer}
+.portal-table-views{display:flex;flex-wrap:wrap;gap:5px;padding:7px 0;border-bottom:1px solid var(--portal-line)}.portal-table-views span{display:flex}.portal-table-views span button:first-child{border-radius:6px 0 0 6px}.portal-table-views span button:last-child{border-left:0;border-radius:0 6px 6px 0}

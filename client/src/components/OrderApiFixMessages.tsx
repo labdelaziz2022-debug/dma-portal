@@ -29,7 +29,7 @@ function downloadText(name:string,value:string){const url=URL.createObjectURL(ne
 export function OrderApiFixMessages({orderId,source,orderTime,orderedQuantity=0,executedQuantity=0}:{orderId:string;source:'today'|'historical';orderTime:string;orderedQuantity?:number;executedQuantity?:number}){
  const {user}=useAuth(),{investigationItems,pinItem}=useWorkspace(),today=source==='today'&&orderTime.slice(0,10)===brokerReportingDay(),query=useQuery({queryKey:['order-api-fix',user?.id,user?.role,user?.desks,user?.canRevealNin,source,brokerReportingDay(),orderId],enabled:today,queryFn:({signal})=>fetchOrderApiFixMessages(orderId,signal),staleTime:10000,retry:false});
  const [selectedId,setSelectedId]=useState<string|null>(null),[tab,setTab]=useState<InspectorTab>('decoded'),[filter,setFilter]=useState<MessageFilter>('all'),[term,setTerm]=useState(''),[compare,setCompare]=useState(false),[copyState,setCopyState]=useState('');
- const messages=today?query.data?.data??[]:[];
+ const messages=useMemo(()=>today?query.data?.data??[]:[],[today,query.data?.data]);
  const parsed=useMemo(()=>new Map(messages.map(message=>[message.id,message.fixMessage?parseFixTags(message.fixMessage):[]])),[messages]);
  const visible=messages.filter(message=>{const tags=parsed.get(message.id)??[],direction=message.direction.toLowerCase();if(filter==='in'||filter==='out')return direction===filter;if(filter==='executions')return message.messageType==='8';if(filter==='errors')return ERROR_TYPES.has(message.messageType)||tagValue(tags,'39')==='8'||tagValue(tags,'150')==='8';return true;});
  const selected=visible.find(message=>message.id===selectedId)??visible[0]??messages[0],selectedTags=selected?parsed.get(selected.id)??[]:[];
