@@ -41,11 +41,12 @@ test('B2BBrokerCode filters reach Today and Historical DMA Orders queries',async
  await expect(page.getByRole('heading',{name:'DMA Orders'})).toBeVisible();
  const onboarding=page.getByRole('dialog',{name:/Welcome/});
  if(await onboarding.isVisible())await onboarding.getByRole('button',{name:'Skip'}).click();
- const filterBox=await page.locator('.orders-filter-panel').boundingBox();
+ const filterBox=await page.locator('.orders-commandbar').boundingBox();
  const tableBox=await page.locator('.data-table-scroll').boundingBox();
  expect(filterBox).not.toBeNull();expect(tableBox).not.toBeNull();
  expect(tableBox!.height).toBeGreaterThan(filterBox!.height);
 
+ await page.getByRole('button',{name:'Search & filters'}).click();
  const brokerFilter=page.getByLabel('B2B broker code',{exact:true});
  await brokerFilter.fill('UX-908A4E7C');
  const todayRequest=page.waitForRequest(request=>{
@@ -56,6 +57,7 @@ test('B2BBrokerCode filters reach Today and Historical DMA Orders queries',async
  await todayRequest;
 
  await page.getByRole('tab',{name:/Historical/}).click();
+ await page.getByRole('button',{name:'Search & filters'}).click();
  await brokerFilter.fill('UX-908A4E7C');
  const historicalRequest=page.waitForRequest(request=>{
   const url=new URL(request.url());

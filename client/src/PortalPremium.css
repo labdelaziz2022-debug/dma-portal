@@ -238,3 +238,12 @@ dialog::backdrop{background:#102b2266;backdrop-filter:blur(2px)}
 .app-shell.portal-theme :is(.screen-header,.operations-header,.orders-workspace-header,.codes-workspace-header,.performance-workspace-header,.ta-workspace-header){margin-bottom:12px}
 @media(max-width:1100px){.app-shell.portal-theme .orders-filter-panel__main{grid-template-columns:repeat(3,minmax(140px,1fr))}.app-shell.portal-theme .orders-filter-panel__main>.portal-search-field{grid-column:1/-1}}
 @media(max-width:760px){.app-shell.portal-theme .app-shell__content>*{width:100%}.app-shell.portal-theme .data-table-scroll,.app-shell.portal-theme :is(.service-table-scroll,.routing-table-scroll,.codes-table-scroll){min-height:280px;max-height:65vh}.app-shell.portal-theme .orders-filter-panel__main{grid-template-columns:1fr}.app-shell.portal-theme .orders-filter-panel__main>.portal-search-field{grid-column:auto}}
+
+.orders-commandbar{display:flex;align-items:center;gap:12px;margin:8px 0 10px;padding:8px 10px;border:1px solid var(--portal-line);border-radius:12px;background:#fff;box-shadow:var(--shadow-sm)}
+.orders-commandbar .orders-source-switch{flex:0 0 auto}.orders-commandbar .orders-source-switch button{padding:6px 10px;min-height:36px}.orders-commandbar .orders-source-switch button span{font-size:10px}
+.orders-commandbar__context{display:grid;gap:1px;min-width:0;flex:1}.orders-commandbar__context strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.orders-commandbar__context span{font-size:11px;color:var(--portal-muted)}
+.orders-filter-panel[hidden]{display:none!important}
+.app-shell.portal-theme .orders-table-heading{position:sticky;top:68px;z-index:5;margin:0;padding:9px 12px;border:1px solid var(--portal-line);border-bottom:0;border-radius:12px 12px 0 0;background:#fff}
+.app-shell.portal-theme .orders-table-heading h2{font-size:15px;margin:0}.app-shell.portal-theme .orders-table-heading p,.app-shell.portal-theme .orders-table-heading>div:first-child>span{display:none}
+.orders-table-heading__actions{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:760px){.orders-commandbar{align-items:stretch;flex-wrap:wrap}.orders-commandbar__context{order:3;flex-basis:100%}.app-shell.portal-theme .orders-table-heading{position:static}.orders-table-heading__actions{justify-content:flex-start}}

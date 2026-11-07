@@ -568,6 +568,7 @@ export function OrdersPage() {
   useEffect(()=>{try{sessionStorage.setItem(filterStorageKey,JSON.stringify(applied));}catch{/* Keep filters for this mounted screen. */}},[applied,filterStorageKey]);
   const [archiveDateMode, setArchiveDateMode] = useState<"exact" | "range">(initialFilters.toUtc === new Date(Date.parse(initialFilters.fromUtc.slice(0,10) + "T00:00:00.000Z") + 86400000).toISOString() && initialFilters.fromUtc.endsWith("T00:00:00.000Z") ? "exact" : "range");
   const [dateError, setDateError] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(()=>new Set());
@@ -1037,11 +1038,22 @@ export function OrdersPage() {
       </header>
 
       {dateError && <p role="alert" className="orders-date-error">{dateError}</p>}
+      <section className="orders-commandbar" aria-label="Orders search controls">
+        <div className="orders-source-switch" role="tablist" aria-label="Order data source">
+          <button type="button" role="tab" aria-selected={draft.source === "today"} className={draft.source === "today" ? "is-active" : ""} onClick={() => changeSource("today")}><strong>Live</strong><span>DMA</span></button>
+          <button type="button" role="tab" aria-selected={draft.source === "historical"} className={draft.source === "historical" ? "is-active" : ""} onClick={() => changeSource("historical")}><strong>Historical</strong><span>Archive</span></button>
+        </div>
+        <div className="orders-commandbar__context"><strong>{applied.search || applied.b2bBrokerSearch || "All entitled orders"}</strong><span>{activeScope.length ? `${activeScope.length} active filters` : applied.source === "historical" ? "Exact date or date range" : "Current DMA window"}</span></div>
+        <button type="button" className="btn btn--primary" aria-expanded={filtersOpen} aria-controls="orders-search-panel" onClick={()=>setFiltersOpen(open=>!open)}>{filtersOpen?"Close filters":"Search & filters"}</button>
+      </section>
       <form
+        id="orders-search-panel"
         className="orders-filter-panel"
+        hidden={!filtersOpen}
         onSubmit={(event) => {
           event.preventDefault();
           applyFilters();
+          setFiltersOpen(false);
         }}
       >
         <div className="orders-filter-panel__heading">
@@ -1051,13 +1063,6 @@ export function OrdersPage() {
           </div>
           <div className="orders-filter-panel__heading-actions">
             <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
-            <details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details>
-            <button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={rows.length === 0 || !exportColumns.length} title="Export the rows visible on this page">
-              Export page
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length} title="Export all orders matching the applied filters">
-              {isExporting ? "Exporting…" : "Export all"}
-            </button>
           </div>
         </div>
 
@@ -1210,7 +1215,7 @@ export function OrdersPage() {
           <h2>Orders</h2>
           <p>One order per row. Select any order to inspect its executions.</p>
         </div>
-        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><button type="button" className="btn btn--primary" onClick={applyTableFilters} disabled={tableFiltersMatch(draft,applied)}>{tableFiltersMatch(draft,applied)?"Filters applied":"Apply table filters"}</button></div>
+        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><button type="button" className="btn btn--secondary" onClick={applyTableFilters} disabled={tableFiltersMatch(draft,applied)}>{tableFiltersMatch(draft,applied)?"Filters applied":"Apply table filters"}</button><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details><button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={rows.length === 0 || !exportColumns.length}>Export page</button><button type="button" className="btn btn--primary" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length}>{isExporting ? "Exporting…" : "Export all"}</button></div>
       </div>
 
       {applied.source === "today" && <div className="orders-bulk-actions" role="region" aria-label="Selected order actions">
