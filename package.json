@@ -12,6 +12,7 @@
     "dev:share:sql": "node scripts/dev.cjs --share --sql",
     "dev:ldap": "node scripts/ldap.cjs",
     "dev:local": "node scripts/dev.cjs",
-    "dev:local:sql": "node scripts/dev.cjs --sql"
+    "dev:local:sql": "node scripts/dev.cjs --sql",
+    "preflight:production": "node scripts/productionPreflight.cjs"
   }
 }

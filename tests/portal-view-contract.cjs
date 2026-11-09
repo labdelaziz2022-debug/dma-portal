@@ -11,6 +11,14 @@ const required=[
  'vw_MonitoringCardDefinition'
 ];
 for(const view of required){assert(sql.includes(view),`${view} is missing from deployment SQL`);assert(registry.includes(view),`${view} is missing from registry`);}
+const adopted={
+ 'server/src/db/enabledMarketsRepository.ts':'vw_EnabledDmaMarket',
+ 'server/src/db/localBrokersRepository.ts':'vw_LocalBrokerMarketMapping',
+ 'server/src/db/monitoringRepository.ts':'vw_MonitoringCardDefinition',
+ 'server/src/db/routingRulesRepository.ts':'vw_RouterMappings',
+ 'server/src/db/atdlAnalysisRepository.ts':'vw_AtdlExecutionDetail'
+};
+for(const [file,view] of Object.entries(adopted)){const source=fs.readFileSync(file,'utf8');assert(source.includes('reportingViewsEnabled'),`${file} lacks the controlled view rollout flag`);assert(source.includes(view),`${file} does not use ${view}`);}
 assert(!/CREATE OR ALTER VIEW[\s\S]{0,300}\b(?:DECLARE|OFFSET|OPTION\s*\()/i.test(sql),'View definitions must not contain runtime query clauses near their declaration.');
 assert(!/SELECT\s+\*/i.test(sql),'Reporting view pack must use explicit columns.');
-console.log(`Passed: ${required.length} reporting view contracts have explicit deployment definitions and durable registry entries.`);
+console.log(`Passed: ${required.length} reporting view contracts have explicit definitions and the first ${Object.keys(adopted).length} repositories have controlled view-backed paths.`);

@@ -1,5 +1,5 @@
 import sql from 'mssql';
-import { getSqlPool, ordersDatabase } from './sqlServer';
+import { getSqlPool, ordersDatabase,reportingViewsEnabled } from './sqlServer';
 import { AppError, badRequest } from '../lib/errors';
 import { markets as knownMarkets } from '../mockData/reference';
 
@@ -59,12 +59,12 @@ export async function routingRecords(router: unknown, kind: 'rules' | 'brokers',
     SELECT TOP (1001) B2BBrokerCode AS brokerCode, MarketCode AS marketCode,
       CONVERT(varchar(50),SecurityCode) AS securityCode, HandleInstruction AS handleInstruction,
       TargetSystemID AS targetSystemId, CONVERT(varchar(50),AccountCode) AS accountCode
-    FROM ${database}.OrderRouter.RoutingConfigurations
+    FROM ${database}.${reportingViewsEnabled?.()?'reporting.vw_RouterMappings':'OrderRouter.RoutingConfigurations'}
     WHERE @Code IS NULL OR B2BBrokerCode = @Code ORDER BY B2BBrokerCode, MarketCode, HandleInstruction;
   ` : `
     SELECT TOP (1001) BrokerID AS brokerId, BrokerCode AS brokerCode,
       MatchingMarketCodeTypeID AS marketIdentifierTypeId, MatchingSecurityCodeTypeID AS securityIdentifierTypeId
-    FROM ${database}.OrderRouter.B2BBrokers
+    FROM ${database}.${reportingViewsEnabled?.()?'reporting.vw_RouterBrokers':'OrderRouter.B2BBrokers'}
     WHERE @Code IS NULL OR BrokerCode = @Code ORDER BY BrokerCode, BrokerID;
   `);
   return { rows: result.recordset.slice(0, 1000), truncated: result.recordset.length > 1000 };

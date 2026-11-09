@@ -1,7 +1,7 @@
 import { logOperationalError } from '../lib/logging';
 import { AppError } from '../lib/errors';
 import { marketCodeOf, markets } from '../mockData/reference';
-import { getSqlPool, ordersDatabase } from './sqlServer';
+import { getSqlPool, ordersDatabase,reportingViewsEnabled } from './sqlServer';
 import sql from 'mssql';
 import { badRequest } from '../lib/errors';
 import { routingWritesEnabled } from './routingRulesRepository';
@@ -45,7 +45,15 @@ function numberValue(value: unknown): number {
 
 export async function findLocalBrokerMarkets(): Promise<SqlLocalBrokerMarketRow[]> {
   const pool = await getSqlPool(ordersDatabase());
-  const result = await pool.request().query<UnknownRow>(`
+  const result = await pool.request().query<UnknownRow>(reportingViewsEnabled?.()?`
+    SELECT LocalBrokerMarketID AS localBrokerMarketId,MarketID AS marketId,MarketCode AS marketCode,
+      LocalBrokerID AS localBrokerId,LocalBrokerCode AS localBrokerCode,LocalBrokerSuspended AS localBrokerSuspended,
+      B2BBrokerID AS b2bBrokerId,B2BBrokerCode AS b2bBroker,DefaultForDMA AS isDefault,
+      SecurityCodeTypeID AS securityCodeTypeId,SymbolCodeTypeID AS symbolCodeTypeId,MarketCodeTypeID AS marketCodeTypeId,
+      AccountCodeTypeID AS accountCodeTypeId,DestinationHubID AS destinationHubId,FIXProtocolVersionID AS fixProtocolVersionId
+    FROM reporting.vw_LocalBrokerMarketMapping
+    ORDER BY MarketID,DefaultForDMA DESC,LocalBrokerCode,B2BBrokerCode
+  `:`
     SELECT
       lbm.LocalBrokerMarketID AS localBrokerMarketId,
       lbm.MarketID AS marketId,

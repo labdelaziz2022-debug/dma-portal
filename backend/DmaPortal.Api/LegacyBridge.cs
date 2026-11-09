@@ -2,6 +2,11 @@ using System.Net.Http.Headers;
 namespace DmaPortal.Api;
 public sealed class LegacyBridge(IHttpClientFactory clients,IConfiguration config,DemoTokens tokens,PortalAccounts accounts)
 {
+    public static void ValidateProductionTarget(string? destination)
+    {
+        if(!Uri.TryCreate(destination??"http://127.0.0.1:4001",UriKind.Absolute,out var uri)||uri.Scheme is not ("http" or "https")||!uri.IsLoopback)
+            throw new InvalidOperationException("Production compatibility service must use a loopback HTTP(S) endpoint.");
+    }
     public bool Enabled => config.GetValue<bool>("Legacy:Enabled");
     public async Task Forward(HttpContext context)
     {

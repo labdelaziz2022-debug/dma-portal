@@ -56,6 +56,7 @@ export interface RequestOptions {
   reviewContext?: Record<string,string>;
   windowsLogin?: boolean;
   ldapLogin?: boolean;
+  adminLogin?: boolean;
   method?: "GET" | "POST" | "PUT" | "DELETE";
   params?: ApiParams;
   body?: unknown;
@@ -102,6 +103,7 @@ export async function apiRequest<T>(
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (options.ldapLogin) headers["X-DMA-Ldap-Login"] = "1";
   if (options.windowsLogin) headers["X-DMA-Windows-Login"] = "1";
+  if (options.adminLogin) headers["X-DMA-Admin-Login"] = "1";
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`${API_BASE_URL}${path}${buildQuery(params)}`, {

@@ -2,7 +2,7 @@ import sql from 'mssql';
 import { AppError } from '../lib/errors';
 import { assertReadOnlyMonitoringQuery } from '../lib/readOnlySql';
 export { assertReadOnlyMonitoringQuery } from '../lib/readOnlySql';
-import { getSqlPool, ordersDatabase } from './sqlServer';
+import { getSqlPool, ordersDatabase,reportingViewsEnabled } from './sqlServer';
 import { filterRowsToEnabledDmaMarkets, getEnabledDmaMarkets } from './enabledMarketsRepository';
 
 export interface MonitoringCardDefinition {
@@ -74,7 +74,7 @@ export async function listMonitoringCardDefinitions(): Promise<MonitoringCardDef
       ScheduleDateTime,
       ScheduleQuery,
       DetailedQuery
-    FROM Monitoring.Cards
+    FROM ${reportingViewsEnabled?.()?'reporting.vw_MonitoringCardDefinition':'Monitoring.Cards'}
     ORDER BY CardTitle, Id
   `);
   return result.recordset.map(mapDefinition);

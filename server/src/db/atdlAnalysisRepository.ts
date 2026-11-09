@@ -1,6 +1,6 @@
 import {brokerCodesForGroup} from './etBrokerGroups';
 import sql from 'mssql';
-import { getSqlPool } from './sqlServer';
+import { getSqlPool,reportingViewsEnabled } from './sqlServer';
 import { AppError, badRequest } from '../lib/errors';
 export const ATDL_RECORD_LIMIT = 50000;
 export const ATDL_FILTER_KEYS = ['fromDate','toDate','broker','brokerGroup','currency','market','accessCode','tradingCode','isin','bloomberg','codeType','mapping','conversion','search','minUsd','maxUsd','side','account'] as const;
@@ -95,13 +95,15 @@ export async function findAtdlRecords(filters: AtdlFilters): Promise<AtdlRecord[
     }
   }
   if(filters.brokerGroup){if(!brokerCodes.length)throw badRequest('Choose a valid broker group.');request.input('EtBrokerGroupCodes',sql.NVarChar(sql.MAX),JSON.stringify(brokerCodes));predicates.push('o.B2BBrokerCode IN(SELECT value FROM OPENJSON(@EtBrokerGroupCodes))');}
+  const atdlFrom=reportingViewsEnabled?.()?'FROM reporting.vw_AtdlExecutionDetail o':'FROM pti.Orders o INNER JOIN pti.Executions e ON e.OrderID = o.OrderID';
+  const shares=reportingViewsEnabled?.()?'o.LastShares':'e.LastShares',price=reportingViewsEnabled?.()?'o.Price':'e.Price';
   const result = await request.query<Record<string,unknown>>(`SELECT TOP (${ATDL_RECORD_LIMIT+1})
     CAST(o.OrderDateTime AS date) AS orderDate, o.B2BBrokerCode AS broker, o.Currency AS currency,
     o.AccessCode AS accessCode, o.TradingCode AS tradingCode, o.MarketCode AS market,
     o.SecurityCodeValue AS isin, o.SecurityCodeTypeID AS codeType,${directionExpression} AS direction,
     COUNT_BIG(DISTINCT o.OrderID) AS orderCount, COUNT_BIG(*) AS executionCount,
-    SUM(e.LastShares) AS quantity, SUM(e.LastShares * e.Price) AS localAmount
-    FROM pti.Orders o INNER JOIN pti.Executions e ON e.OrderID = o.OrderID
+    SUM(${shares}) AS quantity, SUM(${shares} * ${price}) AS localAmount
+    ${atdlFrom}
     WHERE ${predicates.join(' AND ')}
     GROUP BY CAST(o.OrderDateTime AS date),o.B2BBrokerCode,o.Currency,o.AccessCode,o.TradingCode,o.MarketCode,o.SecurityCodeValue,o.SecurityCodeTypeID,${directionExpression}
     ORDER BY orderDate DESC,o.B2BBrokerCode,o.Currency,o.AccessCode,o.TradingCode,o.MarketCode,o.SecurityCodeValue,o.SecurityCodeTypeID, direction;`);

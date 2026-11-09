@@ -26,7 +26,7 @@ Check(latePage["data"]!.AsArray().Count==0 && latePage["summary"]!["matchingOrde
 Console.WriteLine("Passed: native selected CSV fields, internal column rejection and full-match totals on empty later pages.");
 Check(ResponseProtection.ErrorCategory(new Exception("private diagnostic details"))=="INTERNAL_ERROR","exception classification omits raw message");
 var responseContext=new DefaultHttpContext();responseContext.Request.Path="/api/screens/orders";ResponseProtection.Apply(responseContext);
-Check(responseContext.Response.Headers["X-Content-Type-Options"]=="nosniff" && responseContext.Response.Headers.CacheControl=="no-store" && responseContext.Response.Headers["Referrer-Policy"]=="no-referrer","native response protections");
+Check(responseContext.Response.Headers["X-Content-Type-Options"]=="nosniff" && responseContext.Response.Headers.CacheControl=="no-store" && responseContext.Response.Headers["Referrer-Policy"]=="no-referrer" && responseContext.Response.Headers["Permissions-Policy"].ToString().Contains("camera=()",StringComparison.Ordinal),"native response protections");
 var defaults=Responses.SettingsDefaults();var valid=SettingsStore.Merge(defaults,JsonNode.Parse("{\"savedViews\":[{\"path\":\"/orders\"}]}")!.AsObject());Check(valid["savedViews"]!.AsArray().Count==1,"internal saved view");
 Reject(()=>SettingsStore.Merge(Responses.SettingsDefaults(),JsonNode.Parse("{\"savedViews\":[{\"path\":\"//evil.test\"}]}")!.AsObject()));
 Reject(()=>SettingsStore.Merge(Responses.SettingsDefaults(),JsonNode.Parse("{\"savedViews\":[{\"path\":\"/\\\\evil.test\"}]}")!.AsObject()));
@@ -52,6 +52,14 @@ Check(!new MarketSchedules(new SqlDatabase(config),config).CanEdit(PortalUser.De
 Console.WriteLine("Passed: all published schedule defaults and interval/date validation.");
 
 async Task RejectAsync(Func<Task> action,int status){try{await action();}catch(ApiException e) when(e.Status==status){return;}throw new Exception($"Expected {status} rejection.");}
+CredentialTransport.Validate(true,false,"https://portal.test","https://portal.test","1");
+CredentialTransport.Validate(false,true,"http://localhost:5173","http://localhost:5173","1");
+await RejectAsync(()=>Task.Run(()=>CredentialTransport.Validate(false,false,"http://portal.test","http://portal.test","1")),403);
+await RejectAsync(()=>Task.Run(()=>CredentialTransport.Validate(true,false,"https://evil.test","https://portal.test","1")),403);
+await RejectAsync(()=>Task.Run(()=>CredentialTransport.Validate(true,false,"https://portal.test","https://portal.test",null)),403);
+LegacyBridge.ValidateProductionTarget("http://127.0.0.1:4001");
+LegacyBridge.ValidateProductionTarget("https://localhost:4001");
+try{LegacyBridge.ValidateProductionTarget("https://private-api.company.test");throw new Exception("Expected remote compatibility target rejection.");}catch(InvalidOperationException){}
 var authConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:SuperAdmin:InitialPassword"]="Test-only-long-passphrase!",["Authentication:SuperAdmin:Username"]="superadmin"}).Build();
 var accounts=new PortalAccounts(new SqlDatabase(authConfig),authConfig);var ct=CancellationToken.None;
 await accounts.Bootstrap(ct);

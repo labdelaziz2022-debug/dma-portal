@@ -8,6 +8,7 @@ public static class ResponseProtection
         context.Response.Headers["X-Content-Type-Options"]="nosniff";
         context.Response.Headers["X-Frame-Options"]="DENY";
         context.Response.Headers["Referrer-Policy"]="no-referrer";
+        context.Response.Headers["Permissions-Policy"]="camera=(), microphone=(), geolocation=(), payment=(), usb=()";
         if(context.Request.Path.StartsWithSegments("/api"))context.Response.Headers.CacheControl="no-store";
     }
     // Exception messages and stacks may contain SQL values, host paths or connection details.

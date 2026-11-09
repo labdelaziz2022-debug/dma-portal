@@ -7,6 +7,7 @@ function readBoolean(name: string, fallback: boolean): boolean {
   if (value === undefined) return fallback;
   return value.toLowerCase() === 'true';
 }
+export function reportingViewsEnabled():boolean{return readBoolean('SQL_REPORTING_VIEWS_ENABLED',false);}
 
 function readPositiveInteger(name: string, fallback: number): number {
   const value = Number(process.env[name]);

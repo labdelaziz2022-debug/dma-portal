@@ -14,3 +14,22 @@
 @media(max-width:1250px){.order-fix-workspace{grid-template-columns:minmax(210px,.7fr) minmax(360px,1.3fr)}.order-fix-diagnostics{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--portal-line);max-height:none}.order-fix-workspace>.order-fix-inspector{border-right:0}}
 @media(max-width:800px){.order-fix-workspace{grid-template-columns:1fr}.orders-page .order-fix-workspace .order-fix-timeline{display:flex;max-height:none;border-right:0;border-bottom:1px solid var(--portal-line)}.orders-page .order-fix-workspace .order-fix-step{flex:0 0 230px}.orders-page .order-fix-workspace .order-fix-step:before{display:none}.order-fix-workspace>.order-fix-inspector{max-height:none}.order-fix-diagnostics{grid-template-columns:1fr 1fr}.order-fix-controls>label{margin-left:0}.order-fix-journey-header{flex-direction:column}}
 @media(max-width:520px){.order-fix-diagnostics{grid-template-columns:1fr}.order-fix-tag-row{grid-template-columns:38px minmax(80px,.8fr) minmax(110px,1.2fr)}}
+
+/* Operations-readable FIX inspector: message content must remain legible on dense desks. */
+.orders-page .order-fix-workspace{grid-template-columns:minmax(280px,.82fr) minmax(520px,1.5fr) minmax(290px,.88fr);min-height:660px}
+.orders-page .order-fix-workspace .order-fix-step{min-height:94px;padding:13px 11px;grid-template-columns:28px 62px minmax(0,1fr) 20px;gap:10px}
+.orders-page .order-fix-step strong{font-size:14px;line-height:1.45}
+.orders-page .order-fix-step small{font-size:12px;line-height:1.4}
+.orders-page .order-fix-step time{font-size:11px;line-height:1.4}
+.orders-page .order-fix-workspace .order-fix-direction{font-size:12px;padding:4px 7px}
+.orders-page .order-fix-inspector>header h4{font-size:17px}
+.orders-page .order-fix-inspector>header p,.orders-page .order-fix-inspector-tabs button{font-size:13px}
+.orders-page .order-fix-tag-row{grid-template-columns:64px minmax(150px,.8fr) minmax(220px,1.4fr);min-height:38px;padding:7px 11px;font-size:13px}
+.orders-page .order-fix-tag-row code{font-size:13px;line-height:1.55}
+.orders-page .order-fix-decoded-table h5,.orders-page .order-fix-diagnostics h4{font-size:14px}
+.orders-page .order-fix-workspace .order-fix-raw{font-size:14px;line-height:1.8;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.orders-page .order-fix-diagnostics p,.orders-page .order-fix-progress-label{font-size:12px;line-height:1.5}
+.orders-page .order-fix-diagnostics section>small,.orders-page .order-fix-change{font-size:11px;line-height:1.5}
+.orders-page .order-fix-actions button{font-size:12px;min-height:38px}
+.orders-page .order-fix-statusbar{font-size:12px}
+@media(max-width:1450px){.orders-page .order-fix-workspace{grid-template-columns:minmax(260px,.8fr) minmax(480px,1.45fr)}.orders-page .order-fix-diagnostics{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));max-height:none}}

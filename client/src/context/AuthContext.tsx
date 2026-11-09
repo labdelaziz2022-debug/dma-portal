@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInAdmin=useCallback(async(username:string,password:string)=>{
     setSwitchError(null);
-    const response=await apiRequest<{token:string;user:SessionUser}>('/api/auth/admin-login',{method:'POST',body:{username,password}});
+    const response=await apiRequest<{token:string;user:SessionUser}>('/api/auth/admin-login',{method:'POST',adminLogin:true,body:{username,password}});
     await queryClient.cancelQueries();setStoredToken(response.token);writeStoredUser(response.user);queryClient.clear();setToken(response.token);setUser(response.user);
   },[queryClient]);
 

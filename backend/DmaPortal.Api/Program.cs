@@ -15,6 +15,7 @@ var windows=string.Equals(builder.Configuration["Authentication:Mode"],"Windows"
 var legacy=builder.Configuration.GetValue<bool>("Legacy:Enabled");
 if(demo&&!builder.Environment.IsDevelopment())throw new InvalidOperationException("Demo authentication is restricted to Development.");
 if(legacy&&(builder.Configuration["Authentication:DemoSecret"]?.Length??0)<32)throw new InvalidOperationException("Compatibility mode requires a shared DemoSecret of at least 32 characters.");
+if(legacy&&!builder.Environment.IsDevelopment())LegacyBridge.ValidateProductionTarget(builder.Configuration["Legacy:BaseUrl"]);
 if(!builder.Environment.IsDevelopment()&&string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal")))throw new InvalidOperationException("Production requires SQL-backed portal settings.");
 if(!demo&&!windows&&!localOnly&&!ldap&&(string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Authority"])||string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Audience"])))throw new InvalidOperationException("Configure company JWT Authority and Audience.");
 if(localOnly && (!builder.Environment.IsDevelopment()||demo))throw new InvalidOperationException("Local-only authentication requires Development with demo login disabled.");
@@ -125,6 +126,7 @@ app.MapPost("/api/auth/logout",async(HttpContext context,PortalAccounts accounts
     var user=PortalUser.From(context.User);await accounts.Logout(context.Request.Headers.Authorization.ToString()[7..],context.RequestAborted,user.Id);return Results.NoContent();
 }).RequireAuthorization();
 app.MapPost("/api/auth/admin-login",async(HttpContext context,PortalAccounts accounts)=>{
+    CredentialTransport.Validate(context.Request.IsHttps,builder.Environment.IsDevelopment(),context.Request.Headers.Origin.ToString(),$"{context.Request.Scheme}://{context.Request.Host}",context.Request.Headers["X-DMA-Admin-Login"].ToString());
     var body=await context.Request.ReadFromJsonAsync<AdminLogin>(context.RequestAborted)??throw new ApiException(400,"Credentials required.");
     return Results.Ok(new{token=await accounts.Login(body,context.RequestAborted),user=PortalAccounts.SuperAdmin});
 }).RequireRateLimiting("admin-login");
