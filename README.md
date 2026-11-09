@@ -16,6 +16,16 @@ npm run dev
 
 Open http://localhost:5173. The launcher runs ASP.NET Core on port 4000, Node compatibility on 4001, and Vite on 5173. It generates one temporary shared signing key for the two APIs. Select a demo user. Legacy screens use synthetic/default data; operational runtime JSON and credentials were deliberately excluded from this repository. Configure an existing Windows reporting service to retain its operational state.
 
+### Share a running portal on the same network
+
+For temporary internal testing with someone on the same trusted network or VPN, run:
+
+```bash
+npm run dev:share
+```
+
+The launcher binds the frontend to the LAN and prints the addresses to share, such as `http://192.168.1.25:5173`. API ports 4000 and 4001 remain bound to this computer and are reached through the frontend proxy. Use `npm run dev:share:sql` for the Windows SQL profile. If Windows Firewall blocks the connection, follow [LAN sharing setup](docs/LAN_SHARING.md) to enable only TCP 5173 on the Private network profile.
+
 The `.NET` development defaults allow isolated native Orders tests without Node. This isolated mode returns an explicit 503 on routes still awaiting migration. Use the launcher for the complete existing UI.
 
 For live reporting on your Windows machine, use **`npm.cmd run dev:sql`**, with your private superadmin bootstrap passphrase configured first. See [local Windows SQL setup](docs/LOCAL_WINDOWS_SQL.md) for YOUR_SQL_SERVER / DMA and the super-admin Database connection test. This profile disables demo-user sign-in.

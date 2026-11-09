@@ -8,6 +8,8 @@
     "test:legacy": "node tests/run.cjs",
     "lint": "npm run lint --prefix client && npm run lint --prefix server",
     "dev:sql": "node scripts/dev.cjs --sql",
+    "dev:share": "node scripts/dev.cjs --share",
+    "dev:share:sql": "node scripts/dev.cjs --share --sql",
     "dev:ldap": "node scripts/ldap.cjs"
   }
 }
