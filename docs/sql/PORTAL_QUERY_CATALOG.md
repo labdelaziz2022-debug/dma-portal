@@ -1,5 +1,7 @@
 # DMA Portal SQL query catalog
 
+DB-team deployment definitions and the permanent view-name contract are maintained in `PORTAL_REPORTING_VIEWS.sql` and `PORTAL_VIEW_REGISTRY.md` in this directory.
+
 This catalog covers production SQL issued by the ASP.NET gateway and the Node compatibility service. Tests, diagnostics and deployment-only schema scripts are excluded. The linked repository files are the source of truth for the exact parameterized SQL, including optional predicates, paging and permission scope.
 
 ## Read query families
