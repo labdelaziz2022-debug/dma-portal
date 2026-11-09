@@ -7,14 +7,16 @@ Use this for temporary testing with colleagues connected to the same trusted com
 From the repository root on Windows:
 
 ```powershell
-npm.cmd run dev:share
+npm.cmd run dev
 ```
 
 For the Windows SQL profile:
 
 ```powershell
-npm.cmd run dev:share:sql
+npm.cmd run dev:sql
 ```
+
+LAN sharing is enabled automatically by the normal startup commands. On Windows, double-click `Start-EFG-ET-Portal.cmd` to start the portal and open it in your browser, or `Start-EFG-ET-Portal-SQL.cmd` for the SQL profile. Use `npm.cmd run dev:local` or `npm.cmd run dev:local:sql` for loopback-only operation.
 
 The launcher prints one or more addresses such as:
 

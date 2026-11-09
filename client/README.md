@@ -19,7 +19,7 @@ the Vite development proxy by default. To point at a different API base URL, cop
 VITE_API_BASE_URL=http://your-api-host:port
 ```
 
-To share the complete portal temporarily on the same trusted network, run `npm run dev:share` from the repository root. Do not set `VITE_API_BASE_URL` for this mode: browser API calls must continue through the Vite proxy. See [LAN sharing](../docs/LAN_SHARING.md).
+The repository-level `npm run dev` command automatically shares the complete portal on the same trusted network. Use `npm run dev:local` for loopback-only operation. Do not set `VITE_API_BASE_URL` for this mode: browser API calls must continue through the Vite proxy. See [LAN sharing](../docs/LAN_SHARING.md).
 
 Other scripts:
 

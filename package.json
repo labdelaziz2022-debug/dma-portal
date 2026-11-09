@@ -2,14 +2,16 @@
   "name": "dma-portal-aspnetcore",
   "private": true,
   "scripts": {
-    "dev": "node scripts/dev.cjs",
+    "dev": "node scripts/dev.cjs --share",
     "build": "dotnet build backend/DmaPortal.Api/DmaPortal.Api.csproj -c Release && npm run build --prefix client",
     "test:native": "dotnet run --project backend/DmaPortal.Tests",
     "test:legacy": "node tests/run.cjs",
     "lint": "npm run lint --prefix client && npm run lint --prefix server",
-    "dev:sql": "node scripts/dev.cjs --sql",
+    "dev:sql": "node scripts/dev.cjs --share --sql",
     "dev:share": "node scripts/dev.cjs --share",
     "dev:share:sql": "node scripts/dev.cjs --share --sql",
-    "dev:ldap": "node scripts/ldap.cjs"
+    "dev:ldap": "node scripts/ldap.cjs",
+    "dev:local": "node scripts/dev.cjs",
+    "dev:local:sql": "node scripts/dev.cjs --sql"
   }
 }

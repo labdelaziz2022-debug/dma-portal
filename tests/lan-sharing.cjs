@@ -3,5 +3,6 @@ const urls=lanUrls(5173,{Ethernet:[{family:'IPv4',address:'192.168.10.25',intern
 assert.deepEqual(urls,[{adapter:'Ethernet',url:'http://192.168.10.25:5173',address:'192.168.10.25'}]);
 const dev=fs.readFileSync('scripts/dev.cjs','utf8'),pkg=require('../package.json');
 assert(dev.includes("--host','0.0.0.0"));assert(dev.includes("ASPNETCORE_URLS:'http://127.0.0.1:4000'"));assert(dev.includes("HOST:'127.0.0.1'"));
-assert.equal(pkg.scripts['dev:share'],'node scripts/dev.cjs --share');assert.equal(pkg.scripts['dev:share:sql'],'node scripts/dev.cjs --share --sql');
-console.log('Passed: LAN sharing prints reachable IPv4 URLs while both API services remain loopback-only.');
+assert.equal(pkg.scripts.dev,'node scripts/dev.cjs --share');assert.equal(pkg.scripts['dev:sql'],'node scripts/dev.cjs --share --sql');assert.equal(pkg.scripts['dev:local'],'node scripts/dev.cjs');assert.equal(pkg.scripts['dev:local:sql'],'node scripts/dev.cjs --sql');assert.equal(pkg.scripts['dev:share'],'node scripts/dev.cjs --share');
+for(const file of ['Start-EFG-ET-Portal.cmd','Start-EFG-ET-Portal-SQL.cmd']){const launcher=fs.readFileSync(file,'utf8');assert(launcher.includes('http://localhost:5173'));assert(launcher.includes('npm.cmd run'));}
+console.log('Passed: default startup shares the portal, Windows launchers open it, and both API services remain loopback-only.');
