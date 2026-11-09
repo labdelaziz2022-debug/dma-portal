@@ -10,6 +10,7 @@ import "./WorkspaceModern.css";
 import "./ETWorkspace.css";
 import App from "./App";
 import "./PortalPremium.css";
+import "./IncidentPremium.css";
 import { ApiError } from "./api/client";
 import { AuthProvider } from "./context/AuthContext";
 import { AlertsProvider } from "./context/AlertsContext";

@@ -68,7 +68,7 @@ export function DataTable<T>({
   const layoutKey = `dma.ui.table:${caption ?? columns.map(c=>c.key).join(',')}`;
   const [layouts,setLayouts]=useState<Record<string,Record<string,number>>>({});
   const [pinned,setPinned]=useState(false);
-  const [filtersVisible,setFiltersVisible]=useState(true);
+  const [filtersVisible,setFiltersVisible]=useState(false);
   const [hiddenColumns,setHiddenColumns]=useState<string[]>([]);
   const [columnOrder,setColumnOrder]=useState<string[]>([]);
   const [density,setDensity]=useState<'compact'|'standard'|'comfortable'>('standard');

@@ -6,7 +6,8 @@ import { SearchField } from "../components/SearchField";
 import { CompactCardResults } from "../components/CompactCardResults";
 import { DataFreshness } from "../components/DataFreshness";
 import { inUtcWindow } from "../lib/dataFreshness";
-import { MonitoringCardTable } from "../components/MonitoringCardTable";
+import { isRejectionCard, MonitoringCardTable } from "../components/MonitoringCardTable";
+import { rejectionBroker, rejectionSecurity, rejectionValue } from "../lib/rejectionOrders";
 import { emptyRejectionFilters, matchesRejection, newestRows, rowTime } from "../lib/monitoringView";
 import { MonitoringColumnEditor, MonitoringRejectionFilters, useMonitoringColumns } from "../components/MonitoringViewControls";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -55,8 +56,8 @@ export function MonitoringPage() {
   const { user } = useAuth();
   const { cards, events, pendingEvents, isLoading, pollingError, desktopPermission, requestDesktopPermission, acknowledge, mute } = useMonitoringAlerts();
   const [rejectionFilters, setRejectionFilters] = useState({ ...emptyRejectionFilters });
-  const allRows = cards.flatMap(card => card.rows);
-  const allColumns = [...new Set(cards.flatMap(card => card.columns))];
+  const allRows = useMemo(()=>cards.flatMap(card => card.rows),[cards]);
+  const allColumns = useMemo(()=>[...new Set(cards.flatMap(card => card.columns))],[cards]);
   const columnView = useMonitoringColumns(allColumns, user?.id, 'all');
   const [arranging,setArranging] = useState(false);
   const [orders,setOrders] = useState<Record<string,string[]>>({});
@@ -72,8 +73,8 @@ export function MonitoringPage() {
   const [severity, setSeverity] = useState<MonitoringSeverity | "all">("all");
   const [stateFilter, setStateFilter] = useState<CardStateFilter>("all");
   const [compact, setCompact] = useState(() => {
-    try { return localStorage.getItem("dma-portal.monitoring.layout") !== "expanded"; }
-    catch { return true; }
+    try { return localStorage.getItem("dma-portal.monitoring.layout") === "compact"; }
+    catch { return false; }
   });
   const changeLayout = (next: boolean) => {
     setCompact(next);
@@ -195,7 +196,7 @@ export function MonitoringPage() {
       {!isLoading && cards.length === 0 && <EmptyState message="No database monitoring cards are visible. An administrator can import cards from Access Control." />}
       {cards.length > 0 && filteredCards.length === 0 && <EmptyState message="No cards match these alert filters." />}
 
-      <div className="monitor-layout-toolbar"><span>{filteredCards.length} of {cards.length} cards</span><SearchField label="Search monitoring cards" placeholder="Search cards…" value={search} onChange={setSearch}/>      <details className="monitor-filter-disclosure"><summary className="btn btn--secondary">Filters · {filteredCards.length} shown</summary><section className="monitor-inbox-toolbar" aria-label="Alert filters">
+      <div className="monitor-layout-toolbar"><span>{filteredCards.length} of {cards.length} cards</span><SearchField label="Search monitoring cards" placeholder="Search cards…" value={search} onChange={setSearch}/>      <details className="monitor-filter-disclosure"><summary className="btn btn--secondary">More filters</summary><section className="monitor-inbox-toolbar" aria-label="Alert filters">
         <div className="monitor-inbox-toolbar__title"><span>Cards</span><strong>{filteredCards.length} shown</strong></div>
         <label className="field"><span className="field__label">Priority</span><PortalSelect value={severity} onChange={(event) => setSeverity(event.target.value as MonitoringSeverity | "all")}><option value="all">All priorities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option></PortalSelect></label>
         <label className="field"><span className="field__label">Show</span><PortalSelect value={stateFilter} onChange={(event) => setStateFilter(event.target.value as CardStateFilter)}><option value="all">All cards</option><option value="alerting">Alerts only</option><option value="healthy">Clear only</option><option value="muted">Muted</option><option value="error">Query errors</option></PortalSelect></label>
@@ -204,9 +205,9 @@ export function MonitoringPage() {
         {isAdmin && <button type="button" className="btn btn--secondary" onClick={() => navigate("/access-control?section=monitoring")}>Manage notification rules</button>}
       </section>
 
-      <MonitoringRejectionFilters rows={allRows} filters={rejectionFilters} onChange={setRejectionFilters} embedded />
       </details>
 <button className="btn btn--secondary" aria-pressed={arranging} onClick={()=>setArranging(value=>!value)}>{arranging?"Done arranging":"Arrange cards"}</button>{arranging&&<><small>Drag cards or use arrows to reorder</small><button className="btn btn--ghost" onClick={()=>persistOrder([])}>Reset order</button></>}<div className="monitor-layout-switch" role="group" aria-label="Card layout"><button type="button" aria-pressed={compact} onClick={() => changeLayout(true)}>Compact</button><button type="button" aria-pressed={!compact} onClick={() => changeLayout(false)}>Expanded</button></div></div>
+      <section className="monitor-primary-filters" aria-label="Rejection search filters"><div><span>REJECTION SEARCH</span><strong>Broker, security and side</strong></div><MonitoringRejectionFilters rows={allRows} filters={rejectionFilters} onChange={setRejectionFilters} embedded /></section>
       <section className={`monitor-alert-grid${compact ? " monitor-alert-grid--compact" : ""}`} aria-label="Monitoring cards">
         <ApiRejectedOrdersCard/>
         {filteredCards.map((card) => {
@@ -218,6 +219,7 @@ export function MonitoringPage() {
           const thresholdReached = active && card.effectiveRowCount >= card.threshold;
           const columns = columnView.visible.filter(column => card.columns.includes(column.key));
           const previewRows = newestRows(card.rows).filter(row => matchesRejection(row, rejectionFilters,brokerDirectory.matches));
+          const newestRow=previewRows[0];
           const mutedToday = Boolean(card.mutedUntilUtc && Date.parse(card.mutedUntilUtc) > Date.now());
           return (
             <article key={card.id} onDragOver={event=>{if(arranging)event.preventDefault();}} onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData("text/plain");if(arranging&&cards.some(item=>item.id===id)&&id!==card.id)moveCard(id,card.id);}} className={`monitor-alert-card monitor-alert-card--${card.severity}${hasNewAlert ? " monitor-alert-card--active monitor-alert-card--new" : " monitor-alert-card--acknowledged"}${starred ? " monitor-alert-card--star" : ""}`}>
@@ -233,6 +235,7 @@ export function MonitoringPage() {
                 <span className="monitor-alert-card__stripe" />
                 <span className="monitor-alert-card__top"><small>CARD {card.id}</small><Badge tone={starred ? "bad" : severityTone(card.severity)}>{starred ? "★ Star order" : card.severity}</Badge></span>
                 <strong className="monitor-alert-card__title">{card.title}</strong>
+                {newestRow&&isRejectionCard(card)&&<span className="monitor-alert-card__identity"><span><small>Broker</small><b>{brokerDirectory.label(rejectionBroker(newestRow))||'—'}</b></span><span><small>Bloomberg</small><b>{rejectionSecurity(newestRow)||'—'}</b></span><span><small>Side</small><b>{rejectionValue(newestRow,['side','buyorsell','direction','tag54'])||'—'}</b></span><span><small>Latest rejection</small><b>{rejectionValue(newestRow,['rejectionreason','rejectreason','reason','tag58'])||'—'}</b></span></span>}
                 <small className="monitor-card-schedule">{monitorStatus(card)} · {card.activeFromUtc}–{card.activeToUtc} UTC</small>
                 <span className={`monitor-alert-card__state${hasNewAlert || card.error ? " monitor-alert-card__state--alert" : ""}`}>
                   <b className="monitor-alert-card__count">{card.error ? "!" : card.effectiveRowCount.toLocaleString()}</b>

@@ -22,7 +22,6 @@ import { queryKeys } from "../api/queryKeys";
 import { STALE_TIME } from "../lib/useScreenQuery";
 import { filtersToSearchParams } from "../lib/filterUrl";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { EmptyState } from "../components/EmptyState";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { DataTable, type ColumnDef } from "../components/DataTable";
 import { Badge, toneForStatus } from "../components/Badge";
@@ -572,7 +571,7 @@ export function OrdersPage() {
   },[applied,searchParams,setSearchParams]);
   const [archiveDateMode, setArchiveDateMode] = useState<"exact" | "range">(initialFilters.toUtc === new Date(Date.parse(initialFilters.fromUtc.slice(0,10) + "T00:00:00.000Z") + 86400000).toISOString() && initialFilters.fromUtc.endsWith("T00:00:00.000Z") ? "exact" : "range");
   const [dateError, setDateError] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(true);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(()=>new Set());
@@ -691,31 +690,41 @@ export function OrdersPage() {
   const filteredFillRate = percentage(summary.executedQuantity, summary.orderedQuantity);
 
   const activeScope = useMemo(() => {
-    const labels: string[] = [];
+    const labels: {key:keyof OrdersFilters;label:string}[] = [];
     if (applied.marketId) {
-      labels.push(scope?.markets.find((market) => String(market.marketId) === applied.marketId)?.code ?? `Market ${applied.marketId}`);
+      labels.push({key:'marketId',label:scope?.markets.find((market) => String(market.marketId) === applied.marketId)?.code ?? `Market ${applied.marketId}`});
     }
-    if (applied.status) labels.push(applied.status);
+    if (applied.status) labels.push({key:'status',label:applied.status});
     if (applied.hubId) {
-      labels.push(scope?.hubs.find((hub) => String(hub.hubId) === applied.hubId)?.hubName ?? `Hub ${applied.hubId}`);
+      labels.push({key:'hubId',label:scope?.hubs.find((hub) => String(hub.hubId) === applied.hubId)?.hubName ?? `Hub ${applied.hubId}`});
     }
     if (applied.b2bBrokerId) {
       const broker = (scope?.hubs ?? []).flatMap((hub) => hub.b2bBrokers).find((item) => String(item.b2bBrokerId) === applied.b2bBrokerId);
-      labels.push(broker?.code ?? `Broker ${applied.b2bBrokerId}`);
+      labels.push({key:'b2bBrokerId',label:broker?.code ?? `Broker ${applied.b2bBrokerId}`});
     }
-    if (applied.b2bBrokerSearch) labels.push(`B2B broker: ${applied.b2bBrokerSearch}`);
+    if (applied.b2bBrokerSearch) labels.push({key:'b2bBrokerSearch',label:`B2B broker: ${applied.b2bBrokerSearch}`});
     if (applied.orderSideId) {
-      labels.push(scope?.sides.find((side) => String(side.orderSideId) === applied.orderSideId)?.name ?? `Side ${applied.orderSideId}`);
+      labels.push({key:'orderSideId',label:scope?.sides.find((side) => String(side.orderSideId) === applied.orderSideId)?.name ?? `Side ${applied.orderSideId}`});
     }
-    if (applied.securityId) labels.push(`Security ID: ${applied.securityId}`);
-    if (applied.securitySearch) labels.push(`Security: ${applied.securitySearch}`);
-    if (applied.account) labels.push(`Account: ${applied.account}`);
-    if (applied.localBrokerSearch) labels.push(`Local broker: ${applied.localBrokerSearch}`);
-    if (applied.executionState) labels.push(`Execution: ${applied.executionState}`);
-    if (applied.fixStatusSearch) labels.push(`FIX status: ${applied.fixStatusSearch}`);
-    if (applied.rejectionReasonSearch) labels.push(`Reject reason: ${applied.rejectionReasonSearch}`);
+    if (applied.securityId) labels.push({key:'securityId',label:`Security ID: ${applied.securityId}`});
+    if (applied.securitySearch) labels.push({key:'securitySearch',label:`Security: ${applied.securitySearch}`});
+    if (applied.account) labels.push({key:'account',label:`Account: ${applied.account}`});
+    if (applied.clientName) labels.push({key:'clientName',label:`End client: ${applied.clientName}`});
+    if (applied.internationalBrokerSearch) labels.push({key:'internationalBrokerSearch',label:`International broker: ${applied.internationalBrokerSearch}`});
+    if (applied.localBrokerSearch) labels.push({key:'localBrokerSearch',label:`Local broker: ${applied.localBrokerSearch}`});
+    if (applied.executionState) labels.push({key:'executionState',label:`Execution: ${applied.executionState}`});
+    if (applied.fixStatusSearch) labels.push({key:'fixStatusSearch',label:`FIX status: ${applied.fixStatusSearch}`});
+    if (applied.rejectionReasonSearch) labels.push({key:'rejectionReasonSearch',label:`Reject reason: ${applied.rejectionReasonSearch}`});
     return labels;
   }, [applied, scope]);
+
+  function clearActiveFilter(key:keyof OrdersFilters) {
+    const value=defaultFilters()[key];
+    const next={...applied,[key]:value};
+    setDraft(current=>({...current,[key]:value}));
+    setApplied(next);
+    setPage(1);setExpandedRowId(null);setSelectedOrderIds(new Set());
+  }
 
   const columns = useMemo<ColumnDef<OrderRow>[]>(
     () => [
@@ -1050,7 +1059,7 @@ export function OrdersPage() {
           <button type="button" role="tab" aria-selected={draft.source === "historical"} className={draft.source === "historical" ? "is-active" : ""} onClick={() => changeSource("historical")}><strong>Historical</strong><span>Archive</span></button>
         </div>
         <div className="orders-commandbar__context"><strong>{applied.search || applied.b2bBrokerSearch || "All entitled orders"}</strong><span>{activeScope.length ? `${activeScope.length} active filters` : applied.source === "historical" ? "Exact date or date range" : "Current DMA window"}</span></div>
-        <button type="button" className="btn btn--primary" aria-expanded={filtersOpen} aria-controls="orders-search-panel" onClick={()=>setFiltersOpen(open=>!open)}>{filtersOpen?"Close filters":"Search & filters"}</button>
+        <button type="button" className="btn btn--secondary" aria-expanded={filtersOpen} aria-controls="orders-search-panel" onClick={()=>setFiltersOpen(open=>!open)}>{filtersOpen?"Hide filters":"Search & filters"}</button>
       </section>
       <form
         id="orders-search-panel"
@@ -1059,21 +1068,17 @@ export function OrdersPage() {
         onSubmit={(event) => {
           event.preventDefault();
           applyFilters();
-          setFiltersOpen(false);
         }}
       >
         <div className="orders-filter-panel__heading">
-          <div className="orders-source-switch" role="tablist" aria-label="Order data source">
-            <button type="button" role="tab" aria-selected={draft.source === "today"} className={draft.source === "today" ? "is-active" : ""} onClick={() => changeSource("today")}><strong>Live</strong><span>DMA · up to 7 days</span></button>
-            <button type="button" role="tab" aria-selected={draft.source === "historical"} className={draft.source === "historical" ? "is-active" : ""} onClick={() => changeSource("historical")}><strong>Historical</strong><span>Arch_dma · exact date or range</span></button>
-          </div>
+          <div><span className="orders-eyebrow">SEARCH ORDERS</span><strong>Filter the complete result set</strong></div>
           <div className="orders-filter-panel__heading-actions">
             <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
           </div>
         </div>
 
         <div className="orders-filter-panel__main">
-          <SearchField label="Global order search" value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} placeholder="Order ID, broker, account or security…" hint="Search updates automatically · combine with filters below" />
+          <SearchField label="Global order search" value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} placeholder="Order ID, broker, account or security…" hint="Press Search orders to apply across all results" />
           {draft.source === "historical" && <label className="orders-filter-field"><span>Archive period</span><PortalSelect value={archiveDateMode} onChange={event => {
             const mode = event.target.value as "exact" | "range";
             setArchiveDateMode(mode);
@@ -1122,7 +1127,7 @@ export function OrdersPage() {
             aria-expanded={advancedOpen}
             aria-controls="orders-advanced-filters"
           >
-            <span>Advanced filters{activeScope.length ? ` · ${activeScope.length}` : ""}</span>
+            <span>More filters{activeScope.length ? ` · ${activeScope.length}` : ""}</span>
             <i aria-hidden="true">⌄</i>
           </button>
         </div>
@@ -1193,8 +1198,9 @@ export function OrdersPage() {
           </span>
         )}
         <span>{formatCairoDate(applied.fromUtc)} – {formatCairoDate(new Date(new Date(applied.toUtc).getTime() - 1).toISOString())}</span>
-        {applied.search && <span>Search: {applied.search}</span>}
-        {activeScope.map((label) => <span key={label}>{label}</span>)}
+        {applied.search && <button type="button" onClick={()=>clearActiveFilter('search')} title="Remove global search filter">Search: {applied.search}<b aria-hidden="true">×</b></button>}
+        {activeScope.map((filter) => <button type="button" key={filter.key} onClick={()=>clearActiveFilter(filter.key)} title={`Remove ${filter.label} filter`}>{filter.label}<b aria-hidden="true">×</b></button>)}
+        {(applied.search||activeScope.length>0)&&<button type="button" className="orders-active-scope__clear" onClick={resetFilters}>Clear all</button>}
         {!applied.search && activeScope.length === 0 && <span>All entitled order flow</span>}
       </div>
 
@@ -1242,8 +1248,6 @@ export function OrdersPage() {
         />
       )}
       {listQuery.isPending && <LoadingSkeleton rows={10} />}
-      {!listQuery.isPending && !listQuery.isError && rows.length === 0 && <EmptyState message="No orders match the current filters." />}
-
       <div onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".data-table__filter-row")){event.preventDefault();applyTableFilters();}}}>
       {(
         <>

@@ -83,7 +83,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     queryFn: ({ signal }) => fetchMonitoringCards(signal),
     enabled: hasAccess,
     refetchInterval: hasAccess ? 4_000 : false,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
     staleTime: 1_000,
   });
   const eventsQuery = useQuery({
@@ -91,13 +91,13 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     queryFn: ({ signal }) => fetchMonitoringEvents(signal),
     enabled: hasAccess,
     refetchInterval: hasAccess ? 4_000 : false,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
     staleTime: 1_000,
   });
   const apiRejectionsQuery=useQuery({
     queryKey:['api-rejected-orders',user?.id,user?.role,user?.desks,user?.canRevealNin],
     queryFn:({signal})=>fetchApiRejections(signal),enabled:hasAccess,
-    refetchInterval:hasAccess?30_000:false,refetchIntervalInBackground:true,retry:false,staleTime:5_000,
+    refetchInterval:hasAccess?30_000:false,refetchIntervalInBackground:false,retry:false,staleTime:5_000,
   });
   useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(`${API_ACK_KEY}:${user?.id}:${cairoDay()}`)??'[]');setApiAcknowledgedIds(new Set(Array.isArray(saved)?saved.filter(Number.isSafeInteger):[]));}catch{setApiAcknowledgedIds(new Set());}},[user?.id]);
   const apiPendingRows=useMemo(()=>apiRejectionsQuery.data?.data.filter(row=>!apiAcknowledgedIds.has(row.dmaServiceMessageID))??[],[apiRejectionsQuery.data?.data,apiAcknowledgedIds]);
@@ -110,7 +110,11 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     [events],
   );
 
-  const cards = useMemo(() => loadedCards.map((card) => ({ ...card, pendingAlertCount: pendingEvents.filter((event) => event.cardId === card.id).length })), [loadedCards, pendingEvents]);
+  const cards = useMemo(() => {
+    const pendingByCard=new Map<string,number>();
+    for(const event of pendingEvents)pendingByCard.set(event.cardId,(pendingByCard.get(event.cardId)??0)+1);
+    return loadedCards.map((card) => ({ ...card, pendingAlertCount: pendingByCard.get(card.id)??0 }));
+  }, [loadedCards, pendingEvents]);
 
   useEffect(() => {
     const groups=groupMonitoringEvents(pendingEvents.filter(event=>!event.muted));
