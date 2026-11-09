@@ -9,6 +9,36 @@ export interface AtdlRecord {clientName?:string|null;
   orderDate: string; broker: string; currency: string; accessCode: string; tradingCode: string;
   market: string; isin: string; codeType: string; orderCount: number; executionCount: number; quantity: number; localAmount: number;direction?:'Buy'|'Sell'|'Short sell'|null;
 }
+export function atdlUseSqlServer(){return (process.env.ATDL_DATA_SOURCE?.trim().toLowerCase()||'sqlserver')==='sqlserver';}
+function mockAtdlRecords(day:string):AtdlRecord[]{
+  return [
+    {clientName:'Demo Institutional Client',orderDate:day,broker:'EFG',currency:'USD',accessCode:'ACC-1001',tradingCode:'TRD-1001',market:'EG',isin:'EGS69082C013',codeType:'1',orderCount:18,executionCount:31,quantity:145000,localAmount:236500,direction:'Buy'},
+    {clientName:'Demo Asset Manager',orderDate:day,broker:'BLOM',currency:'USD',accessCode:'ACC-2040',tradingCode:'TRD-2040',market:'AE',isin:'AEA002001013',codeType:'1',orderCount:11,executionCount:19,quantity:82000,localAmount:184200,direction:'Sell'},
+    {clientName:'Demo Regional Fund',orderDate:day,broker:'HSBC',currency:'USD',accessCode:'ACC-3308',tradingCode:'TRD-3308',market:'KW',isin:'KW0EQ0601058',codeType:'1',orderCount:7,executionCount:12,quantity:41000,localAmount:97300,direction:'Short sell'}
+  ];
+}
+export function atdlConnectionSettings(){
+  const rawPort=process.env.SQL_ATDL_PORT?.trim();
+  return{database:process.env.SQL_ATDL_DATABASE?.trim()||'PostTrade',server:process.env.SQL_ATDL_SERVER?.trim()||'EFGHorizonDB-AG.uae.efg-Hermes.local',port:rawPort?Number(rawPort):null};
+}
+export async function describeAtdlConnection():Promise<{server:string;database:string;windowsIdentity:string}>{
+  const settings=atdlConnectionSettings(),pool=await getSqlPool(settings.database,settings.server,settings.port);
+  const result=await pool.request().query<{database:string;windowsIdentity:string}>(`SELECT DB_NAME() AS [database],SUSER_SNAME() AS windowsIdentity; SELECT TOP (0) OrderID,OrderDateTime,B2BBrokerCode,Currency,AccessCode,TradingCode,MarketCode,SecurityCodeValue,SecurityCodeTypeID,OrderSideID FROM pti.Orders; SELECT TOP (0) OrderID,LastShares,Price FROM pti.Executions;`);
+  const row=result.recordsets[0]?.[0];
+  if(!row)throw new Error('ATDL connection identity probe returned no row.');
+  return{server:settings.server,database:row.database,windowsIdentity:row.windowsIdentity};
+}
+export function atdlUnavailableMessage(error:unknown):string {
+  const value=error as {number?:unknown;code?:unknown;message?:unknown;originalError?:{info?:{number?:unknown;message?:unknown}}},number=Number(value?.number??value?.originalError?.info?.number),code=String(value?.code??''),message=String(value?.message??value?.originalError?.info?.message??'').toLowerCase();
+  if(number===18456||number===229||/login failed|permission was denied|not authorized/.test(message))return'ATDL PostTrade access was denied for the Windows account running the portal. Ask the DBA to grant read access to PostTrade pti.Orders and pti.Executions.';
+  if(number===4060||/cannot open database|database .* is not accessible/.test(message))return'The configured PostTrade database could not be opened. Verify SQL_ATDL_DATABASE and Windows database access.';
+  if(number===208||/invalid object name/.test(message))return'PostTrade was reached, but pti.Orders or pti.Executions is unavailable to this Windows account.';
+  if(number===207||/invalid column name/.test(message))return'PostTrade was reached, but its ATDL columns do not match the configured report query. Run the ATDL connection test and review the live schema.';
+  if(number===-2||code==='ETIMEOUT'||/timed?\s*out|timeout/.test(message))return'The PostTrade connection timed out. Check the company VPN, SQL listener and firewall, then retry.';
+  if(code==='ENOTFOUND'||code==='EAI_AGAIN'||number===53||number===11001||/server was not found|name or service not known|getaddrinfo|could not open a connection/.test(message))return'The configured PostTrade server could not be reached. Connect to the company network or VPN and verify SQL_ATDL_SERVER.';
+  if(/certificate|tls|ssl|trust server certificate/.test(message))return'PostTrade TLS certificate validation failed. Install the company CA or correct the SQL certificate configuration.';
+  return'ATDL analysis is unavailable. Run the ATDL PostTrade connection test in Access Control → Database for the exact configuration stage.';
+}
 export function atdlDirectionSource(){
  const column=process.env.SQL_ATDL_DIRECTION_COLUMN?.trim()||'OrderSideID';
  if(column&&!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(column))throw new AppError(503,'ATDL direction column must be a plain SQL column name.');
@@ -43,12 +73,17 @@ export function atdlFilters(query: Record<string, unknown>): AtdlFilters {
   return result;
 }
 export async function findAtdlRecords(filters: AtdlFilters): Promise<AtdlRecord[]> {
+  if(!atdlUseSqlServer()){
+    const rows=mockAtdlRecords(atdlReportingDay());
+    const exact=(value:string,filter:string)=>!filter||value.toLowerCase()===filter.toLowerCase();
+    return rows.filter(row=>row.orderDate>=filters.fromDate&&row.orderDate<=filters.toDate&&exact(row.broker,filters.broker)&&(!filters.brokerGroup||row.broker.toLowerCase().includes(filters.brokerGroup.toLowerCase()))&&exact(row.currency,filters.currency)&&exact(row.market,filters.market)&&exact(row.accessCode,filters.accessCode)&&exact(row.tradingCode,filters.tradingCode)&&exact(row.isin,filters.isin)&&exact(row.codeType,filters.codeType)&&(!filters.side||row.direction===filters.side));
+  }
   const direction=atdlDirectionSource();
   const directionExpression=direction.native?"CASE WHEN o.OrderSideID = 1 THEN 'Buy' WHEN o.OrderSideID = 2 THEN 'Sell' ELSE 'Short sell' END":`CONVERT(nvarchar(200),o.[${direction.column}])`;
   if(filters.side==='Short sell'&&!direction.native)throw badRequest('Short sell filtering requires the verified OrderSideID mapping.');
   const brokerFilter=filters.brokerGroup||filters.broker,brokerCodes=brokerFilter?await brokerCodesForGroup(brokerFilter):[];
-  const port = process.env.SQL_ATDL_PORT?.trim() ? Number(process.env.SQL_ATDL_PORT) : null;
-  const pool = await getSqlPool(process.env.SQL_ATDL_DATABASE?.trim() || 'PostTrade', process.env.SQL_ATDL_SERVER?.trim() || 'EFGHorizonDB-AG.uae.efg-Hermes.local', port);
+  const settings=atdlConnectionSettings();
+  const pool = await getSqlPool(settings.database,settings.server,settings.port);
   const request = pool.request();
   request.input('From',sql.VarChar(10),filters.fromDate).input('To',sql.VarChar(10),new Date(Date.parse(filters.toDate)+86400000).toISOString().slice(0,10));
   const predicates = ['o.OrderDateTime >= CONVERT(date,@From,23)','o.OrderDateTime < CONVERT(date,@To,23)'];

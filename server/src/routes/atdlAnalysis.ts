@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { createHash } from 'crypto';
 import { requireScreen } from '../middleware/requireScreen';
 import { requireAuthenticatedUser, describeScope } from '../lib/entitlements';
-import { atdlFilters, findAtdlRecords } from '../db/atdlAnalysisRepository';
+import { atdlFilters, atdlUnavailableMessage, findAtdlRecords } from '../db/atdlAnalysisRepository';
 import { atdlMarketMap,atdlInsights, atdlTotals, enrichAtdlRecords, filterAtdlRows, groupAtdlRows, type AtdlTab } from '../lib/atdlAnalysis';
 import { getAtdlReferenceCache } from '../lib/atdlReferenceScheduler';
 import { cache } from '../lib/cache';
@@ -53,5 +53,5 @@ for (const endpoint of ['/atdl-analysis','/atdl-analysis/export']) atdlAnalysisR
       res.json({...metadata,data:output.map(row=>({...Object.fromEntries(Object.entries(row).filter(([key])=>!['id','accountKey'].includes(key))),rateBasis:'latest',referenceFetchedAtUtc:reference.snapshot?.fetchedAtUtc??null}))});return;
     }
     res.json({...metadata,data:grouped.slice((page-1)*50,page*50),totalCount:grouped.length,page,pageSize:50,topAccounts:groupAtdlRows(rows,'accounts').sort((a,b)=>Number(b.coveredUsd??0)-Number(a.coveredUsd??0)).slice(0,7),topSecurities:groupAtdlRows(rows,'securities').sort((a,b)=>Number(b.coveredUsd??0)-Number(a.coveredUsd??0)).slice(0,7),topBrokers:groupAtdlRows(rows,'brokers').sort((a,b)=>Number(b.coveredUsd??0)-Number(a.coveredUsd??0)).slice(0,7),daily:groupAtdlRows(rows,'daily').sort((a,b)=>String(a.orderDate??'').localeCompare(String(b.orderDate??'')))});
-  }catch(error){if(error instanceof AppError)return next(error);logOperationalError('atdl_analysis_failed',error);next(new AppError(503,'ATDL analysis is unavailable. Verify Windows read access to the configured PostTrade server and database.'));}
+  }catch(error){if(error instanceof AppError)return next(error);logOperationalError('atdl_analysis_failed',error);next(new AppError(503,atdlUnavailableMessage(error)));}
 });

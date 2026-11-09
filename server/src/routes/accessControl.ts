@@ -1,5 +1,6 @@
 import {automaticBrokerGroups,loadEtBrokerIdentities} from '../db/etBrokerGroups';
 import { describeSqlConnection, ordersUseSqlServer } from "../db/sqlServer";
+import {atdlUnavailableMessage,describeAtdlConnection} from '../db/atdlAnalysisRepository';
 /**
  * Access control screen — admin-only. Role -> screen permission matrix and
  * B2Broker groups/client lists. All writes are in-memory only (never
@@ -25,6 +26,18 @@ accessControlRouter.get('/access-control/database/connection',requireScreen('acc
       const connection=await describeSqlConnection();
       res.json(buildEnvelope({data:[{server:process.env.SQL_SERVER,database:connection.database,windowsIdentity:connection.windowsIdentity,authentication:'Windows Integrated Authentication'}],appliedScope:describeScope(user)}));
     } catch {throw new AppError(503,'Could not connect using the Windows account running the API. Check company network/VPN, SQL permissions, ODBC driver and SQL certificate trust.');}
+  }catch(error){next(error);}
+});
+
+accessControlRouter.get('/access-control/database/atdl-connection',requireScreen('access-control'),async(req,res,next)=>{
+  try{
+    const user=requireAuthenticatedUser(req);
+    if(!user.isSuperAdmin)throw forbidden('Super administrator access required.');
+    if(!ordersUseSqlServer())throw badRequest('Demo data is active. Restart with npm.cmd run dev:sql before testing PostTrade.');
+    try{
+      const connection=await describeAtdlConnection();
+      res.json(buildEnvelope({data:[{...connection,authentication:'Windows Integrated Authentication',objects:'pti.Orders · pti.Executions'}],appliedScope:describeScope(user)}));
+    }catch(error){throw new AppError(503,atdlUnavailableMessage(error));}
   }catch(error){next(error);}
 });
 
