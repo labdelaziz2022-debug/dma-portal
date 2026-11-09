@@ -151,6 +151,40 @@ CREATE OR ALTER VIEW reporting.vw_B2BBrokerFixAssignment AS
 SELECT B2BBrokerID,FIXMessageTemplateTypeID,FIXMessageTemplateID FROM DMA.B2BBrokerFIXTemplates;
 GO
 
+/* Historical Orders. Run in Arch_dma; reference labels remain in live DMA. */
+USE [Arch_dma];
+GO
+IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
+GO
+CREATE OR ALTER VIEW reporting.vw_DmaExecutionDetail AS
+SELECT e.ExecutionID,e.OrderID,e.OperationNumber,e.OperationDate AS OperationTime,e.LastShares,e.Price,
+ SUM(CONVERT(bigint,ISNULL(e.LastShares,0))) OVER(PARTITION BY e.OrderID ORDER BY e.OperationDate,e.ExecutionID ROWS UNBOUNDED PRECEDING) AS CumulativeQuantity,
+ ROW_NUMBER() OVER(PARTITION BY e.OrderID ORDER BY e.OperationDate,e.ExecutionID) AS FillNumber
+FROM DMA.Executions e;
+GO
+CREATE OR ALTER VIEW reporting.vw_DmaOrderDetail AS
+SELECT o.OrderID,o.OrderDateTime,o.B2BBrokerID,b.Code AS B2BBrokerCode,b.B2BHubID,h.Name AS HubName,
+ o.SecurityID,s.MarketID,o.LocalBrokerID,lb.Code AS LocalBrokerCode,o.RequestAccountCode,
+ o.OrderSideID,side.NameE AS OrderSide,o.OrderStatusID,
+ CASE WHEN o.Quantity>0 AND ISNULL(x.ExecutedQuantity,0)>=o.Quantity THEN N'Completed' ELSE os.NameE END AS OrderStatus,
+ o.FIXStatusID,fs.NameE AS FIXStatus,o.Quantity,o.Price,ISNULL(x.ExecutedQuantity,0) AS ExecutedQuantity,
+ ISNULL(x.ExecutionCount,0) AS ExecutionCount,o.OrderExpireTermID,expiry.NameE AS OrderExpiryTerm,
+ o.ExpireDate,o.ExecutionTermID,term.NameE AS ExecutionTerm,o.CurrencyID,o.RejectReason,o.NewOrderFIXMessage,
+ s.BloombergCode,s.ReutersID,s.SEDOL,s.ISIN,s.ExchangeSymbol
+FROM DMA.Orders o
+JOIN [DMA].reporting.vw_DmaSecurityDetail s ON s.SecurityID=o.SecurityID
+JOIN [DMA].DMA.B2BBrokers b ON b.B2BBrokerID=o.B2BBrokerID
+LEFT JOIN [DMA].DMA.B2BHubs h ON h.B2BHubID=b.B2BHubID
+JOIN [DMA].DMA._OrderStatus os ON os._OrderStatusID=o.OrderStatusID
+JOIN [DMA].DMA._FIXStatus fs ON fs._FIXStatusID=o.FIXStatusID
+JOIN [DMA].DMA._OrderSide side ON side._OrderSideID=o.OrderSideID
+LEFT JOIN [DMA].DMA._OrderExpireTerms expiry ON expiry._OrderExpireTermID=o.OrderExpireTermID
+LEFT JOIN [DMA].DMA._ExecutionTerms term ON term._ExecutionTermID=o.ExecutionTermID
+LEFT JOIN [DMA].DMA.LocalBrokers lb ON lb.LocalBrokerID=o.LocalBrokerID
+OUTER APPLY(SELECT SUM(CONVERT(bigint,ISNULL(e.LastShares,0))) AS ExecutedQuantity,COUNT_BIG(*) AS ExecutionCount
+ FROM DMA.Executions e WHERE e.OrderID=o.OrderID) x;
+GO
+
 /* ET identity views. Run this section in BS. */
 USE [BS];
 GO
@@ -179,8 +213,18 @@ SELECT o.OrderID,o.OrderDateTime,o.B2BBrokerCode,o.Currency,o.AccessCode,o.Tradi
 FROM pti.Orders o JOIN pti.Executions e ON e.OrderID=o.OrderID;
 GO
 
-/* DMA stream performance. Run in DMAstream, and repeat in Arch_dmastream. */
+/* DMA stream performance. */
 USE [DMAstream];
+GO
+IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
+GO
+CREATE OR ALTER VIEW reporting.vw_DmaMessagePerformanceFact AS
+SELECT [Timestamp],ReceivedClOrdID,MessageCorrelationID,ReceivedMessageType,OrderID,ServiceName,
+ ProcessingTime,ServiceSequenece,ReceivedMsgDirection,GeneratedExecutionType
+FROM DMAStream.DMAServicesMessages;
+GO
+
+USE [Arch_dmastream];
 GO
 IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
 GO
@@ -204,6 +248,30 @@ GO
 CREATE OR ALTER VIEW reporting.vw_RouterBrokers AS
 SELECT BrokerID,BrokerCode,MatchingMarketCodeTypeID,MatchingSecurityCodeTypeID
 FROM OrderRouter.B2BBrokers;
+GO
+
+USE [OrderRouter_BlpIn];
+GO
+IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
+GO
+CREATE OR ALTER VIEW reporting.vw_RouterMappings AS
+SELECT B2BBrokerCode,MarketCode,CONVERT(varchar(50),SecurityCode) AS SecurityCode,HandleInstruction,
+ TargetSystemID,CONVERT(varchar(50),AccountCode) AS AccountCode FROM OrderRouter.RoutingConfigurations;
+GO
+CREATE OR ALTER VIEW reporting.vw_RouterBrokers AS
+SELECT BrokerID,BrokerCode,MatchingMarketCodeTypeID,MatchingSecurityCodeTypeID FROM OrderRouter.B2BBrokers;
+GO
+
+USE [OrderRouter_FdsIn];
+GO
+IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
+GO
+CREATE OR ALTER VIEW reporting.vw_RouterMappings AS
+SELECT B2BBrokerCode,MarketCode,CONVERT(varchar(50),SecurityCode) AS SecurityCode,HandleInstruction,
+ TargetSystemID,CONVERT(varchar(50),AccountCode) AS AccountCode FROM OrderRouter.RoutingConfigurations;
+GO
+CREATE OR ALTER VIEW reporting.vw_RouterBrokers AS
+SELECT BrokerID,BrokerCode,MatchingMarketCodeTypeID,MatchingSecurityCodeTypeID FROM OrderRouter.B2BBrokers;
 GO
 
 /* Optional monitoring definition wrapper, when DMA.Monitoring.Cards exists. */
