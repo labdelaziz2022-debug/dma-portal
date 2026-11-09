@@ -105,6 +105,10 @@ interface OrdersFilters {
   orderSideMode: OrderSelectFilterMode;
   account: string;
   accountMode: OrderTextFilterMode;
+  clientName: string;
+  clientNameMode: OrderTextFilterMode;
+  internationalBrokerSearch: string;
+  internationalBrokerSearchMode: OrderTextFilterMode;
   securityId: string;
   securitySearch: string;
   securitySearchMode: OrderTextFilterMode;
@@ -162,6 +166,10 @@ function defaultFilters(): OrdersFilters {
     orderSideMode: "in",
     account: "",
     accountMode: "contains",
+    clientName: "",
+    clientNameMode: "contains",
+    internationalBrokerSearch: "",
+    internationalBrokerSearchMode: "contains",
     securityId: "",
     securitySearch: "",
     securitySearchMode: "contains",
@@ -190,7 +198,7 @@ function defaultFilters(): OrdersFilters {
 const TABLE_FILTER_KEYS = [
   "orderId", "orderIdMode", "orderDate", "orderDateMode", "securitySearch", "securitySearchMode",
   "marketId", "marketMode", "orderSideId", "orderSideMode", "quantity", "quantityMode",
-  "executedQuantity", "executedQuantityMode", "price", "priceMode", "account", "accountMode",
+  "executedQuantity", "executedQuantityMode", "price", "priceMode", "account", "accountMode", "clientName", "clientNameMode", "internationalBrokerSearch", "internationalBrokerSearchMode",
   "b2bBrokerSearch", "b2bBrokerSearchMode", "localBrokerSearch", "localBrokerSearchMode", "status",
   "statusMode", "fixStatusSearch", "fixStatusSearchMode", "rejectionReasonSearch",
   "rejectionReasonSearchMode", "executionState",
@@ -218,6 +226,10 @@ function filtersFromSearchParams(params: URLSearchParams): OrdersFilters {
     "orderSideMode",
     "account",
     "accountMode",
+    "clientName",
+    "clientNameMode",
+    "internationalBrokerSearch",
+    "internationalBrokerSearchMode",
     "securityId",
     "securitySearch",
     "securitySearchMode",
@@ -256,7 +268,7 @@ function filtersFromSearchParams(params: URLSearchParams): OrdersFilters {
   next.statusMode = next.statusMode === "exclude" ? "exclude" : "in";
   next.marketMode = next.marketMode === "exclude" ? "exclude" : "in";
   next.orderSideMode = next.orderSideMode === "exclude" ? "exclude" : "in";
-  for (const key of ["accountMode", "securitySearchMode", "orderIdMode", "b2bBrokerSearchMode", "localBrokerSearchMode", "fixStatusSearchMode", "rejectionReasonSearchMode"] as const) {
+  for (const key of ["accountMode", "clientNameMode", "internationalBrokerSearchMode", "securitySearchMode", "orderIdMode", "b2bBrokerSearchMode", "localBrokerSearchMode", "fixStatusSearchMode", "rejectionReasonSearchMode"] as const) {
     next[key] = next[key] === "in" || next[key] === "exclude" ? next[key] : "contains";
   }
   for (const key of ["quantityMode", "executedQuantityMode", "priceMode"] as const) {
@@ -283,6 +295,10 @@ function toQueryParams(filters: OrdersFilters): OrdersQueryParams {
     orderSideMode: filters.orderSideMode,
     account: filters.account || undefined,
     accountMode: filters.accountMode,
+    clientName: filters.clientName || undefined,
+    clientNameMode: filters.clientNameMode,
+    internationalBrokerSearch: filters.internationalBrokerSearch || undefined,
+    internationalBrokerSearchMode: filters.internationalBrokerSearchMode,
     securityId: filters.securityId || undefined,
     securitySearch: filters.securitySearch || undefined,
     securitySearchMode: filters.securitySearchMode,
@@ -703,8 +719,8 @@ export function OrdersPage() {
 
   const columns = useMemo<ColumnDef<OrderRow>[]>(
     () => [
-      {key:"clientName",label:"End client",render:row=><OrderIdentity id={row.clientId} name={row.clientName} kind="Client"/>},
-      {key:"internationalBrokerName",label:"International broker",render:row=><OrderIdentity id={row.internationalBrokerId} name={row.internationalBrokerName} kind="IB"/>},
+      {key:"clientName",label:"End client",filter:<OrderColumnFilter label="End client" mode={draft.clientNameMode} options={TEXT_FILTER_OPTIONS} onModeChange={mode=>setDraft(current=>({...current,clientNameMode:mode as OrderTextFilterMode}))}><input className="order-column-filter" aria-label="Filter by end client" value={draft.clientName} onChange={event=>setDraft(current=>({...current,clientName:event.target.value}))} placeholder="Client name"/></OrderColumnFilter>,render:row=><OrderIdentity id={row.clientId} name={row.clientName} kind="Client"/>,sortAccessor:row=>row.clientName},
+      {key:"internationalBrokerName",label:"International broker",filter:<OrderColumnFilter label="International broker" mode={draft.internationalBrokerSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={mode=>setDraft(current=>({...current,internationalBrokerSearchMode:mode as OrderTextFilterMode}))}><input className="order-column-filter" aria-label="Filter by international broker" value={draft.internationalBrokerSearch} onChange={event=>setDraft(current=>({...current,internationalBrokerSearch:event.target.value}))} placeholder="IB name"/></OrderColumnFilter>,render:row=><OrderIdentity id={row.internationalBrokerId} name={row.internationalBrokerName} kind="IB"/>,sortAccessor:row=>row.internationalBrokerName??''},
       {key:"adviserName",label:"Adviser",render:row=>row.adviserName||"—"},
       {
         key: "orderId",
@@ -884,13 +900,12 @@ export function OrdersPage() {
         key: "broker",
         label: "B2B broker",
         filter: (
-          <OrderColumnFilter label="B2B broker" mode={draft.b2bBrokerSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, b2bBrokerSearchMode: mode as OrderTextFilterMode }))}><input
+          <OrderColumnFilter label="B2B broker" mode={draft.b2bBrokerSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, b2bBrokerSearchMode: mode as OrderTextFilterMode }))}><PortalSelect
             className="order-column-filter"
             aria-label="Filter by B2B broker"
             value={draft.b2bBrokerSearch}
             onChange={(event) => setDraft((current) => ({ ...current, b2bBrokerSearch: event.target.value }))}
-            placeholder={draft.b2bBrokerSearchMode === "in" ? "Brokers: A, B" : "Broker"}
-          /></OrderColumnFilter>
+          ><option value="">All brokers</option>{brokerOptions.map(broker=><option key={broker.b2bBrokerId} value={broker.code}>{broker.code}</option>)}</PortalSelect></OrderColumnFilter>
         ),
         monospace: true,
         render: (row) => row.b2bBroker,
@@ -929,13 +944,16 @@ export function OrdersPage() {
         render: (row) => (
           <div className="order-status-cell">
             <Badge tone={toneForStatus(row.orderStatus)}>{row.orderStatus}</Badge>
-            <span>{row.fixStatus}</span>
           </div>
         ),
         sortAccessor: (row) => row.orderStatus,
       },
+      {key:"fixStatus",label:"FIX status",filter:<OrderColumnFilter label="FIX status" mode={draft.fixStatusSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={mode=>setDraft(current=>({...current,fixStatusSearchMode:mode as OrderTextFilterMode}))}><input className="order-column-filter" aria-label="Filter by FIX status" value={draft.fixStatusSearch} onChange={event=>setDraft(current=>({...current,fixStatusSearch:event.target.value}))} placeholder="FIX status"/></OrderColumnFilter>,render:row=><Badge tone={toneForStatus(row.fixStatus)}>{row.fixStatus}</Badge>,sortAccessor:row=>row.fixStatus},
+      {key:"rejectReason",label:"Rejection reason",render:row=>row.rejectReason||"—",sortAccessor:row=>row.rejectReason??''},
+      {key:"isin",label:"ISIN",render:row=>row.isin||"—",sortAccessor:row=>row.isin??'',monospace:true},
+      {key:"exchangeSymbol",label:"Exchange symbol",render:row=>row.exchangeSymbol||"—",sortAccessor:row=>row.exchangeSymbol??'',monospace:true},
     ],
-    [draft, expandedRowId, scope],
+    [brokerOptions, draft, expandedRowId, scope],
   );
 
   const orderColumnView = useMonitoringColumns(columns.map(column => column.key), columnUser?.id, 'orders');
@@ -1140,6 +1158,8 @@ export function OrdersPage() {
               <span>Request account</span>
               <input value={draft.account} onChange={(event) => setDraft({ ...draft, account: event.target.value })} placeholder="Account code" />
             </label>
+            <label className="orders-filter-field"><span>End client</span><input value={draft.clientName} onChange={event=>setDraft({...draft,clientName:event.target.value})} placeholder="Client name"/></label>
+            <label className="orders-filter-field"><span>International broker</span><input value={draft.internationalBrokerSearch} onChange={event=>setDraft({...draft,internationalBrokerSearch:event.target.value})} placeholder="International broker"/></label>
             <label className="orders-filter-field">
               <span>Local broker</span>
               <input value={draft.localBrokerSearch} onChange={(event) => setDraft({ ...draft, localBrokerSearch: event.target.value })} placeholder="Local broker code" />

@@ -103,7 +103,7 @@ export function FixParserPage() {
   const heartbeatCount = useMemo(() => messages.filter((message) => message.messageType === "0" || message.messageType === "U0109").length, [messages]);
 
   const filtered = useMemo(() => {
-    const needle = search.trim().toLocaleLowerCase();
+    const needles = search.split(/[\n,;]+/).map(value=>value.trim().toLocaleLowerCase()).filter(Boolean);
     const wantedTag = tag.trim();
     const wantedTagValue = tagValue.trim().toLocaleLowerCase();
     return messages.filter((message) => {
@@ -114,7 +114,8 @@ export function FixParserPage() {
       if (sender !== "all" && message.senderCompId !== sender) return false;
       if (target !== "all" && message.targetCompId !== target) return false;
       if (onBehalfOf && getFixTagValue(message.raw,"115") !== onBehalfOf) return false;
-      if (needle && ![message.raw, message.clOrdId, message.origClOrdId, message.senderCompId, message.targetCompId, message.symbol, message.account, message.orderId, message.text, message.messageTypeName].some((value) => value.toLocaleLowerCase().includes(needle))&&!brokerDirectory.matches(getFixTagValue(message.raw,'115')||getFixTagValue(message.raw,'128'),needle)) return false;
+      const searchable=[message.raw, message.clOrdId, message.origClOrdId, message.senderCompId, message.targetCompId, message.symbol, message.account, message.orderId, message.text, message.messageTypeName];
+      if (needles.length&&!needles.some(needle=>searchable.some(value=>value.toLocaleLowerCase().includes(needle))||brokerDirectory.matches(getFixTagValue(message.raw,'115')||getFixTagValue(message.raw,'128'),needle))) return false;
       if (wantedTag) {
         const actual = getFixTagValue(message.raw, wantedTag);
         if (!actual || (wantedTagValue && !actual.toLocaleLowerCase().includes(wantedTagValue))) return false;
@@ -302,7 +303,7 @@ export function FixParserPage() {
               <section className="fix-message-browser">
 <OperationsFilters label="Message filters" count={filtered.length} active={describeActiveFilters({search,file:fileFilter,direction,messageType,sender,target,onBehalfOf,tag,tagValue:tag?tagValue:""},{search:"Search",file:"File",direction:"Direction",messageType:"Message",sender:"Sender",target:"Target",onBehalfOf:"Tag 115",tag:"FIX tag",tagValue:"Tag value"})} onReset={resetFilters}>
                 <div className="fix-filter-bar">
-                  <label className="fix-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search ClOrdID, symbol, account, text, or raw FIX…" /></label>
+                  <label className="fix-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search one or more values, separated by comma…" title="Separate multiple ClOrdIDs, symbols, accounts or FIX values with commas or semicolons. A message matching any value is shown." /></label>
                   <label><span>File</span><PortalSelect value={fileFilter} onChange={(event) => { setFileFilter(event.target.value); setPage(1); }}><option value="all">All files</option>{files.map((file) => <option key={file.fileName} value={file.fileName}>{file.fileName}</option>)}</PortalSelect></label>
                   <label><span>Direction</span><PortalSelect value={direction} onChange={(event) => { setDirection(event.target.value as FixDirection | "ALL"); setPage(1); }}><option value="ALL">IN + OUT</option><option value="IN">IN</option><option value="OUT">OUT</option><option value="UNKNOWN">Unknown</option></PortalSelect></label>
                   <label><span>Message type</span><PortalSelect value={messageType} onChange={(event) => { setMessageType(event.target.value); setPage(1); }}><option value="all">All types</option>{messageTypes.map((type) => <option key={type} value={type}>{type} · {messages.find((message) => message.messageType === type)?.messageTypeName}</option>)}</PortalSelect></label>

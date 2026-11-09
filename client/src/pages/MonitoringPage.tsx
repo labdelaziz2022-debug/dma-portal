@@ -185,7 +185,7 @@ export function MonitoringPage() {
         <div><strong>{cards.length}</strong><span>Cards watched</span></div>
       </section>
 
-      <section className="monitor-api-section" aria-label="API monitoring"><h2>API monitoring</h2><p>Live API cards use the same visual state and alert experience as the other monitors.</p><div className="monitor-api-grid"><ApiRejectedOrdersCard/><ApiMonitorCards/></div></section>
+      <section className="monitor-api-section" aria-label="API monitoring"><h2>API monitoring</h2><p>Additional API-backed cards use the same live monitoring experience.</p><div className="monitor-api-grid"><ApiMonitorCards/></div></section>
 
       {!compact&&<MonitoringColumnEditor view={columnView} />}
       <p className="monitor-live-status" role="status">{pollingError ? "Updates disconnected — retrying automatically" : "Live alert checks every 4 seconds"} · {cards.filter(card => card.monitoringEnabled).length}/{cards.length} monitors enabled · Card schedules use UTC</p>
@@ -208,6 +208,7 @@ export function MonitoringPage() {
       </details>
 <button className="btn btn--secondary" aria-pressed={arranging} onClick={()=>setArranging(value=>!value)}>{arranging?"Done arranging":"Arrange cards"}</button>{arranging&&<><small>Drag cards or use arrows to reorder</small><button className="btn btn--ghost" onClick={()=>persistOrder([])}>Reset order</button></>}<div className="monitor-layout-switch" role="group" aria-label="Card layout"><button type="button" aria-pressed={compact} onClick={() => changeLayout(true)}>Compact</button><button type="button" aria-pressed={!compact} onClick={() => changeLayout(false)}>Expanded</button></div></div>
       <section className={`monitor-alert-grid${compact ? " monitor-alert-grid--compact" : ""}`} aria-label="Monitoring cards">
+        <ApiRejectedOrdersCard/>
         {filteredCards.map((card) => {
           const cardEvents = eventsByCard.get(card.id) ?? [];
           const event = newestEvent(cardEvents);

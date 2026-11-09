@@ -13,14 +13,15 @@ export function ApiRejectedOrdersCard(){
  const {user}=useAuth(),{apiRejections:report,apiRejectionsLoading,apiRejectionsError,apiRejectionPendingCount,acknowledgeApiRejections,refreshApiRejections}=useMonitoringAlerts(),[params,setParams]=useSearchParams(),[open,setOpen]=useState(()=>params.get('apiRejectedOrders')==='1'),[search,setSearch]=useState(''),[page,setPage]=useState(0),dialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{if(params.get('apiRejectedOrders')==='1')setOpen(true);},[params]);
  useEffect(()=>{if(open&&!dialog.current?.open)dialog.current?.showModal();else if(!open&&dialog.current?.open)dialog.current?.close();},[open]);
- const close=()=>{setOpen(false);if(params.has('apiRejectedOrders')){const next=new URLSearchParams(params);next.delete('apiRejectedOrders');setParams(next,{replace:true});}},rows=(report?.data??[]).filter(row=>`${row.b2BBrokerCode} ${row.bloombergCode} ${row.ricCode} ${row.isinCode} ${row.rejectionReason} ${row.accountCode} ${row.clientName??''} ${row.orderID}`.toLowerCase().includes(search.toLowerCase())||brokerDirectory.matches(row.b2BBrokerCode,search));
+ const close=()=>{setOpen(false);if(params.has('apiRejectedOrders')){const next=new URLSearchParams(params);next.delete('apiRejectedOrders');setParams(next,{replace:true});}},rows=(report?.data??[]).filter(row=>`${row.b2BBrokerCode} ${row.bloombergCode} ${row.ricCode} ${row.isinCode} ${row.rejectionReason} ${row.accountCode} ${row.clientName??''} ${row.orderID}`.toLowerCase().includes(search.toLowerCase())||brokerDirectory.matches(row.b2BBrokerCode,search)).sort((a,b)=>Date.parse(b.orderDateTime)-Date.parse(a.orderDateTime));
+ const ordersPath=(row:ApiRejection)=>{const query=new URLSearchParams({source:'today',orderId:String(row.orderID),orderIdMode:'in'});if(row.rejectionReason){query.set('rejectionReasonSearch',row.rejectionReason);query.set('rejectionReasonSearchMode','in');}return `/orders?${query}`;};
  const rejectedColumns:ColumnDef<ApiRejection>[]=[
   {key:'order',label:'Order',render:row=><Link to={`/orders/${row.orderID}/journey?source=today`}>{row.orderID}</Link>,sortAccessor:row=>row.orderID},
   {key:'broker',label:'Broker',render:row=>brokerDirectory.label(row.b2BBrokerCode),sortAccessor:row=>row.b2BBrokerCode},
   {key:'account',label:'Account',render:row=>row.accountCode,sortAccessor:row=>row.accountCode},
   {key:'client',label:'End client',render:row=>row.clientName??'—',sortAccessor:row=>row.clientName??''},
   {key:'bloomberg',label:'Bloomberg',render:row=>row.bloombergCode||row.ricCode||row.isinCode,sortAccessor:row=>row.bloombergCode||row.ricCode||row.isinCode},
-  {key:'reason',label:'Reason',render:row=>row.rejectionReason,sortAccessor:row=>row.rejectionReason},
+  {key:'reason',label:'Reason',render:row=><><span>{row.rejectionReason}</span><Link className="monitor-orders-link" to={ordersPath(row)}>Matching DMA order ↗</Link></>,sortAccessor:row=>row.rejectionReason},
   {key:'quantity',label:'Quantity',render:row=>row.quantity.toLocaleString(),sortAccessor:row=>row.quantity,align:'right'},
   {key:'price',label:'Price',render:row=>row.price,sortAccessor:row=>row.price,align:'right'},
   {key:'time',label:'Time',render:row=>row.orderDateTime,sortAccessor:row=>row.orderDateTime},

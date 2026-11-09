@@ -36,6 +36,7 @@ export function AlertBell() {
  const count=groups.length+reminders.length+breaches.length+(codePending?1:0)+(apiRejectionPendingCount?1:0);
  const go=(path:string)=>{setOpen(false);navigate(path);};
  return <div className="alert-bell" ref={wrapper}>
+  {apiRejectionPendingCount>0&&<button type="button" className="alert-bell__rejections" aria-label={`${apiRejectionPendingCount} unacknowledged API rejections`} title="Open unacknowledged rejected orders" onClick={()=>go('/monitoring?apiRejectedOrders=1')}><span aria-hidden="true">!</span><b>{apiRejectionPendingCount}</b></button>}
   <button type="button" className={`alert-bell__btn${count&&notifyPrefs.bellFlash?' alert-bell__btn--flashing':''}`} aria-label={`${count} notifications`} aria-expanded={open} onClick={()=>setOpen(!open)}><span aria-hidden="true">🔔</span>{count>0&&<span className="alert-bell__badge">{count}</span>}</button>
   {open&&<div className="alert-bell__dropdown">
    <header className="notification-inbox-header"><div><strong>Work inbox</strong><small>{count} item{count===1?'':'s'} need attention</small></div>{user?.role==='admin'&&<button type="button" className="portal-text-link" onClick={()=>go('/access-control?section=monitoring')}>Rules</button>}</header>

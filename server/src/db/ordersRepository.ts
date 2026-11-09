@@ -28,6 +28,10 @@ export interface OrdersSqlFilters {
   orderSideMode?: OrderSelectFilterMode;
   account?: string;
   accountMode?: OrderTextFilterMode;
+  clientName?: string;
+  clientNameMode?: OrderTextFilterMode;
+  internationalBrokerSearch?: string;
+  internationalBrokerSearchMode?: OrderTextFilterMode;
   securityId?: number;
   securitySearch?: string;
   securitySearchMode?: OrderTextFilterMode;
@@ -320,6 +324,8 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
     predicates.push(codeSearch?'b.Code LIKE @BrokerIdentitySearch':`(b.Code LIKE @BrokerIdentitySearch OR ${brokerNameSearch('b.Code','@BrokerIdentitySearch')})`);
   }else addTextFilter('b.Code', filters.b2bBrokerSearch, filters.b2bBrokerSearchMode, 'B2BBrokerFilter');
   addTextFilter('localBroker.Code', filters.localBrokerSearch, filters.localBrokerSearchMode, 'LocalBrokerFilter');
+  addTextFilter('etClient.clientName', filters.clientName, filters.clientNameMode, 'EndClientFilter');
+  addTextFilter('etBroker.internationalBrokerName', filters.internationalBrokerSearch, filters.internationalBrokerSearchMode, 'InternationalBrokerFilter');
   addTextFilter('f.NameE', filters.fixStatusSearch, filters.fixStatusSearchMode, 'FixStatusFilter');
   addTextFilter('o.RejectReason', filters.rejectionReasonSearch, filters.rejectionReasonSearchMode, 'RejectReasonFilter');
   if (filters.executionState === 'unexecuted') predicates.push('ISNULL(executions.executedQuantity, 0) = 0');

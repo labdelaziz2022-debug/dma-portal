@@ -193,6 +193,9 @@ export interface OrdersQueryParams {
   account?: string;
   accountMode?: OrderTextFilterMode;
   clientName?: string;
+  clientNameMode?: OrderTextFilterMode;
+  internationalBrokerSearch?: string;
+  internationalBrokerSearchMode?: OrderTextFilterMode;
   securityId?: string;
   securitySearch?: string;
   securitySearchMode?: OrderTextFilterMode;

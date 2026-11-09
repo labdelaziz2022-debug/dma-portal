@@ -56,6 +56,9 @@ interface OrderFilters {
   account?: unknown;
   accountMode?: unknown;
   clientName?: unknown;
+  clientNameMode?: unknown;
+  internationalBrokerSearch?: unknown;
+  internationalBrokerSearchMode?: unknown;
   securityId?: unknown;
   securitySearch?: unknown;
   securitySearchMode?: unknown;
@@ -199,6 +202,10 @@ function toSqlFilters(
     orderSideMode: selectFilterMode(query.orderSideMode),
     account: stringOrUndefined(query.account),
     accountMode: textFilterMode(query.accountMode),
+    clientName: stringOrUndefined(query.clientName),
+    clientNameMode: textFilterMode(query.clientNameMode),
+    internationalBrokerSearch: stringOrUndefined(query.internationalBrokerSearch),
+    internationalBrokerSearchMode: textFilterMode(query.internationalBrokerSearchMode),
     securityId: toIntOrUndefined(query.securityId),
     securitySearch: stringOrUndefined(query.securitySearch),
     securitySearchMode: textFilterMode(query.securitySearchMode),
@@ -248,6 +255,7 @@ function filterMockOrders(
   const ib = toIntOrUndefined(query.ib);
   const account = stringOrUndefined(query.account);
   const clientName = stringOrUndefined(query.clientName)?.toLowerCase();
+  const internationalBrokerSearch = stringOrUndefined(query.internationalBrokerSearch)?.toLowerCase();
   const securitySearch = stringOrUndefined(query.securitySearch);
   const status = stringOrUndefined(query.status);
   const clientListScope = stringOrUndefined(query.clientListScope);
@@ -287,7 +295,8 @@ function filterMockOrders(
   if (orderSideId !== undefined) rows = rows.filter((order) => (order.orderSideId === orderSideId) !== (orderSideMode === 'exclude'));
   if (ib !== undefined) rows = rows.filter((order) => order.ib === ib);
   if (account) rows = rows.filter((order) => matchesTextFilter(order.account, account, accountMode));
-  if (clientName) rows = rows.filter((order) => order.clientName.toLowerCase().includes(clientName));
+  if (clientName) rows = rows.filter((order) => matchesTextFilter(order.clientName, clientName, textFilterMode(query.clientNameMode)));
+  if (internationalBrokerSearch) rows = rows.filter((order) => matchesTextFilter(`IB ${order.ib}`,internationalBrokerSearch,textFilterMode(query.internationalBrokerSearchMode)));
   const securityId = toIntOrUndefined(query.securityId);
   if (securityId !== undefined) rows = rows.filter((order) => order.securityId === securityId);
   if (securitySearch) {
@@ -348,6 +357,9 @@ function toMockGridRow(order: Order): SqlOrderRow {
     localBrokerCode: null,
     account: order.account,
     clientName: order.clientName,
+    internationalBrokerId:order.ib,
+    internationalBrokerName:`IB ${order.ib}`,
+    adviserName:null,
     market: order.market,
     stock: order.stock,
     quantity: order.quantity,
