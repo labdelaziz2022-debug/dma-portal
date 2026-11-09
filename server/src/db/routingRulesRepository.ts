@@ -4,9 +4,9 @@ import { AppError, badRequest } from '../lib/errors';
 import { markets as knownMarkets } from '../mockData/reference';
 
 const tables = { RorIn: 'OrderRouter_RorIn', BlpIn: 'OrderRouter_BlpIn', FdsIn: 'OrderRouter_FdsIn' } as const;
-// Routing maintenance is enabled by default; deployments can explicitly disable it.
+// Live SQL maintenance is disabled unless the deployment explicitly enables it.
 export function routingWritesEnabled(): boolean {
-  return process.env.ROUTING_WRITES_ENABLED === undefined || process.env.ROUTING_WRITES_ENABLED === 'true';
+  return process.env.SQL_UPDATES_ENABLED === 'true' && process.env.ROUTING_WRITES_ENABLED !== 'false';
 }
 export type RoutingRouter = keyof typeof tables;
 export interface RoutingRule { brokerCode: string; marketCode: string; securityCode: string; handleInstruction: number; targetSystemId: number; accountCode: string }

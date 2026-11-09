@@ -6,7 +6,7 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  const transaction={begin:async level=>assert.equal(typeof level,'number'),request,commit:async()=>committed++,rollback:async()=>rolledBack++};
  const repository=load('server/src/db/routingRulesRepository.ts',{'./sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request,transaction:()=>transaction})}});
  const previousFlag=process.env.ROUTING_WRITES_ENABLED;delete process.env.ROUTING_WRITES_ENABLED;
- assert.equal(repository.routingWritesEnabled(),true);process.env.ROUTING_WRITES_ENABLED='false';assert.equal(repository.routingWritesEnabled(),false);process.env.ROUTING_WRITES_ENABLED='true';assert.equal(repository.routingWritesEnabled(),true);
+ assert.equal(repository.routingWritesEnabled(),false);process.env.SQL_UPDATES_ENABLED='true';process.env.ROUTING_WRITES_ENABLED='false';assert.equal(repository.routingWritesEnabled(),false);process.env.ROUTING_WRITES_ENABLED='true';assert.equal(repository.routingWritesEnabled(),true);delete process.env.SQL_UPDATES_ENABLED;
  if(previousFlag===undefined)delete process.env.ROUTING_WRITES_ENABLED;else process.env.ROUTING_WRITES_ENABLED=previousFlag;
  assert.equal(repository.routerForHub(4010),'RorIn');assert.equal(repository.routerForHub(9),'BlpIn');assert.equal(repository.routerForHub(10),'FdsIn');assert.throws(()=>repository.routerForHub(999));assert.throws(()=>repository.routerDatabase('RorIn; DROP TABLE x'));
  const rule={brokerCode:'ABC',marketCode:'EG',securityCode:'-1',accountCode:'-1',targetSystemId:3,handleInstruction:2};

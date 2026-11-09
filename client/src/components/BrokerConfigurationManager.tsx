@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { canAccessScreen } from '../lib/permissions';
 import { DataTable, type ColumnDef } from './DataTable';
 import './BrokerConfigurationManager.css';
+import {sqlUpdateControlsVisible} from '../lib/sqlUpdates';
 
 interface Field {name:string;label:string;kind:'id'|'text'|'decimal'|'boolean';lookup?:string}
 interface Row {values:Record<string,string>;revision:string}
@@ -13,7 +14,7 @@ interface View {label:string;fields:Field[];singleton:boolean;writesEnabled:bool
 export function BrokerConfigurationManager({brokerId,brokerCode,section,label}:{brokerId:string;brokerCode:string;section:string;label:string}){
   const {user}=useAuth();
   const [open,setOpen]=useState(false);
-  const allowed=!!user&&(user.role==='admin'||user.isSuperAdmin)&&canAccessScreen(user.role,'access-control');
+  const allowed=sqlUpdateControlsVisible&&!!user&&(user.role==='admin'||user.isSuperAdmin)&&canAccessScreen(user.role,'access-control');
   if(!allowed)return null;
   return <><button type="button" className="btn btn--secondary" onClick={()=>setOpen(true)}>{label}</button>{open&&<Editor key={`${brokerId}:${section}`} brokerId={brokerId} brokerCode={brokerCode} section={section} close={()=>setOpen(false)}/>}</>;
 }

@@ -137,7 +137,7 @@ export function LocalBrokersPage() {
       ),
     },
   ], []);
-  const tableColumns:ColumnDef<LocalBrokerMarketRow>[] = [...columns.filter(column=>!['routing','codeTypes'].includes(column.key)),...isAdmin?[{key:'actions',label:'Manage',render:(row:LocalBrokerMarketRow)=><div className="local-broker-manage" onClick={event=>event.stopPropagation()} onKeyDown={event=>event.stopPropagation()}><details><summary className="btn btn--secondary">Manage rule ▾</summary><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'default',row})}>{row.isDefault?'Replace default':'Set as market default'}</button><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'create',row})}>Insert B2B mapping</button>{row.b2bBrokerId&&Number(row.b2bBrokerId)>0?<><button type="button" className="btn btn--secondary" disabled={!canEdit} onClick={()=>setEditor({action:'update',row})}>Edit mapping</button><button type="button" className="btn btn--ghost" disabled={!canEdit} onClick={()=>setEditor({action:'delete',row})}>Delete mapping</button></>:<Badge tone="neutral">Protected market-wide rule</Badge>}</details></div>}]:[]];
+  const tableColumns:ColumnDef<LocalBrokerMarketRow>[] = [...columns.filter(column=>!['routing','codeTypes'].includes(column.key)),...canEdit?[{key:'actions',label:'Manage',render:(row:LocalBrokerMarketRow)=><div className="local-broker-manage" onClick={event=>event.stopPropagation()} onKeyDown={event=>event.stopPropagation()}><details><summary className="btn btn--secondary">Manage rule ▾</summary><button type="button" className="btn btn--secondary" onClick={()=>setEditor({action:'default',row})}>{row.isDefault?'Replace default':'Set as market default'}</button><button type="button" className="btn btn--secondary" onClick={()=>setEditor({action:'create',row})}>Insert B2B mapping</button>{row.b2bBrokerId&&Number(row.b2bBrokerId)>0?<><button type="button" className="btn btn--secondary" onClick={()=>setEditor({action:'update',row})}>Edit mapping</button><button type="button" className="btn btn--ghost" onClick={()=>setEditor({action:'delete',row})}>Delete mapping</button></>:<Badge tone="neutral">Protected market-wide rule</Badge>}</details></div>}]:[]];
 
   async function refreshFromDatabase() {
     setIsRefreshing(true);
@@ -171,7 +171,7 @@ export function LocalBrokersPage() {
         onRefresh={() => void refreshFromDatabase()}
       />
 
-      <div className="operations-result-actions routing-page-links"><OperationsExport rows={filteredRows} filename="dma-localbrokers.csv" />{isAdmin&&<button className="btn btn--primary" disabled={!canEdit} onClick={()=>setEditor({action:'create'})}>Add B2B assignment</button>}</div>
+      <div className="operations-result-actions routing-page-links"><OperationsExport rows={filteredRows} filename="dma-localbrokers.csv" />{canEdit&&<button className="btn btn--primary" onClick={()=>setEditor({action:'create'})}>Add B2B assignment</button>}</div>
       {notice&&<p role="status" className="local-broker-success">{notice}</p>}
       {referenceQuery.error&&<ErrorBanner message="Broker choices could not be loaded. Database changes are unavailable." onRetry={()=>void referenceQuery.refetch()}/>}
       {isAdmin&&reference&&!reference.writesEnabled&&<p className="routing-notice">Database writes are disabled on the compatibility service.</p>}
