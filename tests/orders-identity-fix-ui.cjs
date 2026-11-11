@@ -20,6 +20,10 @@ fix=render(React.createElement(OrderApiFixMessages,props));assert(!fix.includes(
 fix=render(React.createElement(OrderApiFixMessages,{...props,source:'historical'}));assert(fix.includes('current-day orders'));assert(!fix.includes('Select FIX message'));
 console.log('Passed: ID above name, escaped labels, FIX journey timeline/health/differences, permission restrictions and historical empty state.');
 const fs=require('node:fs');
+const ordersPage=fs.readFileSync('client/src/pages/OrdersPage.tsx','utf8'),portalCss=fs.readFileSync('client/src/PortalPremium.css','utf8');
+assert(ordersPage.includes('portal-order-workspace'));assert(ordersPage.includes('Complete order details, executions and FIX message journey'));
+assert(portalCss.includes('.portal-order-drawer{position:fixed;inset:0;margin:0;width:100vw;height:100dvh'));
+assert(portalCss.includes('grid-template-columns:minmax(330px,.62fr) minmax(700px,1.8fr)'));
 const compatibility=fs.readFileSync('server/src/routes/orders.ts','utf8');
 assert(compatibility.includes('clientId:user.entitlements.canRevealNin?row.clientId:null'));
 const nativeSql=fs.readFileSync('backend/DmaPortal.Api/Sql/Orders.sql','utf8');

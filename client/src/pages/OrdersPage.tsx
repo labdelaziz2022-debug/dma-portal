@@ -546,7 +546,7 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
 function OrderDetailsDrawer({order,source,onClose}:{order:OrderRow|undefined;source:OrdersFilters["source"];onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{if(order&&!dialog.current?.open)dialog.current?.showModal();else if(!order&&dialog.current?.open)dialog.current?.close();},[order]);
- return <dialog ref={dialog} className="portal-order-drawer" aria-label="Order details" onCancel={onClose} onClose={onClose}><div className="portal-order-drawer__toolbar"><strong>Order details</strong><button type="button" className="btn btn--secondary" onClick={onClose}>Close details</button></div>{order&&<OrderExecutionPanel order={order} source={source}/>}</dialog>;
+ return <dialog ref={dialog} className="portal-order-drawer portal-order-workspace" aria-label={order?`Full-screen details for order ${order.orderId}`:'Order details'} onCancel={onClose} onClose={onClose}><div className="portal-order-drawer__toolbar"><div><span>DMA ORDER WORKSPACE</span><strong>{order?`Order #${order.orderId}`:'Order details'}</strong><small>Complete order details, executions and FIX message journey</small></div><div><kbd>Esc</kbd><button type="button" className="btn btn--secondary" onClick={onClose} aria-label="Close full-screen order details">Close details</button></div></div>{order&&<OrderExecutionPanel order={order} source={source}/>}</dialog>;
 }
 
 export function OrdersPage() {
