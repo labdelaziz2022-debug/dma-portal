@@ -16,7 +16,7 @@ import { monitoringRejectionLabel } from "../lib/monitoringEvent";
 import { useAuth } from "./AuthContext";
 import { openNotificationRoute } from "../lib/notificationClick";
 import { useAlertsStore } from "./AlertsContext";
-import { fetchApiRejections, type ApiRejectionsReport } from "../api/screens/portalApis";
+import { fetchApiRejections, type ApiRejection, type ApiRejectionsReport } from "../api/screens/portalApis";
 
 interface MonitoringAlertsContextValue {
   cards: MonitoringCardSnapshot[];
@@ -31,6 +31,7 @@ interface MonitoringAlertsContextValue {
   apiRejectionsLoading: boolean;
   apiRejectionsError: boolean;
   apiRejectionPendingCount: number;
+  apiRejectionPendingRows: ApiRejection[];
   acknowledgeApiRejections: () => void;
   refreshApiRejections: () => Promise<void>;
   acknowledge: (cardId: string, eventId?: string) => Promise<void>;
@@ -97,7 +98,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
   const apiRejectionsQuery=useQuery({
     queryKey:['api-rejected-orders',user?.id,user?.role,user?.desks,user?.canRevealNin],
     queryFn:({signal})=>fetchApiRejections(signal),enabled:hasAccess,
-    refetchInterval:hasAccess?30_000:false,refetchIntervalInBackground:false,retry:false,staleTime:5_000,
+    refetchInterval:hasAccess?3_000:false,refetchIntervalInBackground:true,retry:false,staleTime:1_000,
   });
   useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(`${API_ACK_KEY}:${user?.id}:${cairoDay()}`)??'[]');setApiAcknowledgedIds(new Set(Array.isArray(saved)?saved.filter(Number.isSafeInteger):[]));}catch{setApiAcknowledgedIds(new Set());}},[user?.id]);
   const apiPendingRows=useMemo(()=>apiRejectionsQuery.data?.data.filter(row=>!apiAcknowledgedIds.has(row.dmaServiceMessageID))??[],[apiRejectionsQuery.data?.data,apiAcknowledgedIds]);
@@ -208,6 +209,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
         apiRejectionsLoading:apiRejectionsQuery.isPending||apiRejectionsQuery.isFetching,
         apiRejectionsError:apiRejectionsQuery.isError,
         apiRejectionPendingCount:apiPendingRows.length,
+        apiRejectionPendingRows:apiPendingRows,
         acknowledgeApiRejections,
         refreshApiRejections:async()=>{await apiRejectionsQuery.refetch();},
         acknowledge,

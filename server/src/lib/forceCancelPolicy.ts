@@ -2,6 +2,12 @@ import {badRequest,forbidden} from './errors';
 /** Non-configurable cancellation exclusion; enforced before every preview/dispatch. */
 export const FORCE_CANCEL_EXCLUDED_BROKER_ID=40333;
 export function assertForceCancelBroker(brokerId:number|null){if(brokerId===FORCE_CANCEL_EXCLUDED_BROKER_ID)throw forbidden('B2B broker 40333 is excluded from force cancellation.');}
+export function forceCancelActiveOnly(value:unknown,selectionMode:unknown):boolean{
+ if(selectionMode==='single'||selectionMode==='selected')return false;
+ if(value===undefined||value===''||value==='active')return true;
+ if(value==='all')return false;
+ throw badRequest('Choose Active orders or All orders.');
+}
 export function forceCancelOrderFilter(value:unknown,selectionMode:unknown):number|null{
  if(selectionMode!==undefined&&selectionMode!=='batch'&&selectionMode!=='single'&&selectionMode!=='selected')throw badRequest('Choose batch, single-order, or selected-orders cancellation.');
  if(value===undefined||value===''){if(selectionMode==='single')throw badRequest('Enter an exact order ID for single-order cancellation.');return null;}

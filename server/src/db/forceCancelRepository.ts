@@ -33,15 +33,15 @@ const eligibleFrom=`    FROM dma.Orders o
       FROM DMA.SecurityCodes sc WHERE sc.SecurityID=o.SecurityID AND sc.SecurityCodeTypeID IN (2,4,8,10)
       GROUP BY sc.SecurityID HAVING COUNT(DISTINCT sc.SecurityCodeTypeID)=4
     ) codes`;
-function eligibleWhere(excludeSaudi:boolean){return `o.B2BBrokerID<>@ExcludedBroker AND os.NameE=N'Active' AND ISNULL(ex.executedQuantity,0)<>o.Quantity ${excludeSaudi?'AND s.MarketID<>14':''}`;}
-export async function forceCancelReference(excludeSaudi:boolean){
+function eligibleWhere(excludeSaudi:boolean,activeOnly:boolean){return `o.B2BBrokerID<>@ExcludedBroker ${activeOnly?"AND os.NameE=N'Active'":''} AND ISNULL(ex.executedQuantity,0)<>o.Quantity ${excludeSaudi?'AND s.MarketID<>14':''}`;}
+export async function forceCancelReference(excludeSaudi:boolean,activeOnly=true){
   requireSql();const pool=await getSqlPool(ordersDatabase());
   const result=await pool.request().input('ExcludedBroker',sql.Int,FORCE_CANCEL_EXCLUDED_BROKER_ID).query<{hubId:number|null;hub:string;brokerId:number;broker:string;marketId:number;securityId:string;bloomberg:string;orderCount:number}>(`
     SELECT TOP (50001) b.B2BHubID AS hubId,COALESCE(h.Name,N'Unassigned hub') AS hub,
       b.B2BBrokerID AS brokerId,b.Code AS broker,s.MarketID AS marketId,CONVERT(varchar(30),s.SecurityID) AS securityId,codes.bloomberg,COUNT_BIG(*) AS orderCount
     ${eligibleFrom}
     LEFT JOIN DMA.B2BHubs h ON h.B2BHubID=b.B2BHubID
-    WHERE ${eligibleWhere(excludeSaudi)}
+    WHERE ${eligibleWhere(excludeSaudi,activeOnly)}
     GROUP BY b.B2BHubID,h.Name,b.B2BBrokerID,b.Code,s.MarketID,s.SecurityID,codes.bloomberg
     ORDER BY h.Name,b.Code,s.MarketID;
   `);
@@ -53,7 +53,7 @@ export async function forceCancelReference(excludeSaudi:boolean){
     brokers:[...new Map(availability.map(row=>[row.brokerId,{id:row.brokerId,code:row.broker}])).values()],
     markets:[...new Map(availability.map(row=>[row.marketId,{id:row.marketId,name:markets.find(m=>m.marketId===row.marketId)?.name??`Market ${row.marketId}`}])).values()]};
 }
-export async function findForceCancelOrders(brokerId:number|null,marketId:number|null,excludeSaudi:boolean,hubId:number|null=null,orderId:number|null=null,securityId:number|null=null,orderIds:number[]|null=null):Promise<ForceCancelOrder[]>{
+export async function findForceCancelOrders(brokerId:number|null,marketId:number|null,excludeSaudi:boolean,hubId:number|null=null,orderId:number|null=null,securityId:number|null=null,orderIds:number[]|null=null,activeOnly=true):Promise<ForceCancelOrder[]>{
   assertForceCancelBroker(brokerId);requireSql();if(excludeSaudi&&marketId===14)throw new AppError(403,'This market is outside your order scope.');
   const pool=await getSqlPool(ordersDatabase());
   const request=pool.request().input('ExcludedBroker',sql.Int,FORCE_CANCEL_EXCLUDED_BROKER_ID).input('Security',sql.Int,securityId).input('OrderID',sql.BigInt,orderId).input('Broker',sql.Int,brokerId).input('Market',sql.Int,marketId).input('Hub',sql.Int,hubId).input('Limit',sql.Int,FORCE_CANCEL_MAX_ORDERS+1);
@@ -68,7 +68,7 @@ export async function findForceCancelOrders(brokerId:number|null,marketId:number
       codes.sedol,codes.isin,codes.exchangeSymbol,codes.bloomberg,o.NewOrderFIXMessage AS newOrderFIXMessage
     ${eligibleFrom}
     WHERE (@Broker IS NULL OR o.B2BBrokerID=@Broker) AND (@Market IS NULL OR s.MarketID=@Market)
-      AND (@Hub IS NULL OR b.B2BHubID=@Hub) AND (@OrderID IS NULL OR o.OrderID=@OrderID) AND (${selectedPredicate}) AND (@Security IS NULL OR s.SecurityID=@Security) AND ${eligibleWhere(excludeSaudi)}
+      AND (@Hub IS NULL OR b.B2BHubID=@Hub) AND (@OrderID IS NULL OR o.OrderID=@OrderID) AND (${selectedPredicate}) AND (@Security IS NULL OR s.SecurityID=@Security) AND ${eligibleWhere(excludeSaudi,activeOnly)}
     ORDER BY s.MarketID,o.OrderID DESC;
   `);
   if(result.recordset.length>FORCE_CANCEL_MAX_ORDERS)throw new AppError(422,`More than ${FORCE_CANCEL_MAX_ORDERS} eligible orders match. No partial payload was generated; a larger-batch workflow is required.`);

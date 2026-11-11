@@ -10,11 +10,20 @@ import { canAccessScreen } from '../lib/permissions';
 import { monitoringRejectionLabel } from '../lib/monitoringEvent';
 import { inQuietHours, playAlertBeep } from '../lib/alerts';
 import { fetchTaskReminders, acknowledgeTaskReminder } from '../api/screens/tasks';
+import { rejectionFixSide, rejectionOrdersPath } from '../lib/rejectionOrders';
+
+function rejectionAge(value:string,now=Date.now()):string{
+ const seconds=Math.max(0,Math.floor((now-Date.parse(value))/1000));
+ if(seconds<60)return `${seconds}s ago`;
+ const minutes=Math.floor(seconds/60);if(minutes<60)return `${minutes}m ago`;
+ const hours=Math.floor(minutes/60);if(hours<24)return `${hours}h ago`;
+ return `${Math.floor(hours/24)}d ago`;
+}
 
 export function AlertBell() {
  const navigate=useNavigate(); const client=useQueryClient();const {user}=useAuth();
  const { evaluated, notifyPrefs, setNotifyPrefs }=useAlertsStore();
- const {pendingEvents,acknowledge,mute,desktopPermission,requestDesktopPermission,apiRejectionPendingCount,acknowledgeApiRejections}=useMonitoringAlerts();
+ const {pendingEvents,acknowledge,mute,desktopPermission,requestDesktopPermission,apiRejectionPendingCount,apiRejectionPendingRows,acknowledgeApiRejections}=useMonitoringAlerts();
  const {pending:codePending,acknowledge:acknowledgeCodes,alert:codeAlert}=useAccountCodeAlerts();
  const [open,setOpen]=useState(false);const wrapper=useRef<HTMLDivElement>(null);
  const reminderQuery=useQuery({queryKey:['task-reminders',user?.id],queryFn:({signal})=>fetchTaskReminders(signal),enabled:!!user&&canAccessScreen(user.role,'tasks'),refetchInterval:10000,refetchIntervalInBackground:true});
@@ -33,17 +42,18 @@ export function AlertBell() {
  useEffect(()=>{const onClick=(event:MouseEvent)=>{if(wrapper.current&&!wrapper.current.contains(event.target as Node))setOpen(false);};if(open)document.addEventListener('mousedown',onClick);return()=>document.removeEventListener('mousedown',onClick);},[open]);
  const groups=groupMonitoringEvents(pendingEvents);
  const breaches=evaluated.filter(item=>item.alert.enabled&&item.breached);
+ const rejectionRows=useMemo(()=>apiRejectionPendingRows.slice().sort((a,b)=>Date.parse(b.orderDateTime)-Date.parse(a.orderDateTime)),[apiRejectionPendingRows]);
  const count=groups.length+reminders.length+breaches.length+(codePending?1:0)+(apiRejectionPendingCount?1:0);
  const go=(path:string)=>{setOpen(false);navigate(path);};
  return <div className="alert-bell" ref={wrapper}>
-  {apiRejectionPendingCount>0&&<button type="button" className="alert-bell__rejections" aria-label={`${apiRejectionPendingCount} unacknowledged API rejections`} title="Open unacknowledged rejected orders" onClick={()=>go('/monitoring?apiRejectedOrders=1')}><span aria-hidden="true">!</span><b>{apiRejectionPendingCount}</b></button>}
+  {apiRejectionPendingCount>0&&<button type="button" className="alert-bell__rejections" aria-label={`${apiRejectionPendingCount} unacknowledged API rejections`} aria-expanded={open} title="Show unacknowledged rejected orders" onClick={()=>setOpen(!open)}><span aria-hidden="true">!</span><b>{apiRejectionPendingCount}</b></button>}
   <button type="button" className={`alert-bell__btn${count&&notifyPrefs.bellFlash?' alert-bell__btn--flashing':''}`} aria-label={`${count} notifications`} aria-expanded={open} onClick={()=>setOpen(!open)}><span aria-hidden="true">🔔</span>{count>0&&<span className="alert-bell__badge">{count}</span>}</button>
   {open&&<div className="alert-bell__dropdown">
    <header className="notification-inbox-header"><div><strong>Work inbox</strong><small>{count} item{count===1?'':'s'} need attention</small></div>{user?.role==='admin'&&<button type="button" className="portal-text-link" onClick={()=>go('/access-control?section=monitoring')}>Rules</button>}</header>
    {reminderQuery.isError&&<p role="alert">Task follow-ups could not be loaded.</p>}
    {!count&&<p className="empty-state__message">No notifications need attention.</p>}
    {!!reminders.length&&<><h3>Task follow-ups</h3>{reminders.map(item=><article key={item.id} className="notification-inbox-item"><button type="button" className="alert-bell__monitor-link" onClick={()=>go(`/tasks?taskId=${encodeURIComponent(item.taskId)}`)}><strong>{item.title}</strong><small>{new Date(item.createdAtUtc).toLocaleString()} · {item.audience==='team'?'Team follow-up':'Your follow-up'}</small></button><button type="button" className="btn btn--secondary" disabled={reminderAck.isPending} onClick={()=>reminderAck.mutate(item.id)}>Acknowledge</button></article>)}</>}
-   {!!apiRejectionPendingCount&&<><h3>API monitoring</h3><article className="notification-inbox-item notification-inbox-item--star"><button type="button" className="alert-bell__monitor-link" onClick={()=>go('/monitoring?apiRejectedOrders=1')}><strong>★ Rejected Orders API</strong><span>{apiRejectionPendingCount} new rejection{apiRejectionPendingCount===1?'':'s'}</span><small>Sound, visual alarm and desktop notification active</small></button><button type="button" className="btn btn--secondary" onClick={acknowledgeApiRejections}>Acknowledge</button></article></>}
+   {!!apiRejectionPendingCount&&<><h3>API rejections · newest first</h3><section className="alert-bell__rejection-list" aria-label="Unacknowledged rejected orders">{rejectionRows.slice(0,20).map(row=>{const side=String(row.side??row.orderSide??rejectionFixSide(row.rejectionFIXMessage));const path=rejectionOrdersPath({...row,side},[]);const security=row.bloombergCode||row.ricCode||row.isinCode||'Unknown security';return <article key={row.dmaServiceMessageID} className="notification-inbox-item notification-inbox-item--star"><button type="button" className="alert-bell__monitor-link" disabled={!path} onClick={()=>path&&go(path)}><strong>{row.b2BBrokerCode} · {security} · {side==='1'?'Buy':side==='2'?'Sell':side||'Unknown side'}</strong><span>{row.rejectionReason}</span><small>{new Date(row.orderDateTime).toLocaleString(undefined,{timeZone:'Africa/Cairo'})} Cairo · {rejectionAge(row.orderDateTime)}</small></button></article>;})}</section><article className="notification-inbox-item notification-inbox-item--star"><button type="button" className="alert-bell__monitor-link" onClick={()=>go('/monitoring?apiRejectedOrders=1')}><strong>View all Rejected Orders API results</strong><span>{apiRejectionPendingCount} unacknowledged rejection{apiRejectionPendingCount===1?'':'s'}</span><small>Refreshes every 3 seconds</small></button><button type="button" className="btn btn--secondary" onClick={acknowledgeApiRejections}>Acknowledge all</button></article></>}
    {!!groups.length&&<><h3>Monitoring · {groups.length} issues / {pendingEvents.length} events</h3>{groups.map(group=><article key={group.key} className={`notification-inbox-item${group.critical?' notification-inbox-item--star':''}`}><button type="button" className="alert-bell__monitor-link" onClick={()=>go(`/monitoring/${encodeURIComponent(group.latest.cardId)}?event=${encodeURIComponent(group.latest.id)}`)}><strong>{group.critical?'★ ':''}{group.latest.cardTitle}</strong><span>{monitoringRejectionLabel(group.latest)}</span><small>{group.rows} new rows · {group.events.length} pending events</small></button><details><summary>Event details &amp; acknowledgements</summary>{group.events.map(event=><div key={event.id}><small>{new Date(event.createdAtUtc).toLocaleString()} · {event.newRowCount} rows{event.muted?' · Muted':''}</small><button type="button" className="btn btn--secondary" onClick={()=>void acknowledge(event.cardId,event.id)}>Acknowledge event</button></div>)}</details><button type="button" className="btn btn--ghost" onClick={()=>void mute(group.latest.cardId,'today')}>Mute sound today</button>{user?.role==='admin'&&<button type="button" className="portal-text-link" onClick={()=>go(`/access-control?monitorCardId=${encodeURIComponent(group.latest.cardId)}`)}>Edit</button>}</article>)}</>}
 
    {codePending&&codeAlert&&<article className="notification-inbox-item"><button type="button" className="alert-bell__monitor-link" onClick={()=>go('/codes?tab=coverage')}><strong>Client code coverage</strong><span>{codeAlert.duplicateGroups} duplicate groups</span></button><button type="button" className="btn btn--secondary" onClick={acknowledgeCodes}>Acknowledge</button></article>}

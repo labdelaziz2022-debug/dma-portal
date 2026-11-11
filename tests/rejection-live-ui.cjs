@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const context=fs.readFileSync('client/src/context/MonitoringAlertsContext.tsx','utf8');
+const card=fs.readFileSync('client/src/components/ApiRejectedOrdersCard.tsx','utf8');
+const bell=fs.readFileSync('client/src/components/AlertBell.tsx','utf8');
+assert.match(context,/refetchInterval:hasAccess\?3_000:false/);
+assert.match(context,/refetchIntervalInBackground:true/);
+assert.match(context,/apiRejectionPendingRows:apiPendingRows/);
+assert.match(card,/allRows\.slice\(0,25\)/);
+assert.match(card,/Date\.parse\(b\.orderDateTime\)-Date\.parse\(a\.orderDateTime\)/);
+assert.match(card,/monitor-broker-orders-link/);
+assert.match(card,/refreshes every 3 seconds/);
+assert.match(bell,/rejectionRows\.slice\(0,20\)/);
+assert.match(bell,/rejectionAge\(row\.orderDateTime\)/);
+assert.match(bell,/rejectionOrdersPath\(\{\.\.\.row,side\},\[\]\)/);
+assert.match(bell,/onClick=\{\(\)=>setOpen\(!open\)\}/);
+console.log('Rejected Orders API: 3-second refresh, inline newest-first table, time-aware alarm list and exact Orders shortcut passed.');

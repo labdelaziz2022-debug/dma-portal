@@ -1,4 +1,4 @@
-export interface ForceCancelScope {hubId:string;brokerId:string;marketId:string;securityId?:string;orderId?:string;orderIds?:string;selectionMode?:'batch'|'single'|'selected'}
+export interface ForceCancelScope {hubId:string;brokerId:string;marketId:string;securityId?:string;orderScope?:'active'|'all';orderId?:string;orderIds?:string;selectionMode?:'batch'|'single'|'selected'}
 export interface ForceCancelAvailability {hubId:number|null;hub:string;brokerId:number;broker:string;marketId:number;securityId?:string;bloomberg?:string;orderCount:number}
 export function forceCancelOptions(availability:ForceCancelAvailability[],scope:ForceCancelScope){
  const permitted=availability.filter(row=>row.brokerId!==40333);
@@ -14,4 +14,4 @@ export function forceCancelOptions(availability:ForceCancelAvailability[],scope:
 }
 export function forceCancelSingleOrderValid(value:unknown){return typeof value==='string'&&/^\d+$/.test(value)&&Number.isSafeInteger(Number(value))&&Number(value)>0;}
 export function forceCancelSelectedOrders(value:unknown){if(typeof value!=='string')return[];const ids=value.split(',').map(item=>item.trim()).filter(Boolean);if(!ids.length||ids.length>100||ids.some(id=>!forceCancelSingleOrderValid(id))||new Set(ids).size!==ids.length)return[];return ids.map(Number);}
-export function forceCancelScopeMatches(a:ForceCancelScope|null,b:ForceCancelScope){return !!a&&a.hubId===b.hubId&&a.brokerId===b.brokerId&&a.marketId===b.marketId&&(a.securityId??'all')===(b.securityId??'all')&&(a.orderId??'')===(b.orderId??'')&&(a.orderIds??'')===(b.orderIds??'')&&(a.selectionMode??'batch')===(b.selectionMode??'batch');}
+export function forceCancelScopeMatches(a:ForceCancelScope|null,b:ForceCancelScope){return !!a&&a.hubId===b.hubId&&a.brokerId===b.brokerId&&a.marketId===b.marketId&&(a.securityId??'all')===(b.securityId??'all')&&(a.orderScope??'active')===(b.orderScope??'active')&&(a.orderId??'')===(b.orderId??'')&&(a.orderIds??'')===(b.orderIds??'')&&(a.selectionMode??'batch')===(b.selectionMode??'batch');}

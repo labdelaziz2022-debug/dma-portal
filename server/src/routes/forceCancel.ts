@@ -1,4 +1,4 @@
-import {assertForceCancelBroker,forceCancelOrderFilter,forceCancelOrderIds} from '../lib/forceCancelPolicy';
+import {assertForceCancelBroker,forceCancelActiveOnly,forceCancelOrderFilter,forceCancelOrderIds} from '../lib/forceCancelPolicy';
 import {loadClientNamesForOrders} from '../db/etClientNames';
 import { Router } from 'express';
 import { requireScreen } from '../middleware/requireScreen';
@@ -28,24 +28,24 @@ forceCancelRouter.post('/force-cancel/send',requireScreen('orders'),requireScree
   try{
     const user=cancellationAdmin(req);if(!postingEnabled())throw forbidden('Cancellation API posting is disabled on the backend. Copy JSON remains available.');
     const input=cancelSubmission(req.body),broker=forceCancelSelection(input.brokerId),market=forceCancelSelection(input.marketId),hub=forceCancelSelection(input.hubId===undefined?'all':input.hubId);
-    assertForceCancelBroker(broker);const orderId=forceCancelOrderFilter(input.orderId,input.selectionMode),orderIds=forceCancelOrderIds(input.selectedOrderIds,input.selectionMode);const securityId=input.securityId===undefined||input.securityId==='all'?null:forceCancelSelection(input.securityId);
-    const result=await getForceCancelDelivery().send(input,user.userId,async()=> (await findForceCancelOrders(broker,market,!canSeeSaudiIb12(user),hub,orderId,securityId,orderIds)).map(row=>row.orderID));
+    assertForceCancelBroker(broker);const orderId=forceCancelOrderFilter(input.orderId,input.selectionMode),orderIds=forceCancelOrderIds(input.selectedOrderIds,input.selectionMode),activeOnly=forceCancelActiveOnly(input.orderScope,input.selectionMode);const securityId=input.securityId===undefined||input.securityId==='all'?null:forceCancelSelection(input.securityId);
+    const result=await getForceCancelDelivery().send(input,user.userId,async()=> (await findForceCancelOrders(broker,market,!canSeeSaudiIb12(user),hub,orderId,securityId,orderIds,activeOnly)).map(row=>row.orderID));
     console.info(JSON.stringify({event:'force_cancel_submission',actor:user.userId,attemptId:result.attemptId,count:result.submittedCount,outcome:result.outcome,httpStatus:result.httpStatus}));
     res.setHeader('Cache-Control','no-store');res.json(result);
   }catch(error){next(error instanceof AppError?error:new AppError(503,'Cancellation submission could not be completed. Check its outcome before submitting again; no automatic retry was attempted.'));}
 });
 forceCancelRouter.get('/force-cancel/reference',requireScreen('orders'),async(req,res,next)=>{
-  try{const user=requireAuthenticatedUser(req);res.setHeader('Cache-Control','no-store');res.json({data:[await forceCancelReference(!canSeeSaudiIb12(user))]});}
+  try{const user=requireAuthenticatedUser(req),activeOnly=forceCancelActiveOnly(req.query.orderScope,'batch');res.setHeader('Cache-Control','no-store');res.json({data:[await forceCancelReference(!canSeeSaudiIb12(user),activeOnly)],orderScope:activeOnly?'active':'all'});}
   catch(error){next(error instanceof AppError?error:asOrdersDatabaseError(error));}
 });
 forceCancelRouter.get('/force-cancel/orders',requireScreen('orders'),async(req,res,next)=>{
   try{
     const user=requireAuthenticatedUser(req),brokerId=forceCancelSelection(req.query.brokerId),marketId=forceCancelSelection(req.query.marketId),hubId=forceCancelSelection(req.query.hubId===undefined?'all':req.query.hubId);
-    assertForceCancelBroker(brokerId);const orderId=forceCancelOrderFilter(req.query.orderId,req.query.selectionMode),orderIds=forceCancelOrderIds(req.query.orderIds,req.query.selectionMode);const securityId=req.query.securityId===undefined||req.query.securityId==='all'?null:forceCancelSelection(req.query.securityId);
-    const rows=await findForceCancelOrders(brokerId,marketId,!canSeeSaudiIb12(user),hubId,orderId,securityId,orderIds);
+    assertForceCancelBroker(brokerId);const orderId=forceCancelOrderFilter(req.query.orderId,req.query.selectionMode),orderIds=forceCancelOrderIds(req.query.orderIds,req.query.selectionMode),activeOnly=forceCancelActiveOnly(req.query.orderScope,req.query.selectionMode);const securityId=req.query.securityId===undefined||req.query.securityId==='all'?null:forceCancelSelection(req.query.securityId);
+    const rows=await findForceCancelOrders(brokerId,marketId,!canSeeSaudiIb12(user),hubId,orderId,securityId,orderIds,activeOnly);
     const clientNames=user.entitlements.canRevealNin?await loadClientNamesForOrders(rows.map(row=>row.orderID),!canSeeSaudiIb12(user)):new Map<number,string>();
     const resolveAccount=reportNinResolver(user,user.entitlements.canRevealNin,'orders');
     const data=rows.map(row=>({...row,clientName:clientNames.get(row.orderID)??null,account:resolveAccount(row.account??'').value,newOrderFIXMessage:user.entitlements.canRevealNin?row.newOrderFIXMessage:null}));
-    res.setHeader('Cache-Control','no-store');res.json({data,totalCount:data.length,brokerId,marketId,hubId,orderId,selectionMode:req.query.selectionMode??'batch',lastUpdatedUtc:new Date().toISOString(),rawFixAvailable:user.entitlements.canRevealNin});
+    res.setHeader('Cache-Control','no-store');res.json({data,totalCount:data.length,brokerId,marketId,hubId,orderId,orderScope:activeOnly?'active':'all',selectionMode:req.query.selectionMode??'batch',lastUpdatedUtc:new Date().toISOString(),rawFixAvailable:user.entitlements.canRevealNin});
   }catch(error){next(error instanceof AppError?error:asOrdersDatabaseError(error));}
 });
