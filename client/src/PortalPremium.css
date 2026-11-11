@@ -42,7 +42,7 @@
 
 /* Portal design tokens. Shared components and legacy screens consume one palette. */
 :root{
- --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--font-sans:var(--font-body);--font-serif:var(--font-body);
+ --font-body:"Inter Variable",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--font-sans:var(--font-body);--font-serif:var(--font-body);
  --brand-900:#103d2f;--brand-800:#15543f;--brand-700:#196a4d;--brand-600:#20835e;--brand-100:#e7f3ec;--brand-50:#f3f9f5;
  --green:var(--brand-700);--green-bg:var(--brand-100);--blue:var(--brand-700);--blue-bg:var(--brand-100);--surface:#f5f7f6;--surface-muted:#edf2ef;--surface-card:#fff;
  --portal-text:#203a2e;--portal-muted:#65796e;--portal-line:#dde6e0;--portal-focus:var(--brand-700);--text-primary:var(--portal-text);--text-secondary:var(--portal-muted);

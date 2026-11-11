@@ -19,6 +19,8 @@ jobs:
       - run: npm ci
         working-directory: client
       - run: npm run build
+        env:
+          VITE_ENABLE_FRONTEND_V2: "true"
         working-directory: client
       - run: npx playwright install --with-deps chromium
         working-directory: client

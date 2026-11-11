@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import "./OrdersPage.filters.css";
 import "./OrdersPage.detail.css";
 import { Link, useSearchParams } from "react-router-dom";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isCancelledError, keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   exportOrdersCsv,
   fetchOrderExecutions,
@@ -394,10 +394,11 @@ function OrderColumnFilter({
 
 function OrderExecutionPanel({ order, source }: { order: OrderRow; source: OrdersFilters["source"] }) {
   const orderId = String(order.orderId);
+  const { user } = useAuth();
   const { investigationItems, pinItem } = useWorkspace();
   const pinned = investigationItems.some((item) => item.kind === "order" && item.path.includes(`/orders/${encodeURIComponent(orderId)}/journey`));
   const executionsQuery = useQuery({
-    queryKey: queryKeys.orderExecutions(orderId, source),
+    queryKey: queryKeys.orderExecutions(orderId, source, user?.id),
     queryFn: ({ signal }) => fetchOrderExecutions(orderId, source, signal),
     staleTime: STALE_TIME.reporting,
   });
@@ -549,7 +550,7 @@ function OrderDetailsDrawer({order,source,onClose}:{order:OrderRow|undefined;sou
  return <dialog ref={dialog} className="portal-order-drawer portal-order-workspace" aria-label={order?`Full-screen details for order ${order.orderId}`:'Order details'} onCancel={onClose} onClose={onClose}><div className="portal-order-drawer__toolbar"><div><span>DMA ORDER WORKSPACE</span><strong>{order?`Order #${order.orderId}`:'Order details'}</strong><small>Complete order details, executions and FIX message journey</small></div><div><kbd>Esc</kbd><button type="button" className="btn btn--secondary" onClick={onClose} aria-label="Close full-screen order details">Close details</button></div></div>{order&&<OrderExecutionPanel order={order} source={source}/>}</dialog>;
 }
 
-export function OrdersPage() {
+export function OrdersPage({ initialFiltersOpen = true }: { initialFiltersOpen?: boolean } = {}) {
   const queryClient = useQueryClient();
   const { user: columnUser } = useAuth();
   const [searchParams,setSearchParams] = useSearchParams();
@@ -571,7 +572,7 @@ export function OrdersPage() {
   },[applied,searchParams,setSearchParams]);
   const [archiveDateMode, setArchiveDateMode] = useState<"exact" | "range">(initialFilters.toUtc === new Date(Date.parse(initialFilters.fromUtc.slice(0,10) + "T00:00:00.000Z") + 86400000).toISOString() && initialFilters.fromUtc.endsWith("T00:00:00.000Z") ? "exact" : "range");
   const [dateError, setDateError] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(initialFiltersOpen);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(()=>new Set());
@@ -591,7 +592,7 @@ export function OrdersPage() {
     [applied.source, applied.fromUtc, applied.toUtc],
   );
   const scopeQuery = useQuery({
-    queryKey: queryKeys.ordersScope(scopeParams),
+    queryKey: queryKeys.ordersScope(scopeParams, columnUser?.id),
     queryFn: ({ signal }) => fetchOrdersScope(scopeParams, signal),
     staleTime: STALE_TIME.reference,
   });
@@ -616,7 +617,7 @@ export function OrdersPage() {
     [exportParams, page],
   );
   const listQuery = useQuery({
-    queryKey: queryKeys.orders(appliedParams),
+    queryKey: queryKeys.orders(appliedParams, columnUser?.id),
     queryFn: ({ signal }) => fetchOrders(appliedParams, signal),
     placeholderData: keepPreviousData,
     staleTime: STALE_TIME.reporting,
@@ -630,17 +631,24 @@ export function OrdersPage() {
     setRefreshError(null);
     try {
       const refresh = Date.now();
-      const [ordersResponse, scopeResponse] = await Promise.all([
-        fetchOrders({ ...appliedParams, refresh }),
-        fetchOrdersScope({ ...scopeParams, refresh }),
+      await Promise.all([
+        queryClient.fetchQuery({
+          queryKey: queryKeys.orders(appliedParams, columnUser?.id),
+          queryFn: ({ signal }) => fetchOrders({ ...appliedParams, refresh }, signal),
+          staleTime: 0,
+        }),
+        queryClient.fetchQuery({
+          queryKey: queryKeys.ordersScope(scopeParams, columnUser?.id),
+          queryFn: ({ signal }) => fetchOrdersScope({ ...scopeParams, refresh }, signal),
+          staleTime: 0,
+        }),
       ]);
-      queryClient.setQueryData(queryKeys.orders(appliedParams), ordersResponse);
-      queryClient.setQueryData(queryKeys.ordersScope(scopeParams), scopeResponse);
       void queryClient.invalidateQueries({
         queryKey: ["screen", "orders", "executions"],
         refetchType: "active",
       });
     } catch (error) {
+      if (isCancelledError(error) || (error instanceof Error && error.name === "AbortError")) return;
       setRefreshError(
         error instanceof ApiError
           ? error.message
@@ -650,7 +658,7 @@ export function OrdersPage() {
       refreshInFlightRef.current = false;
       setIsManualRefreshing(false);
     }
-  }, [appliedParams, queryClient, scopeParams]);
+  }, [appliedParams, columnUser?.id, queryClient, scopeParams]);
 
   useEffect(() => {
     const checkSchedule = () => {

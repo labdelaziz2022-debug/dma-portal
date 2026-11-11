@@ -1,0 +1,53 @@
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+.v2-shell {
+  --v2-font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --v2-font-mono: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+
+  --v2-brand-950: #082d22;
+  --v2-brand-900: #0b3d2e;
+  --v2-brand-800: #11543e;
+  --v2-brand-700: #176b4c;
+  --v2-brand-600: #20865f;
+  --v2-brand-100: #e6f3eb;
+  --v2-brand-50: #f3f9f5;
+
+  --v2-canvas: #f4f7f5;
+  --v2-surface: #ffffff;
+  --v2-surface-raised: #fbfdfc;
+  --v2-surface-muted: #edf3ef;
+  --v2-border: #d9e4de;
+  --v2-border-strong: #b9cec2;
+  --v2-text: #17261f;
+  --v2-text-secondary: #596c62;
+  --v2-text-subtle: #62736a;
+  --v2-text-inverse: #f7fcf9;
+  --v2-text-inverse-muted: #a8c7b6;
+  --v2-focus: #2d8cff;
+  --v2-danger: #b42336;
+  --v2-warning: #946200;
+  --v2-info: #175cd3;
+
+  --v2-space-1: 4px;
+  --v2-space-2: 8px;
+  --v2-space-3: 12px;
+  --v2-space-4: 16px;
+  --v2-space-5: 20px;
+  --v2-space-6: 24px;
+  --v2-space-8: 32px;
+  --v2-radius-control: 6px;
+  --v2-radius-card: 8px;
+  --v2-radius-dialog: 12px;
+  --v2-sidebar-width: 232px;
+  --v2-sidebar-collapsed-width: 64px;
+  --v2-header-height: 56px;
+  --v2-shadow-floating: 0 12px 36px rgb(8 45 34 / 12%);
+  --v2-shadow-dialog: 0 28px 90px rgb(8 45 34 / 24%);
+}

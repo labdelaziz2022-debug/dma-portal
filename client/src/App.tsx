@@ -1,7 +1,8 @@
-import { lazy } from "react";
+import { lazy, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { useAuth } from "./context/AuthContext";
 const ServiceMonitoringPage = lazy(() => import("./pages/ServiceMonitoringPage").then(module => ({default:module.ServiceMonitoringPage})));
 const ServiceManagementPage = lazy(() => import("./pages/ServiceManagementPage").then(module => ({default:module.ServiceManagementPage})));
 const CommandCenterPage = lazy(() => import("./pages/CommandCenterPage").then(module => ({ default: module.CommandCenterPage })));
@@ -25,10 +26,24 @@ const OrderJourneyPage = lazy(() => import("./pages/OrderJourneyPage").then(modu
 const InvestigationPage = lazy(() => import("./pages/InvestigationPage").then(module => ({ default: module.InvestigationPage })));
 const TasksPage = lazy(() => import("./pages/TasksPage").then(module => ({ default: module.TasksPage })));
 const AccountCodesPage = lazy(() => import("./pages/AccountCodesPage").then(module => ({ default: module.AccountCodesPage })));
+const V2Shell = lazy(() => import("./v2/components/V2Shell").then(module => ({default:module.V2Shell})));
+const V2OrdersPage = lazy(() => import("./v2/features/orders/V2OrdersPage").then(module => ({default:module.V2OrdersPage})));
+
+const frontendV2Enabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_FRONTEND_V2 === "true";
+
+function FrontendV2Gate({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  if (!frontendV2Enabled || !user?.isSuperAdmin) return <Navigate to="/orders" replace />;
+  return children;
+}
 
 export default function App() {
   return (
     <Routes>
+      <Route path="/preview" element={<ProtectedRoute screen="orders"><FrontendV2Gate><V2Shell /></FrontendV2Gate></ProtectedRoute>}>
+        <Route index element={<Navigate to="/preview/orders" replace />} />
+        <Route path="orders" element={<V2OrdersPage />} />
+      </Route>
       <Route element={<AppShell />}>
         <Route path="/force-cancel" element={<ProtectedRoute screen="orders"><ForceCancelPage /></ProtectedRoute>} />
         <Route path="/atdl-analysis" element={<ProtectedRoute screen="atdl-analysis"><AtdlAnalysisPage /></ProtectedRoute>} />

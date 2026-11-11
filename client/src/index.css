@@ -1,7 +1,11 @@
-@import "@fontsource/inter/latin-400.css";
-@import "@fontsource/inter/latin-500.css";
-@import "@fontsource/inter/latin-600.css";
-@import "@fontsource/inter/latin-700.css";
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 
 :root {
   --navy-950: #052b20;
@@ -28,8 +32,8 @@
   --coral: #db5f5b;
   --coral-bg: #ffebea;
 
-  --font-serif: "Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-sans: "Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", monospace;
 
   --radius: 16px;
@@ -7339,7 +7343,7 @@ kbd {
 
 /* Readability and available-width layout. */
 :root {
-  --font-sans: "Open Sans", "Segoe UI", Arial, sans-serif;
+  --font-sans: "Inter Variable", "Segoe UI", Arial, sans-serif;
   --font-serif: var(--font-sans);
   --sidebar-width: 240px;
   --text-secondary: #465e53;
@@ -7437,7 +7441,7 @@ input, select, textarea, button { font-family: var(--font-sans); }
 .orders-page .order-column-filter, .orders-page .order-column-filter-operator { font-size:13px; min-height:34px; }
 
 /* Shared portal typography: readable controls, badges and table values. */
-:root { --font-body: "Segoe UI", Arial, sans-serif; }
+:root { --font-body: "Inter Variable", "Segoe UI", Arial, sans-serif; }
 body { font-family:var(--font-body); font-size:15px; line-height:1.55; text-rendering:auto; }
 button, input, select, textarea { font-family:var(--font-body); }
 .badge { font-size:13px !important; font-weight:600; line-height:1.45; padding:4px 10px; min-height:27px; height:auto; max-width:100%; white-space:normal; overflow-wrap:anywhere; letter-spacing:0; }

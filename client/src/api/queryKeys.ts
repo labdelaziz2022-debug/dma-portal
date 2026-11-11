@@ -21,12 +21,12 @@ export const queryKeys = {
   tasks: () => ["screen", "tasks"] as const,
   tasksReference: () => ["screen", "tasks", "reference"] as const,
 
-  ordersScope: (params?: Pick<OrdersQueryParams, "source" | "fromUtc" | "toUtc">) =>
-    ["screen", "orders", "scope", params] as const,
-  orders: (params: OrdersQueryParams) =>
-    ["screen", "orders", "list", params] as const,
-  orderExecutions: (orderId: string, source: OrdersQueryParams["source"] = "today") =>
-    ["screen", "orders", "executions", source, orderId] as const,
+  ordersScope: (params?: Pick<OrdersQueryParams, "source" | "fromUtc" | "toUtc">, userId?: string) =>
+    ["screen", "orders", "scope", userId ?? "anonymous", params] as const,
+  orders: (params: OrdersQueryParams, userId?: string) =>
+    ["screen", "orders", "list", userId ?? "anonymous", params] as const,
+  orderExecutions: (orderId: string, source: OrdersQueryParams["source"] = "today", userId?: string) =>
+    ["screen", "orders", "executions", userId ?? "anonymous", source, orderId] as const,
 
   analysis: (params: AnalysisQueryParams) =>
     ["screen", "analysis", params] as const,

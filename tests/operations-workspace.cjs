@@ -18,6 +18,7 @@ const {OrderJourneyPage}=load('client/src/pages/OrderJourneyPage.tsx',{
  '@tanstack/react-query':{useQuery:()=>++n===1?{data:{data:[order]},refetch(){}}:{isError:true,isPending:false,data:undefined,refetch(){}}},
  'react-router-dom':{useParams:()=>({orderId:'123'}),useSearchParams:()=>[new URLSearchParams()],Link:({to,children,...props})=>React.createElement('a',{href:to,...props},children)},
  '../api/screens/orders':{fetchOrders(){},fetchOrderExecutions(){}},'../api/client':{ApiError:class extends Error{}},
+ '../context/AuthContext':{useAuth:()=>({user:{id:'fixture-user'}})},
  '../context/WorkspaceContext':{useWorkspace:()=>({investigationItems:[],pinItem(){}})},
  '../components/OperationsWorkspace':{OperationsExport:()=>null}
 });

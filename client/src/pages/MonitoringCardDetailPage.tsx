@@ -66,7 +66,7 @@ export function MonitoringCardDetailPage() {
   const { user } = useAuth();
   const { cards, events, pendingEvents, isLoading, pollingError, acknowledge, mute } = useMonitoringAlerts();
   const [rejectionFilters, setRejectionFilters] = useState(() => Object.fromEntries(Object.keys(emptyRejectionFilters).map(key => [key, searchParams.get(`filter_${key}`) ?? ''])) as typeof emptyRejectionFilters);
-  const ordersScope = useQuery({ queryKey: queryKeys.ordersScope({ source: "today" }), queryFn: ({ signal }) => fetchOrdersScope({ source: "today" }, signal) });
+  const ordersScope = useQuery({ queryKey: queryKeys.ordersScope({ source: "today" }, user?.id), queryFn: ({ signal }) => fetchOrdersScope({ source: "today" }, signal) });
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const dashboardCard = cards.find((candidate) => candidate.id === cardId);
   const eventId = searchParams.get("event");

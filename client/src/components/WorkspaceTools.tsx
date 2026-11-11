@@ -32,13 +32,20 @@ interface SearchResult {
   kind: "order" | "broker" | "security" | "monitor" | "screen" | "local-broker";
 }
 
+function readRecentSearches(key:string):string[]{
+  try {const value=JSON.parse(localStorage.getItem(key)??'[]');return Array.isArray(value)?value.filter(item=>typeof item==='string').slice(0,6):[];}
+  catch{return [];}
+}
+
 export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [search, setSearch] = useState("");
   const navigate = useNavigate();
   const { user } = useAuth();
   const { cards } = useMonitoringAlerts();
   const { pinItem } = useWorkspace();
-  const [recent,setRecent]=useState<string[]>(()=>{try{const value=JSON.parse(localStorage.getItem('dma.ux.recent-searches')??'[]');return Array.isArray(value)?value.filter(item=>typeof item==='string').slice(0,6):[];}catch{return [];}});
+  const recentKey=`efg-et:v2:${user?.id??'anonymous'}:recent-searches`;
+  const [recent,setRecent]=useState<string[]>(()=>readRecentSearches(recentKey));
+  useEffect(()=>setRecent(readRecentSearches(recentKey)),[recentKey]);
   const typed=search.trim().toLowerCase(),normalized=useDebouncedValue(typed),pendingSearch=typed!==normalized;
   const enabled=open&&!pendingSearch&&normalized.length>=2;
   const day=new Date().toISOString().slice(0,10);
@@ -132,7 +139,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
   }, [normalized,typed, enabled, orders.data, brokers.data, securities.data, localBrokers.data, cards, user]);
 
   function go(path: string) {
-    if(search.trim().length>=2){const next=[search.trim(),...recent.filter(item=>item.toLowerCase()!==search.trim().toLowerCase())].slice(0,6);setRecent(next);try{localStorage.setItem('dma.ux.recent-searches',JSON.stringify(next));}catch{/* Recent searches remain for this session. */}}
+    if(search.trim().length>=2){const next=[search.trim(),...recent.filter(item=>item.toLowerCase()!==search.trim().toLowerCase())].slice(0,6);setRecent(next);try{localStorage.setItem(recentKey,JSON.stringify(next));}catch{/* Recent searches remain for this session. */}}
     navigate(path);
     setSearch("");
     onClose();
@@ -150,7 +157,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
         </div>
         <div className="workspace-search__hint"><span>Search & commands</span><small>Enter opens the first result · minimum 2 characters for live data</small></div>
         {!typed&&<div className="workspace-search__commands" aria-label="Quick commands"><button onClick={()=>go('/tasks?create=1')}>＋ Create task</button>{orderAccess&&<button onClick={()=>go('/force-cancel')}>⇄ Force cancel review</button>}<button onClick={()=>go('/investigation')}>⌕ Open investigation</button>{canAccessScreen(user?.role??null,'monitoring')&&<button onClick={()=>go('/monitoring')}>◉ Open work inbox</button>}</div>}
-        {!typed&&recent.length>0&&<div className="workspace-search__recent"><header><strong>Recent searches</strong><button type="button" onClick={()=>{setRecent([]);try{localStorage.removeItem('dma.ux.recent-searches');}catch{/* Cleared for this session. */}}}>Clear</button></header>{recent.map(item=><button type="button" key={item} onClick={()=>setSearch(item)}>↗ {item}</button>)}</div>}
+        {!typed&&recent.length>0&&<div className="workspace-search__recent"><header><strong>Recent searches</strong><button type="button" onClick={()=>{setRecent([]);try{localStorage.removeItem(recentKey);}catch{/* Cleared for this session. */}}}>Clear</button></header>{recent.map(item=><button type="button" key={item} onClick={()=>setSearch(item)}>↗ {item}</button>)}</div>}
         <div className="quick-search__results workspace-search__results">
           {results.map((result) => (
             <div className="workspace-search__result" key={result.id}>
