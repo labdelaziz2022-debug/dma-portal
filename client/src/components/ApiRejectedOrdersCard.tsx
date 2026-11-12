@@ -9,7 +9,7 @@ import {DataTable,type ColumnDef} from './DataTable';
 import type {ApiRejection} from '../api/screens/portalApis';
 import {rejectionFixSide,rejectionOrdersPath} from '../lib/rejectionOrders';
 import './PortalApis.css';
-export function ApiRejectedOrdersCard(){
+export function ApiRejectedOrdersCard({ordersBasePath='/orders'}:{ordersBasePath?:string}={}){
  const brokerDirectory=useBrokerIdentities();
  const {user}=useAuth(),{apiRejections:report,apiRejectionsLoading,apiRejectionsError,apiRejectionPendingCount,acknowledgeApiRejections,refreshApiRejections}=useMonitoringAlerts(),[params,setParams]=useSearchParams(),[open,setOpen]=useState(()=>params.get('apiRejectedOrders')==='1'),[search,setSearch]=useState(''),[broker,setBroker]=useState(''),[security,setSecurity]=useState(''),[side,setSide]=useState(''),[page,setPage]=useState(0),dialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{if(params.get('apiRejectedOrders')==='1')setOpen(true);},[params]);
@@ -21,7 +21,7 @@ export function ApiRejectedOrdersCard(){
  const brokers=useMemo(()=>[...new Set((report?.data??[]).map(row=>row.b2BBrokerCode).filter(Boolean))].sort(),[report?.data]);
  const securities=useMemo(()=>[...new Set((report?.data??[]).map(row=>row.bloombergCode||row.ricCode||row.isinCode).filter(Boolean))].sort(),[report?.data]);
  const sides=useMemo(()=>[...new Set((report?.data??[]).map(apiSide).filter(Boolean))].sort(),[report?.data]);
- const ordersPath=(row:ApiRejection)=>rejectionOrdersPath({...row,side:apiSide(row)},[]);
+ const ordersPath=(row:ApiRejection)=>rejectionOrdersPath({...row,side:apiSide(row)},[],ordersBasePath);
  const rejectedColumns:ColumnDef<ApiRejection>[]=[
   {key:'order',label:'Order',render:row=><Link to={`/orders/${row.orderID}/journey?source=today`}>{row.orderID}</Link>,sortAccessor:row=>row.orderID},
   {key:'broker',label:'Broker',render:row=>ordersPath(row)?<Link className="monitor-broker-orders-link" to={ordersPath(row)!}>{brokerDirectory.label(row.b2BBrokerCode)} ↗</Link>:brokerDirectory.label(row.b2BBrokerCode),sortAccessor:row=>row.b2BBrokerCode},

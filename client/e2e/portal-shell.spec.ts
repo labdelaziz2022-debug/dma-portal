@@ -3,6 +3,10 @@ import {expect,test,type Page} from '@playwright/test';
 const operator={id:'smoke-admin',email:'smoke.admin@efg.local',role:'admin',desks:['DMA'],canRevealNin:true,isSuperAdmin:true,displayName:'Smoke Admin'};
 const envelope={data:[],lastUpdatedUtc:'2026-11-06T07:00:00.000Z',nextCursor:null,hasMore:false,totalCount:0,appliedScope:{},warnings:[]};
 const brokerScope=Array.from({length:10},(_,index)=>({b2bBrokerId:index===0?'908':String(909+index),code:index===0?'UX-908A4E7C':`UX-BROKER-${index}`}));
+const rejectionRows=[{Time:'2026-11-12T08:02:00.000Z',B2BBroker:'UX-908A4E7C',Bloomberg:'COMI EY',Side:'Sell',RejectReason:'Latest rejection'},{Time:'2026-11-12T08:01:00.000Z',B2BBroker:'UX-908A4E7C',Bloomberg:'COMI EY',Side:'Buy',RejectReason:'Earlier rejection'}];
+const monitoringCard={id:'tag58',title:'Tag 58 Rejections',threshold:1,statusId:1,visible:true,monitoringEnabled:true,refreshSeconds:5,maxRows:200,activeFromUtc:'00:00',activeToUtc:'23:59',severity:'critical',alertMode:'sound',backgroundSound:false,acknowledgementMode:'shared',whitelist:[],notificationRules:[],importedAtUtc:'2026-11-12T08:00:00.000Z',sourceFrequencySeconds:5,scheduleQuery:'SELECT schedule',detailedQuery:'SELECT details',columns:['Time','B2BBroker','Bloomberg','Side','RejectReason'],rows:rejectionRows,rowCount:2,effectiveRowCount:2,whitelistedRowCount:0,newRowCount:1,truncated:false,updatedAtUtc:'2026-11-12T08:02:01.000Z',error:null,initialized:true,muteNext:false,mutedUntilUtc:null,pendingAlertCount:1};
+const monitoringEvent={id:'event-1',cardId:'tag58',cardTitle:'Tag 58 Rejections',severity:'critical',alertMode:'sound',backgroundSound:false,acknowledgementMode:'shared',newRowCount:1,createdAtUtc:'2026-11-12T08:02:01.000Z',acknowledgedAtUtc:null,muted:false,priority:'star',b2bBroker:'UX-908A4E7C',rejectionReason:'Latest rejection',rowPreview:rejectionRows[0],newRows:[rejectionRows[0]],acknowledgements:[]};
+const apiRejections={configured:true,data:[{dmaServiceMessageID:2,orderID:102,b2BBrokerCode:'UX-908A4E7C',bloombergCode:'COMI EY',ricCode:'COMI.CA',isinCode:'EGS000000001',side:'2',rejectionReason:'Latest API rejection',accountCode:'ACC-2',clientName:'Test Client',quantity:200,price:10.6,orderDateTime:'2026-11-12T08:02:00.000Z',rejectionFIXMessage:null},{dmaServiceMessageID:1,orderID:101,b2BBrokerCode:'UX-908A4E7C',bloombergCode:'COMI EY',ricCode:'COMI.CA',isinCode:'EGS000000001',side:'1',rejectionReason:'Earlier API rejection',accountCode:'ACC-1',clientName:'Test Client',quantity:100,price:10.5,orderDateTime:'2026-11-12T08:01:00.000Z',rejectionFIXMessage:null}],totalCount:2,reportedCount:2,warnings:[],lastUpdatedUtc:'2026-11-12T08:02:01.000Z'};
 
 async function mockOrdersWorkspace(page:Page,user=operator){
  await page.addInitScript(user=>{
@@ -17,6 +21,34 @@ async function mockOrdersWorkspace(page:Page,user=operator){
   if(url.pathname==='/api/screens/orders')return route.fulfill({json:{...envelope,summary:{matchingOrders:0,orderedQuantity:0,executedQuantity:0,executionCount:0,completedOrders:0}}});
   return route.fulfill({json:envelope});
  });
+}
+
+async function mockIncidentWorkspace(page:Page){
+ const calls={apiRejections:0};
+ await page.addInitScript(user=>{
+  sessionStorage.setItem('dma-portal.token','local_smoke_token');
+  localStorage.setItem('dma-portal.user',JSON.stringify(user));
+ },operator);
+ await page.route('**/api/**',async route=>{
+  const url=new URL(route.request().url()),method=route.request().method();
+  if(url.pathname==='/api/auth/config')return route.fulfill({json:{mode:'demo'}});
+  if(url.pathname==='/api/auth/me')return route.fulfill({json:{user:operator}});
+  if(url.pathname==='/api/screens/force-cancel/reference')return route.fulfill({json:{data:[{availability:[{hubId:1,hub:'DMA Hub',brokerId:123,broker:'UX-908A4E7C',marketId:7,securityId:'1001',bloomberg:'COMI EY',orderCount:2}],hubs:[{id:1,name:'DMA Hub'}],brokers:[{id:123,code:'UX-908A4E7C'}],markets:[{id:7,name:'EGX'}]}]}});
+  if(url.pathname==='/api/screens/force-cancel/orders')return route.fulfill({json:{data:[{clientName:'Test Client',orderID:101,marketId:7,securityId:'1001',price:'10.50',quantity:'100',executedQuantity:'0',orderStatus:'New',fixStatus:'Sent',side:'Buy',account:'ACC-1',orderDateTime:'2026-11-12T08:00:00.000Z',broker:'UX-908A4E7C',rejectReason:null,sedol:'SEDOL1',isin:'EGS000000001',exchangeSymbol:'COMI',bloomberg:'COMI EY',newOrderFIXMessage:'8=FIX.4.2|35=D|37=101|'}],totalCount:1,lastUpdatedUtc:'2026-11-12T08:01:00.000Z',rawFixAvailable:true}});
+  if(url.pathname==='/api/screens/force-cancel/delivery-status')return route.fulfill({json:{configured:false,revision:0,postEnabled:false}});
+  if(url.pathname==='/api/screens/monitoring/cards')return route.fulfill({json:{...envelope,data:[monitoringCard],totalCount:1}});
+  if(url.pathname==='/api/screens/monitoring/events')return route.fulfill({json:{...envelope,data:[monitoringEvent],totalCount:1}});
+  if(url.pathname==='/api/screens/monitoring/api-rejected-orders'){calls.apiRejections+=1;return route.fulfill({json:apiRejections});}
+  if(url.pathname==='/api/screens/monitoring/api-cards')return route.fulfill({json:{data:[]}});
+  if(url.pathname==='/api/screens/monitoring/cards/tag58/details')return route.fulfill({json:{...envelope,data:[{columns:monitoringCard.columns,rows:rejectionRows,truncated:false}],totalCount:1}});
+  if(url.pathname==='/api/screens/monitoring/cards/tag58')return route.fulfill({json:{...envelope,data:[monitoringCard],totalCount:1}});
+  if(url.pathname==='/api/screens/user-settings')return route.fulfill({json:{data:[{autoRefresh:{},monitoringView:{search:'',severity:'all',state:'all',resultFilters:[]},savedViews:[],investigationItems:[],updatedAtUtc:null}]}});
+  if(url.pathname==='/api/screens/orders/scope')return route.fulfill({json:{...envelope,data:[{hubs:[{hubId:'1',hubName:'DMA Hub',b2bBrokers:brokerScope}],clientListGroups:[],markets:[],statuses:[],sides:[{orderSideId:1,name:'Buy'},{orderSideId:2,name:'Sell'}]}]}});
+  if(url.pathname==='/api/screens/orders')return route.fulfill({json:{...envelope,summary:{matchingOrders:0,orderedQuantity:0,executedQuantity:0,executionCount:0,completedOrders:0}}});
+  if(method==='POST'||method==='PUT')return route.fulfill({json:envelope});
+  return route.fulfill({json:envelope});
+ });
+ return calls;
 }
 
 async function ensureOrdersFiltersOpen(page:Page){
@@ -125,4 +157,107 @@ test('V2 mobile navigation keeps focus out of the obscured workspace',async({pag
  await page.keyboard.press('Escape');
  await expect(page.locator('.v2-shell__workspace')).not.toHaveAttribute('inert','');
  await expect(menu).toBeFocused();
+});
+
+test('V2 Force Cancel preserves exact selected-order requests without posting',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='chromium','The controlled-action workflow needs one desktop contract run.');
+ const failures:string[]=[];page.on('pageerror',error=>failures.push(error.message));
+ await mockIncidentWorkspace(page);
+ let sendCalls=0;
+ await page.route('**/api/screens/force-cancel/send',route=>{sendCalls+=1;return route.fulfill({status:500,json:{message:'Unexpected send'}});});
+ await page.goto('/preview/force-cancel?orderIds=101,102');
+ await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Cancellation workspace'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Selected orders',exact:true})).toHaveAttribute('aria-pressed','true');
+ const request=page.waitForRequest(candidate=>{
+  const url=new URL(candidate.url());
+  return url.pathname==='/api/screens/force-cancel/orders'&&url.searchParams.get('selectionMode')==='selected'&&url.searchParams.get('orderIds')==='101,102';
+ });
+ await page.getByRole('button',{name:'Validate selected orders'}).click();
+ await request;
+ await expect(page.getByText('1 of 2 selected orders are currently eligible.')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Review and POST to API'})).toBeDisabled();
+ await page.getByRole('button',{name:'Order ID'}).click();
+ await page.getByRole('button',{name:'Copy JSON'}).click();
+ await page.getByRole('button',{name:'Download JSON'}).click();
+ if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:'../docs/screenshots/force-cancel-v2-desktop.png',fullPage:true});
+ expect(sendCalls).toBe(0);
+ expect(failures).toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('V2 Force Cancel keeps Active and All batch scopes explicit',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='chromium','The batch scope contract needs one desktop run.');
+ await mockIncidentWorkspace(page);
+ await page.goto('/preview/force-cancel');
+ await page.getByLabel('B2B broker',{exact:true}).selectOption('123');
+ await page.getByLabel('Market',{exact:true}).selectOption('7');
+ const activeRequest=page.waitForRequest(candidate=>{const url=new URL(candidate.url());return url.pathname==='/api/screens/force-cancel/orders'&&url.searchParams.get('selectionMode')==='batch'&&url.searchParams.get('orderScope')==='active'&&url.searchParams.get('brokerId')==='123'&&url.searchParams.get('marketId')==='7';});
+ await page.getByRole('button',{name:'Find eligible orders'}).click();
+ await activeRequest;
+ await page.getByLabel('All orders').check();
+ await page.getByLabel('B2B broker',{exact:true}).selectOption('123');
+ await page.getByLabel('Market',{exact:true}).selectOption('7');
+ const allRequest=page.waitForRequest(candidate=>{const url=new URL(candidate.url());return url.pathname==='/api/screens/force-cancel/orders'&&url.searchParams.get('selectionMode')==='batch'&&url.searchParams.get('orderScope')==='all'&&url.searchParams.get('brokerId')==='123'&&url.searchParams.get('marketId')==='7';});
+ await page.getByRole('button',{name:'Find eligible orders'}).click();
+ await allRequest;
+});
+
+test('V2 Monitoring keeps rejection cards and drilldowns inside the preview workflow',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='chromium','The monitoring drilldown needs one desktop contract run.');
+ const failures:string[]=[];page.on('pageerror',error=>failures.push(error.message));
+ const calls=await mockIncidentWorkspace(page);
+ await page.goto('/preview/monitoring');
+ await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Monitoring cards'})).toBeVisible();
+ await expect(page.getByRole('article',{name:'Rejected Orders API monitoring card'})).toContainText('refreshes every 3 seconds');
+ const latest=page.getByText('Latest API rejection',{exact:true}).first(),earlier=page.getByText('Earlier API rejection',{exact:true}).first();
+ await expect(latest).toBeVisible();await expect(earlier).toBeVisible();
+ expect((await latest.boundingBox())!.y).toBeLessThan((await earlier.boundingBox())!.y);
+ const firstPollCount=calls.apiRejections;
+ await expect.poll(()=>calls.apiRejections,{timeout:3750,intervals:[250]}).toBe(firstPollCount+1);
+ await page.waitForTimeout(500);
+ expect(calls.apiRejections).toBe(firstPollCount+1);
+ if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:'../docs/screenshots/monitoring-v2-desktop.png',fullPage:true});
+ await page.getByRole('link',{name:/Check subsequent orders/}).first().click();
+ await expect(page).toHaveURL(url=>url.pathname==='/preview/orders'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C'&&url.searchParams.get('securitySearch')==='COMI EY'&&url.searchParams.get('orderSideId')==='2');
+ const requestsBeforeReturn=calls.apiRejections;
+ await page.getByRole('link',{name:'Card Monitor'}).click();
+ await expect(page).toHaveURL(/\/preview\/monitoring$/);
+ await page.waitForTimeout(400);
+ expect(calls.apiRejections).toBe(requestsBeforeReturn);
+ await page.getByRole('link',{name:'Open Tag 58 Rejections details'}).click();
+ await expect(page).toHaveURL(/\/preview\/monitoring\/tag58\?event=event-1/);
+ await expect(page.getByRole('heading',{name:'Complete alert data'})).toBeVisible();
+ await expect(page.getByRole('cell',{name:'Latest rejection',exact:true}).first()).toBeVisible();
+ await expect(page.getByRole('link',{name:/Open DMA Orders filtered by this row/}).first()).toHaveAttribute('href',/\/preview\/orders\?.*b2bBrokerSearch=UX-908A4E7C.*securitySearch=COMI\+EY/);
+ await page.getByRole('button',{name:'← Alert inbox'}).click();
+ await expect(page).toHaveURL(/\/preview\/monitoring$/);
+ expect(failures).toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('V2 incident workspaces avoid document overflow on mobile',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='mobile-chromium','This contract targets the narrow viewport.');
+ await mockIncidentWorkspace(page);
+ for(const path of ['/preview/force-cancel?orderIds=101,102','/preview/monitoring']){
+  await page.goto(path);
+  await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
+  if(path.includes('force-cancel'))await expect(page.getByRole('heading',{name:'Cancellation workspace'})).toBeVisible();
+  else await expect(page.getByRole('article',{name:'Rejected Orders API monitoring card'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`../docs/screenshots/${path.includes('force-cancel')?'force-cancel':'monitoring'}-v2-mobile.png`,fullPage:true});
+ }
+});
+
+test('V2 incident workspaces keep data contained at laptop width',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='chromium','This contract targets the laptop viewport.');
+ await page.setViewportSize({width:1024,height:768});
+ await mockIncidentWorkspace(page);
+ for(const path of ['/preview/force-cancel?orderIds=101,102','/preview/monitoring']){
+  await page.goto(path);
+  if(path.includes('force-cancel'))await expect(page.getByRole('heading',{name:'Cancellation workspace'})).toBeVisible();
+  else await expect(page.getByRole('article',{name:'Rejected Orders API monitoring card'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+ }
 });

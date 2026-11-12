@@ -8,7 +8,7 @@ The replacement is a presentation and frontend-architecture program. It is not a
 
 ## Architecture decision
 
-Frontend v2 will retain React 19, TypeScript, Vite, and the TanStack data libraries as its core platform.
+Frontend v2 will retain React 19, TypeScript, Vite, and the TanStack data libraries as its core platform. The controlled preview currently includes the shared V2 shell, DMA Orders, Force Cancel, Card Monitor, and monitoring detail. These routes remain presentation adapters over the proven behavior owners until their complete parity and deployment gates pass.
 
 The current repository already uses current stable versions of these tools. Replacing them would add migration risk without addressing the portal's main problems: very large screen modules, overlapping global styles, scattered persistence, globally mounted polling, inconsistent screen composition, limited component testing, and custom visualization code that is difficult to extend.
 
@@ -41,6 +41,8 @@ client/
       components/         # shell and V2-only shared presentation
       features/           # route-by-route migration adapters and replacements
         orders/
+        force-cancel/
+        monitoring/
       tokens.css          # scoped foundations
       v2.css              # scoped shell primitives
     api/                  # one shared request/auth/query contract

@@ -15,7 +15,7 @@ export function rejectionFixSide(message:string|null|undefined):string {
 }
 
 /** Require all three dimensions; never silently open a broader set of orders. */
-export function rejectionOrdersPath(row: Record<string, unknown>, sides: readonly { orderSideId: number; name: string }[]): string | null {
+export function rejectionOrdersPath(row: Record<string, unknown>, sides: readonly { orderSideId: number; name: string }[], ordersBasePath = '/orders'): string | null {
   const validId=(value:string)=>/^[1-9]\d*$/.test(value)&&Number(value)<=2147483647?value:'';
   const broker = rejectionBroker(row);
   const brokerId = validId(rejectionValue(row, ['b2bbrokerid']));
@@ -31,7 +31,7 @@ export function rejectionOrdersPath(row: Record<string, unknown>, sides: readonl
   else { params.set('b2bBrokerSearch', broker); params.set('b2bBrokerSearchMode', 'in'); }
   if (securityId) params.set('securityId', securityId);
   else { params.set('securitySearch', security); params.set('securitySearchMode', 'in'); }
-  return `/orders?${params}`;
+  return `${ordersBasePath}?${params}`;
 }
 
 export function rejectionBrokerColumn(columns: readonly {key:string}[]):number {

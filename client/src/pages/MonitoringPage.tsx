@@ -12,7 +12,7 @@ import { emptyRejectionFilters, matchesRejection, newestRows, rowTime } from "..
 import { MonitoringColumnEditor, MonitoringRejectionFilters, useMonitoringColumns } from "../components/MonitoringViewControls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { refreshAllMonitoringCards, refreshMonitoringCard } from "../api/screens/monitoring";
 import { fetchUserSettings, updateUserSettings } from "../api/screens/userSettings";
 import { queryKeys } from "../api/queryKeys";
@@ -49,7 +49,7 @@ function newestEvent(events: readonly MonitoringAlertEvent[]): MonitoringAlertEv
   return [...events].sort((left, right) => right.createdAtUtc.localeCompare(left.createdAtUtc))[0];
 }
 
-export function MonitoringPage() {
+export function MonitoringPage({detailBasePath='/monitoring',ordersBasePath='/orders'}:{detailBasePath?:string;ordersBasePath?:string}={}) {
   const brokerDirectory=useBrokerIdentities();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -163,7 +163,7 @@ export function MonitoringPage() {
     const params = new URLSearchParams();
     if (eventId) params.set('event', eventId);
     for (const [key, value] of Object.entries(rejectionFilters)) if (value) params.set(`filter_${key}`, value);
-    return `/monitoring/${encodeURIComponent(cardId)}${params.size ? `?${params}` : ''}`;
+    return `${detailBasePath}/${encodeURIComponent(cardId)}${params.size ? `?${params}` : ''}`;
   };
   const alertingCards = cards.filter((card) => card.effectiveRowCount > 0 && !card.error).length;
   const criticalCards = cards.filter((card) => card.severity === "critical" && card.effectiveRowCount > 0 && !card.error).length;
@@ -209,7 +209,7 @@ export function MonitoringPage() {
 <button className="btn btn--secondary" aria-pressed={arranging} onClick={()=>setArranging(value=>!value)}>{arranging?"Done arranging":"Arrange cards"}</button>{arranging&&<><small>Drag cards or use arrows to reorder</small><button className="btn btn--ghost" onClick={()=>persistOrder([])}>Reset order</button></>}<div className="monitor-layout-switch" role="group" aria-label="Card layout"><button type="button" aria-pressed={compact} onClick={() => changeLayout(true)}>Compact</button><button type="button" aria-pressed={!compact} onClick={() => changeLayout(false)}>Expanded</button></div></div>
       <section className="monitor-primary-filters" aria-label="Rejection search filters"><div><span>REJECTION SEARCH</span><strong>Broker, security and side</strong></div><MonitoringRejectionFilters rows={allRows} filters={rejectionFilters} onChange={setRejectionFilters} embedded /></section>
       <section className={`monitor-alert-grid${compact ? " monitor-alert-grid--compact" : ""}`} aria-label="Monitoring cards">
-        <ApiRejectedOrdersCard/>
+        <ApiRejectedOrdersCard ordersBasePath={ordersBasePath}/>
         {filteredCards.map((card) => {
           const cardEvents = eventsByCard.get(card.id) ?? [];
           const event = newestEvent(cardEvents);
@@ -224,16 +224,9 @@ export function MonitoringPage() {
           return (
             <article key={card.id} onDragOver={event=>{if(arranging)event.preventDefault();}} onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData("text/plain");if(arranging&&cards.some(item=>item.id===id)&&id!==card.id)moveCard(id,card.id);}} className={`monitor-alert-card monitor-alert-card--${card.severity}${hasNewAlert ? " monitor-alert-card--active monitor-alert-card--new" : " monitor-alert-card--acknowledged"}${starred ? " monitor-alert-card--star" : ""}`}>
               {arranging&&<div className="monitor-card-arrange"><span draggable onDragStart={event=>event.dataTransfer.setData('text/plain',card.id)} title="Drag to reorder">⠿ Drag card</span>{[-1,1].map(direction=><button key={direction} className="btn btn--ghost" aria-label={`Move ${card.title} ${direction<0?'earlier':'later'}`} disabled={filteredCards.indexOf(card)+direction<0||filteredCards.indexOf(card)+direction>=filteredCards.length} onClick={()=>{const adjacent=filteredCards[filteredCards.indexOf(card)+direction];if(direction<0)moveCard(card.id,adjacent.id);else moveCard(adjacent.id,card.id);}}>{direction<0?'←':'→'}</button>)}</div>}
-              <div
-                className="monitor-alert-card__open"
-                role="link"
-                tabIndex={0}
-                aria-label={`Open ${card.title} details`}
-                onClick={() => navigate(detailPath(card.id, event?.id))}
-                onKeyDown={(keyEvent) => { if (keyEvent.target === keyEvent.currentTarget && (keyEvent.key === "Enter" || keyEvent.key === " ")) { keyEvent.preventDefault(); navigate(detailPath(card.id, event?.id)); } }}
-              >
+              <div className="monitor-alert-card__open">
                 <span className="monitor-alert-card__stripe" />
-                <span className="monitor-alert-card__top"><small>CARD {card.id}</small><Badge tone={starred ? "bad" : severityTone(card.severity)}>{starred ? "★ Star order" : card.severity}</Badge></span>
+                <span className="monitor-alert-card__top"><small>CARD {card.id}</small><Badge tone={starred ? "bad" : severityTone(card.severity)}>{starred ? "★ Star order" : card.severity}</Badge><Link className="monitor-alert-card__details-link" aria-label={`Open ${card.title} details`} to={detailPath(card.id,event?.id)}>Open details →</Link></span>
                 <strong className="monitor-alert-card__title">{card.title}</strong>
                 {newestRow&&isRejectionCard(card)&&<span className="monitor-alert-card__identity"><span><small>Broker</small><b>{brokerDirectory.label(rejectionBroker(newestRow))||'—'}</b></span><span><small>Bloomberg</small><b>{rejectionSecurity(newestRow)||'—'}</b></span><span><small>Side</small><b>{rejectionValue(newestRow,['side','buyorsell','direction','tag54'])||'—'}</b></span><span><small>Latest rejection</small><b>{rejectionValue(newestRow,['rejectionreason','rejectreason','reason','tag58'])||'—'}</b></span></span>}
                 <small className="monitor-card-schedule">{monitorStatus(card)} · {card.activeFromUtc}–{card.activeToUtc} UTC</small>
@@ -241,7 +234,7 @@ export function MonitoringPage() {
                   <b className="monitor-alert-card__count">{card.error ? "!" : card.effectiveRowCount.toLocaleString()}</b>
                   <span><strong>{card.error ? "Query error" : hasNewAlert ? "New values — acknowledge" : active ? thresholdReached ? "Acknowledged / baseline" : "Below threshold" : "Clear"}</strong><small>{hasNewAlert ? `${cardEvents.length} new alert${cardEvents.length === 1 ? "" : "s"}` : `threshold ${card.threshold}`}</small></span>
                 </span>
-                {card.error ? <p>{card.error}</p> : previewRows.length === 0 ? <p>No rows returned.</p> : compact ? <CompactCardResults card={card} rows={previewRows} userId={user?.id}/> : <MonitoringCardTable card={card} rows={previewRows} columns={columns} />}
+                {card.error ? <p>{card.error}</p> : previewRows.length === 0 ? <p>No rows returned.</p> : compact ? <CompactCardResults card={card} rows={previewRows} userId={user?.id} ordersBasePath={ordersBasePath}/> : <MonitoringCardTable card={card} rows={previewRows} columns={columns} ordersBasePath={ordersBasePath} />}
                 <span className="monitor-alert-card__meta"><span>{card.rowCount.toLocaleString()} rows</span><span>{mutedToday ? "Muted today" : <DataFreshness updatedAtUtc={card.lastSuccessfulAtUtc===undefined?card.updatedAtUtc:card.lastSuccessfulAtUtc} error={!!card.error||pollingError} enabled={card.monitoringEnabled} intervalMs={card.refreshSeconds*1000} withinWindow={inUtcWindow(card.activeFromUtc,card.activeToUtc)}/>}</span><b>Open details →</b></span>
               </div>
               <footer className="monitor-alert-card__actions">

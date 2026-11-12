@@ -28,6 +28,9 @@ const TasksPage = lazy(() => import("./pages/TasksPage").then(module => ({ defau
 const AccountCodesPage = lazy(() => import("./pages/AccountCodesPage").then(module => ({ default: module.AccountCodesPage })));
 const V2Shell = lazy(() => import("./v2/components/V2Shell").then(module => ({default:module.V2Shell})));
 const V2OrdersPage = lazy(() => import("./v2/features/orders/V2OrdersPage").then(module => ({default:module.V2OrdersPage})));
+const V2ForceCancelPage = lazy(() => import("./v2/features/force-cancel/V2ForceCancelPage").then(module => ({default:module.V2ForceCancelPage})));
+const V2MonitoringPage = lazy(() => import("./v2/features/monitoring/V2MonitoringPage").then(module => ({default:module.V2MonitoringPage})));
+const V2MonitoringCardDetailPage = lazy(() => import("./v2/features/monitoring/V2MonitoringCardDetailPage").then(module => ({default:module.V2MonitoringCardDetailPage})));
 
 const frontendV2Enabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_FRONTEND_V2 === "true";
 
@@ -43,6 +46,9 @@ export default function App() {
       <Route path="/preview" element={<ProtectedRoute screen="orders"><FrontendV2Gate><V2Shell /></FrontendV2Gate></ProtectedRoute>}>
         <Route index element={<Navigate to="/preview/orders" replace />} />
         <Route path="orders" element={<V2OrdersPage />} />
+        <Route path="force-cancel" element={<ProtectedRoute screen="orders"><V2ForceCancelPage /></ProtectedRoute>} />
+        <Route path="monitoring" element={<ProtectedRoute screen="monitoring"><V2MonitoringPage /></ProtectedRoute>} />
+        <Route path="monitoring/:cardId" element={<ProtectedRoute screen="monitoring"><V2MonitoringCardDetailPage /></ProtectedRoute>} />
       </Route>
       <Route element={<AppShell />}>
         <Route path="/force-cancel" element={<ProtectedRoute screen="orders"><ForceCancelPage /></ProtectedRoute>} />

@@ -12,7 +12,7 @@ import "./orders.css";
 export function V2OrdersPage() {
   return (
     <div className="v2-orders-route" data-ui="v2">
-      <OrdersPage initialFiltersOpen={false} />
+      <OrdersPage initialFiltersOpen={false} forceCancelBasePath="/preview/force-cancel" />
     </div>
   );
 }

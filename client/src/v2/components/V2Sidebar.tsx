@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { canAccessScreen } from "../../lib/permissions";
 import { preloadRoute } from "../../lib/routePreload";
 import { NAV_GROUPS, ROUTE_DEFS } from "../../routeConfig";
+import { toV2PreviewPath } from "../routes";
 
 interface V2SidebarProps {
   collapsed: boolean;
@@ -36,7 +37,7 @@ export function V2Sidebar({ collapsed, mobileOpen, onNavigate }: V2SidebarProps)
               <h2 id={`v2-nav-${group.label.replaceAll(" ", "-").toLowerCase()}`}>{group.label}</h2>
               <ul>
                 {routes.map((route) => {
-                  const destination = route.path === "/orders" ? "/preview/orders" : route.path;
+                  const destination = toV2PreviewPath(route.path);
                   return <li key={route.path}>
                     <NavLink
                       to={destination}

@@ -27,7 +27,9 @@ portalApisRouter.get('/monitoring/api-rejected-orders',requireScreen('monitoring
  try{
   const user=requireAuthenticatedUser(req),apis=getPortalReadApis(),config=apis.get('rejected-orders'),countConfig=apis.get('rejected-orders-count'),allScope=canSeeSaudiIb12(user);
   if(!config.enabled||!config.url){res.json({configured:false,data:[],totalCount:0,reportedCount:null,warnings:[],lastUpdatedUtc:null});return;}
-  const snapshot=await cache.getOrSet(`api-rejections:${config.revision}:${countConfig.revision}:${apiReportingDay()}:${allScope}`,10000,async()=>{
+  // Keep the server snapshot aligned with the monitoring client's three-second
+  // refresh contract so a successful poll cannot return a ten-second-old card.
+  const snapshot=await cache.getOrSet(`api-rejections:${config.revision}:${countConfig.revision}:${apiReportingDay()}:${allScope}`,3000,async()=>{
    const rows=rejectedOrders(await requestPortalReadApi(config));let reportedCount:number|null=null,countFailed=false;
    if(allScope&&countConfig.enabled&&countConfig.url){try{reportedCount=rejectionCount(await requestPortalReadApi(countConfig));}catch{countFailed=true;}}
    return{rows,reportedCount,countFailed,at:new Date().toISOString()};

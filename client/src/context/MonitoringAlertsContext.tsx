@@ -42,6 +42,7 @@ const MonitoringAlertsContext = createContext<MonitoringAlertsContextValue | nul
 const SEEN_EVENTS_KEY = "dma-portal.monitoring.seen-events";
 const API_ACK_KEY = "dma-portal.api-rejections.acknowledged";
 const cairoDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const monitoringRoute=(suffix='')=>`${window.location.pathname.startsWith('/preview/')?'/preview':''}/monitoring${suffix}`;
 
 function loadSeenEvents(): Set<string> {
   try {
@@ -101,7 +102,10 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     refetchInterval:hasAccess?3_000:false,refetchIntervalInBackground:true,retry:false,staleTime:1_000,
   });
   useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(`${API_ACK_KEY}:${user?.id}:${cairoDay()}`)??'[]');setApiAcknowledgedIds(new Set(Array.isArray(saved)?saved.filter(Number.isSafeInteger):[]));}catch{setApiAcknowledgedIds(new Set());}},[user?.id]);
-  const apiPendingRows=useMemo(()=>apiRejectionsQuery.data?.data.filter(row=>!apiAcknowledgedIds.has(row.dmaServiceMessageID))??[],[apiRejectionsQuery.data?.data,apiAcknowledgedIds]);
+  const apiPendingRows=useMemo(()=>[...(apiRejectionsQuery.data?.data.filter(row=>!apiAcknowledgedIds.has(row.dmaServiceMessageID))??[])].sort((left,right)=>{
+    const timeDifference=Date.parse(right.orderDateTime)-Date.parse(left.orderDateTime);
+    return Number.isFinite(timeDifference)&&timeDifference!==0?timeDifference:right.dmaServiceMessageID-left.dmaServiceMessageID;
+  }),[apiRejectionsQuery.data?.data,apiAcknowledgedIds]);
   const acknowledgeApiRejections=useCallback(()=>{const ids=new Set(apiRejectionsQuery.data?.data.map(row=>row.dmaServiceMessageID)??[]);setApiAcknowledgedIds(ids);try{localStorage.setItem(`${API_ACK_KEY}:${user?.id}:${cairoDay()}`,JSON.stringify([...ids]));}catch{/* Browser persistence is optional. */}activeNotifications.current.get('api-rejected-orders')?.close();activeNotifications.current.delete('api-rejected-orders');},[apiRejectionsQuery.data?.data,user?.id]);
 
   const loadedCards = useMemo(() => cardsQuery.data?.data ?? [], [cardsQuery.data?.data]);
@@ -133,7 +137,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
       try{
         const event=group.latest;
         const notification=new Notification(`${group.critical?'CRITICAL':event.severity.toUpperCase()} · ${event.cardTitle}`,{body:`${monitoringRejectionLabel(event)} · ${group.rows} new rows across ${group.events.length} pending event(s)`,tag:`dma:${key}`,requireInteraction:group.critical});
-        notification.onclick=(click)=>openNotificationRoute(click, `/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`, navigate, ()=>notification.close());
+        notification.onclick=(click)=>openNotificationRoute(click, monitoringRoute(`/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`), navigate, ()=>notification.close());
         activeNotifications.current.get(key)?.close();activeNotifications.current.set(key,notification);
         receipts.current.set(key,{at:Date.now(),rows:group.rows,critical:group.critical});
         unseen.forEach(item=>seenEvents.current.add(`${user?.id}:${item.id}`));
@@ -148,7 +152,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     const fingerprint=apiPendingRows.map(row=>row.dmaServiceMessageID).sort((a,b)=>a-b).join(',');
     const receipt=receipts.current.get('api-rejected-orders');
     if(receipt?.fingerprint===fingerprint)return;
-    try{const latest=apiPendingRows.at(-1);const notification=new Notification('Rejected Orders API',{body:`${apiPendingRows.length} unacknowledged rejection${apiPendingRows.length===1?'':'s'}${latest?.rejectionReason?` · ${latest.rejectionReason}`:''}`,tag:'dma:api-rejected-orders',requireInteraction:true});notification.onclick=click=>openNotificationRoute(click,'/monitoring?apiRejectedOrders=1',navigate,()=>notification.close());activeNotifications.current.get('api-rejected-orders')?.close();activeNotifications.current.set('api-rejected-orders',notification);receipts.current.set('api-rejected-orders',{at:Date.now(),rows:apiPendingRows.length,critical:true,fingerprint});}catch{/* Bell and visual alert remain available. */}
+    try{const latest=apiPendingRows[0];const notification=new Notification('Rejected Orders API',{body:`${apiPendingRows.length} unacknowledged rejection${apiPendingRows.length===1?'':'s'}${latest?.rejectionReason?` · ${latest.rejectionReason}`:''}`,tag:'dma:api-rejected-orders',requireInteraction:true});notification.onclick=click=>openNotificationRoute(click,monitoringRoute('?apiRejectedOrders=1'),navigate,()=>notification.close());activeNotifications.current.get('api-rejected-orders')?.close();activeNotifications.current.set('api-rejected-orders',notification);receipts.current.set('api-rejected-orders',{at:Date.now(),rows:apiPendingRows.length,critical:true,fingerprint});}catch{/* Bell and visual alert remain available. */}
   },[apiPendingRows,desktopPermission,navigate,notifyPrefs]);
 
   useEffect(() => {

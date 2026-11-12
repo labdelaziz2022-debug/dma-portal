@@ -9,6 +9,7 @@ const files={
  tokens:'client/src/v2/tokens.css',
  styles:'client/src/v2/v2.css',
  orders:'client/src/v2/features/orders/V2OrdersPage.tsx',
+ routes:'client/src/v2/routes.ts',
  app:'client/src/App.tsx',
 };
 const read=key=>{
@@ -17,14 +18,15 @@ const read=key=>{
  return fs.readFileSync(file,'utf8');
 };
 
-const shell=read('shell'),sidebar=read('sidebar'),tokens=read('tokens'),styles=read('styles'),orders=read('orders'),app=read('app');
+const shell=read('shell'),sidebar=read('sidebar'),tokens=read('tokens'),styles=read('styles'),orders=read('orders'),routes=read('routes'),app=read('app');
 const shellSources=`${shell}\n${sidebar}`;
 
 assert.match(shellSources,/data-ui\s*=\s*["']v2["']/,'V2 must have one explicit data-ui="v2" scope root');
 assert.match(shellSources,/<(?:main|nav)\b/,'V2 shell must expose navigation/content landmarks');
 assert.match(shellSources,/EFG ET Portal/,'V2 shell must retain the product identity');
 assert.match(sidebar,/(?:NavLink|Link)\b/,'V2 navigation must use client-side routing');
-assert.match(sidebar,/\/preview\/orders/,'V2 sidebar must link to the Orders preview');
+assert.match(sidebar,/toV2PreviewPath\(route\.path\)/,'V2 sidebar must translate migrated destinations through the preview route map');
+assert.match(routes,/["']\/orders["']\s*:\s*["']\/preview\/orders["']/,'V2 route map must link Orders to its preview');
 assert.match(shell,/\.\.\/(?:tokens|v2)\.css/,'V2 shell must load its scoped design system');
 
 const tokenNames=[...tokens.matchAll(/--v2-[a-z0-9-]+\s*:/gi)].map(match=>match[0]);

@@ -58,7 +58,7 @@ function csvCell(value: unknown): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-export function MonitoringCardDetailPage() {
+export function MonitoringCardDetailPage({inboxPath='/monitoring',ordersBasePath='/orders'}:{inboxPath?:string;ordersBasePath?:string}={}) {
   const { cardId = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -142,13 +142,13 @@ export function MonitoringCardDetailPage() {
     return commonColumns.length > 0 && commonColumns.every((column) => JSON.stringify(row[column]) === JSON.stringify(newRow[column]));
   });
   const mutedToday = Boolean(card.mutedUntilUtc && Date.parse(card.mutedUntilUtc) > Date.now());
-  const dataColumns:ColumnDef<Record<string,unknown>>[]=columns.map((column,columnIndex)=>({key:column.key,label:column.label||column.key,render:row=><>{formatCell(row[column.key])}{columnIndex===rejectionBrokerColumn(columns)&&<RejectionOrdersButton row={row} sides={ordersScope.data?.data[0]?.sides??[]}/>}</>,sortAccessor:row=>formatCell(row[column.key])}));
+  const dataColumns:ColumnDef<Record<string,unknown>>[]=columns.map((column,columnIndex)=>({key:column.key,label:column.label||column.key,render:row=><>{formatCell(row[column.key])}{columnIndex===rejectionBrokerColumn(columns)&&<RejectionOrdersButton row={row} sides={ordersScope.data?.data[0]?.sides??[]} ordersBasePath={ordersBasePath}/>}</>,sortAccessor:row=>formatCell(row[column.key])}));
 
   return (
     <div className="monitor-detail-page operations-workspace">
       <ScreenHeader title={card.title} lastUpdatedUtc={card.updatedAtUtc} isRefreshing={refreshMutation.isPending} onRefresh={() => refreshMutation.mutate()}>
         <div className="monitor-detail-page__header-actions">
-          <button type="button" className="btn btn--ghost" onClick={() => navigate("/monitoring")}>← Alert inbox</button>
+          <button type="button" className="btn btn--ghost" onClick={() => navigate(inboxPath)}>← Alert inbox</button>
           <Badge tone={severityTone(card.severity)}>{card.severity}</Badge>
         </div>
       </ScreenHeader>
