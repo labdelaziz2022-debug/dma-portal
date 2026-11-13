@@ -7,6 +7,7 @@ import {clientAnalysisInsights,analysisBreakdown,analysisExportRows,analysisProf
 import {AppError,badRequest,forbidden,notFound} from '../lib/errors';
 import {cache} from '../lib/cache';
 import {logOperationalError} from '../lib/logging';
+import {analysisQueryError} from '../db/analysisQueryPolicy';
 export const brokerClientAnalysisRouter=Router();
 const scalar=(value:unknown)=>{if(value===undefined)return '';if(typeof value!=='string'||value.length>50000)throw badRequest('Invalid report option.');return value;};
 for(const endpoint of ['/broker-client-analysis','/broker-client-analysis/export'])brokerClientAnalysisRouter.get(endpoint,requireScreen('broker-client-analysis'),async(req,res,next)=>{
@@ -43,5 +44,5 @@ for(const endpoint of ['/broker-client-analysis','/broker-client-analysis/export
   if(profileKey&&!profile)throw notFound('This client is no longer in the matching results. Close the profile and refresh.');
   const summary=analysisTotals(scoped);
   res.json({data:rows.slice((page-1)*50,page*50),totalCount:rows.length,page,pageSize:50,summary,profile,insights:clientAnalysisInsights(scoped),historicalSourceConfigured:true,brokerBreakdown:analysisBreakdown(scoped,'broker'),marketBreakdown:analysisBreakdown(scoped,'market'),dailyBreakdown:analysisBreakdown(scoped,'orderDate'),topSecurities:groupClientAnalysis(scoped,'securities').slice(0,8),options:{brokers:[...new Set(records.map(row=>row.broker))].sort(),markets:[...new Set(records.map(row=>row.market))].sort(),currencies:[...new Set(records.map(row=>row.currency))].sort(),systems:[...new Set(records.map(row=>row.system))].sort()},canRevealNin:user.entitlements.canRevealNin,lastUpdatedUtc:snapshot.asOf,appliedScope:{...describeScope(user),filters},warnings:[...(summary.grossUsd===null?['USD totals are unavailable because matching records have missing USD values. Local currency totals remain separate.']:[]),...(filters.source==='historical'&&!process.env.SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW?.trim()?['Historical USD amounts use the latest configured currency rates, not trade-date rates.']:[])]});
- }catch(error){if(error instanceof AppError)return next(error);logOperationalError('broker_client_analysis_failed',error);next(new AppError(503,'Broker & Client Analysis is temporarily unavailable. Check the reporting source and database connection.'));}
+ }catch(error){if(error instanceof AppError)return next(error);logOperationalError('broker_client_analysis_failed',error);next(analysisQueryError(error,'Broker & Client Analysis'));}
 });

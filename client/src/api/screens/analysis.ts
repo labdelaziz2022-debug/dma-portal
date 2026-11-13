@@ -17,6 +17,7 @@ export function fetchAnalysis(
   return apiRequest<ApiResponse<AnalysisBundle>>("/api/screens/analysis", {
     params: toApiParams(params),
     signal,
+    timeoutMs: 300000,
   });
 }
 
@@ -28,6 +29,7 @@ export function fetchNinReport(
   return apiRequest<ApiResponse<NinReportRow>>("/api/screens/analysis/nin-report", {
     params: toApiParams(params),
     signal,
+    timeoutMs: 300000,
   });
 }
 
@@ -40,5 +42,6 @@ export function fetchTopSecuritiesNin(
   return apiRequest<ApiResponse<TopSecuritiesNinBundle>>("/api/screens/analysis/top-securities-nin", {
     params: toApiParams(params),
     signal,
+    timeoutMs: 300000,
   });
 }

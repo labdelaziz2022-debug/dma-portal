@@ -5,6 +5,7 @@ import { AppError, badRequest } from '../lib/errors';
 import { getSqlPool, ordersDatabase, tradeAnalysisUseSqlServer, tradeAnalysisDatabase } from './sqlServer';
 import {brokerCodesForGroup} from './etBrokerGroups';
 import {normalizeBrokerLabel} from '../mockData/b2brokers';
+import {analysisQueryTimeoutMs} from './analysisQueryPolicy';
 export interface ClientAnalysisFilters {source?:'today'|'historical';fromDate:string;toDate:string;broker:string;brokerGroup:string;market:string;side:string;nin:string;security:string;currency:string;system:string;minUsd:string}
 export interface ExecutionAnalysisRecord {clientName?:string|null;orderDate:string;broker:string;bloomberg:string;direction:'Buy'|'Sell';nin:string;market:string;currency:string;dollarRate:number|null;system:string;localAmount:number;usdAmount:number|null;quantity:number}
 export const CLIENT_ANALYSIS_LIMIT=50000;
@@ -33,7 +34,13 @@ export function clientAnalysisHistoricalSource():string {
  CASE WHEN cr.rateCount=1 AND cr.DollarRate>0 THEN
  SUM(CONVERT(decimal(38,6),eq.CummulativeAmount)/NULLIF(cr.DollarRate,0)) END AS [Total Amount USD],
  SUM(CONVERT(decimal(38,6),eq.CummulativeQuantity)) AS [quantity]
+ FROM (SELECT eq.OrderID,
+ SUM(CONVERT(decimal(38,6),eq.CummulativeAmount)) AS CummulativeAmount,
+ SUM(CONVERT(decimal(38,6),eq.CummulativeQuantity)) AS CummulativeQuantity
  FROM DMA.ExecutedQuantities eq
+ INNER JOIN DMA.Orders selectedOrder ON selectedOrder.OrderID=eq.OrderID
+ WHERE selectedOrder.OrderDateTime>=CONVERT(date,@From,23) AND selectedOrder.OrderDateTime<CONVERT(date,@To,23)
+ GROUP BY eq.OrderID) eq
  INNER JOIN DMA.Orders o ON o.OrderID=eq.OrderID
  INNER JOIN ${live}.Securities s ON s.SecurityID=o.SecurityID
  INNER JOIN ${live}.Currencies c ON c.CurrencyID=o.CurrencyID
@@ -71,6 +78,7 @@ export async function findClientAnalysisRecords(filters:ClientAnalysisFilters,sa
  const database=historical?(process.env.SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE?.trim()||tradeAnalysisDatabase('historical')):(process.env.SQL_CLIENT_ANALYSIS_DATABASE?.trim()||ordersDatabase());
  const source=archiveTables?clientAnalysisHistoricalSource():clientAnalysisView(filters.source);
  const pool=await getSqlPool(database),request=pool.request();
+ Object.assign(request,{overrides:{requestTimeout:analysisQueryTimeoutMs()}});
  request.input('From',sql.VarChar(10),filters.fromDate).input('To',sql.VarChar(10),new Date(Date.parse(filters.toDate)+86400000).toISOString().slice(0,10));
  const predicates=['[OrderDate]>=CONVERT(date,@From,23)','[OrderDate]<CONVERT(date,@To,23)'];
  for(const [key,column] of Object.entries({broker:'Broker',market:'Market Name',side:'Direction',currency:'Currency Code',system:'Internal System'})){
@@ -87,7 +95,7 @@ export async function findClientAnalysisRecords(filters:ClientAnalysisFilters,sa
  CONVERT(nvarchar(200),[NIN]) AS nin,[Market Name] AS market,[Currency Code] AS currency,[DollarRate] AS dollarRate,
  [Internal System] AS system,[Total Amount Local Currency] AS localAmount,[Total Amount USD] AS usdAmount,[quantity] AS quantity
  FROM ${source}
- ${clientIdentityApply('[NIN]',"CASE [Market Name] WHEN 'EGX' THEN 1 WHEN 'ADX' THEN 3 WHEN 'DFM' THEN 4 WHEN 'KWT' THEN 7 WHEN 'NASDAQ' THEN 9 WHEN 'MSM' THEN 10 WHEN 'OMAN' THEN 10 WHEN 'QSE' THEN 11 WHEN 'KSA' THEN 14 WHEN 'GDR' THEN 2 WHEN 'NILE' THEN 18 ELSE TRY_CONVERT(int,[Market Name]) END",quoteIdentityDatabase(ordersDatabase()))} WHERE ${predicates.join(' AND ')}
+ ${clientIdentityApply('CONVERT(nvarchar(200),[NIN])',"CASE [Market Name] WHEN 'EGX' THEN 1 WHEN 'ADX' THEN 3 WHEN 'DFM' THEN 4 WHEN 'KWT' THEN 7 WHEN 'NASDAQ' THEN 9 WHEN 'MSM' THEN 10 WHEN 'OMAN' THEN 10 WHEN 'QSE' THEN 11 WHEN 'KSA' THEN 14 WHEN 'GDR' THEN 2 WHEN 'NILE' THEN 18 ELSE TRY_CONVERT(int,[Market Name]) END",quoteIdentityDatabase(ordersDatabase()))} WHERE ${predicates.join(' AND ')}
  ORDER BY [OrderDate] DESC,[Broker],[NIN],[Bloomberg],[Direction],[Market Name],[Currency Code],[Internal System],[DollarRate],[Total Amount Local Currency],[Total Amount USD],[quantity];`);
  if(result.recordset.length>CLIENT_ANALYSIS_LIMIT)throw new AppError(422,`More than ${CLIENT_ANALYSIS_LIMIT.toLocaleString()} matching analysis records. Narrow the date range or filters before viewing or exporting.`);
  const text=(value:unknown)=>value==null?'':String(value).trim();

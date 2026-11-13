@@ -36,7 +36,8 @@ public sealed class LegacyBridge(IHttpClientFactory clients,IConfiguration confi
             request.Content=new StreamContent(context.Request.Body);
             if(context.Request.ContentType is { } type)request.Content.Headers.ContentType=MediaTypeHeaderValue.Parse(type);
         }
-        using var response=await clients.CreateClient("legacy").SendAsync(request,HttpCompletionOption.ResponseHeadersRead,context.RequestAborted);
+        var report=context.Request.Path.StartsWithSegments("/api/screens/analysis") || context.Request.Path.StartsWithSegments("/api/screens/broker-client-analysis");
+        using var response=await clients.CreateClient(report?"legacy-analysis":"legacy").SendAsync(request,HttpCompletionOption.ResponseHeadersRead,context.RequestAborted);
         context.Response.StatusCode=(int)response.StatusCode;
         context.Response.ContentType=response.Content.Headers.ContentType?.ToString()??"application/json";
         if(response.Headers.TryGetValues("X-Warnings",out var warnings))context.Response.Headers["X-Warnings"]=string.Join('|',warnings);

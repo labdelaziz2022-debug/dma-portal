@@ -39,6 +39,8 @@ builder.Services.Configure<FormOptions>(o=>o.MultipartBodyLengthLimit=2*1024*102
 builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=2*1024*1024);
 builder.Services.AddSingleton<LdapSignIn>();builder.Services.AddSingleton<PortalAccounts>();builder.Services.AddSingleton<MarketSchedules>();builder.Services.AddSingleton<MarketReadiness>();builder.Services.AddSingleton<DemoTokens>();builder.Services.AddSingleton<SqlDatabase>();builder.Services.AddSingleton<SettingsStore>();builder.Services.AddSingleton<OrdersService>();builder.Services.AddSingleton<LegacyBridge>();
 builder.Services.AddHttpClient("legacy",c=>c.Timeout=TimeSpan.FromSeconds(180));
+// Reports have their own client so longer searches do not change other routes.
+builder.Services.AddHttpClient("legacy-analysis",c=>c.Timeout=TimeSpan.FromSeconds(300));
 var auth=builder.Services.AddAuthentication("Portal").AddPolicyScheme("Portal","Portal",o=>o.ForwardDefaultSelector=context=>(ldap||localOnly||windows||context.Request.Headers.Authorization.ToString().StartsWith("Bearer local_",StringComparison.Ordinal))?"Local":demo?"Demo":JwtBearerDefaults.AuthenticationScheme);
 auth.AddScheme<AuthenticationSchemeOptions,LocalAuthentication>("Local",_=>{});
 if(demo)auth.AddScheme<AuthenticationSchemeOptions,DemoAuthentication>("Demo",_=>{});

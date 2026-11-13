@@ -6,6 +6,7 @@ import { AppError } from '../lib/errors';
 import { normalizeBrokerLabel } from '../mockData/b2brokers';
 import { marketCodeOf, markets } from '../mockData/reference';
 import { getSqlPool, ordersDatabase, tradeAnalysisDatabase } from './sqlServer';
+import {analysisQueryTimeoutMs,analysisQueryError} from './analysisQueryPolicy';
 
 export type AnalysisSource = 'today' | 'historical';
 
@@ -88,6 +89,7 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
     .request()
     .input('FromUtc', sql.VarChar(33), filters.fromUtc.toISOString())
     .input('ToUtc', sql.VarChar(33), filters.toUtc.toISOString());
+  Object.assign(request,{overrides:{requestTimeout:analysisQueryTimeoutMs()}});
 
   const predicates = [
     'o.OrderDateTime >= CONVERT(datetime2, @FromUtc, 127)',
@@ -133,7 +135,18 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
   if(filters.fundManagerId!==undefined){request.input('AdviserFilter',sql.Int,filters.fundManagerId);predicates.push('etBroker.adviserId=@AdviserFilter');}
 
   const result = await request.query<UnknownRow>(`
-    WITH Rates AS (
+    WITH FilteredOrders AS (
+      SELECT o.* FROM DMA.Orders o
+      WHERE o.OrderDateTime >= CONVERT(datetime2, @FromUtc, 127)
+        AND o.OrderDateTime < CONVERT(datetime2, @ToUtc, 127)
+    ), ExecutionTotals AS (
+      SELECT eq.OrderID,
+        SUM(CONVERT(decimal(38,6),eq.CummulativeQuantity)) AS CummulativeQuantity,
+        SUM(CONVERT(decimal(38,6),eq.CummulativeAmount)) AS CummulativeAmount
+      FROM DMA.ExecutedQuantities eq
+      INNER JOIN FilteredOrders selectedOrder ON selectedOrder.OrderID=eq.OrderID
+      GROUP BY eq.OrderID
+    ), Rates AS (
       SELECT shortnamee, COUNT_BIG(*) AS rateCount, MIN(CONVERT(decimal(28,12),DollarRate)) AS DollarRate
       FROM ${ratesView} GROUP BY shortnamee
     )
@@ -150,8 +163,8 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
       SUM(CONVERT(decimal(38, 6), eq.CummulativeQuantity)) AS quantity,
       SUM(CONVERT(decimal(38, 6), eq.CummulativeAmount)) AS totalAmountLocalCurrency,
       SUM(CONVERT(decimal(38, 6), eq.CummulativeAmount) / NULLIF(cr.DollarRate, 0)) AS totalAmountUSD
-    FROM DMA.ExecutedQuantities eq
-    INNER JOIN DMA.Orders o ON o.OrderID = eq.OrderID
+    FROM ExecutionTotals eq
+    INNER JOIN FilteredOrders o ON o.OrderID = eq.OrderID
     INNER JOIN ${liveReferenceDb}.DMA.Securities s ON s.SecurityID = o.SecurityID
     INNER JOIN ${liveReferenceDb}.DMA.Markets enabledMarket
       ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1
@@ -245,5 +258,5 @@ export async function findTradeAnalysisRows(filters: AnalysisSqlFilters): Promis
 export function asTradeAnalysisDatabaseError(error: unknown): AppError {
   if (error instanceof AppError) return error;
   logOperationalError('Trade Analysis SQL Server query failed:', error);
-  return new AppError(503, 'The live Trade Analysis database is temporarily unavailable.');
+  return analysisQueryError(error,'DMA Trade Analysis');
 }
