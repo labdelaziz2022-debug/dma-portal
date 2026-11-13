@@ -1,4 +1,5 @@
 import { requestSignal } from "../lib/requestSignal";
+import {requestTimeoutMs} from '../lib/requestTimeout';
 import { describeChange, confirmChange } from '../lib/changeReview';
 // Thin typed fetch wrapper. All screen modules under api/screens/* funnel through
 // this so that swapping the API base URL, auth header, or error handling only
@@ -93,7 +94,7 @@ export async function apiRequest<T>(
   }
   if(review&&(!await confirmChange(review,signal,isCurrent)||!isCurrent()))throw new ApiError('Change cancelled. No request was sent.',0,null);
   const configuredTimeout = Number(import.meta.env.VITE_REQUEST_TIMEOUT_MS ?? 180000);
-  const deadline = requestSignal(options.timeoutMs ?? (Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 180000), signal);
+  const deadline = requestSignal(requestTimeoutMs(path,params,configuredTimeout,options.timeoutMs), signal);
   try {
   const token = getStoredToken();
 
@@ -148,7 +149,7 @@ export async function apiRequestCsv(
   signal?: AbortSignal,
 ): Promise<{ csv: string; warnings: string[] }> {
   const configuredTimeout = Number(import.meta.env.VITE_REQUEST_TIMEOUT_MS ?? 180000);
-  const deadline = requestSignal(Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 180000, signal);
+  const deadline = requestSignal(requestTimeoutMs(path,params,configuredTimeout), signal);
   try {
   const token = getStoredToken();
   const headers: Record<string, string> = { Accept: "text/csv" };

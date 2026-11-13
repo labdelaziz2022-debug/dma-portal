@@ -19,12 +19,17 @@ public sealed class SqlDatabase(IConfiguration configuration)
     public async Task<List<Dictionary<string, object?>>> Query(string kind, string sql, IReadOnlyDictionary<string, object?> parameters, CancellationToken ct)
     {
         await using var connection = await Open(kind, ct);
-        using var command = new SqlCommand(sql, connection) { CommandTimeout = 30 };
+        var configured=configuration.GetValue<int>(kind=="Archive"?"Reporting:ArchiveCommandTimeoutSeconds":"Reporting:CommandTimeoutSeconds",kind=="Archive"?180:30);
+        var timeout=configured is >=1 and <=600?configured:kind=="Archive"?180:30;
+        using var command = new SqlCommand(sql, connection) { CommandTimeout = timeout };
         foreach (var (key, value) in parameters) {
             var p = command.Parameters.AddWithValue("@" + key, value ?? DBNull.Value);
             if (value is DateTimeOffset dt) { p.SqlDbType = SqlDbType.DateTime2; p.Value = dt.UtcDateTime; }
         }
-        using var reader = await command.ExecuteReaderAsync(ct);
+        System.Data.Common.DbDataReader reader;
+        try { reader=await command.ExecuteReaderAsync(ct); }
+        catch(SqlException error) when(error.Number==-2) { throw new ApiException(504,"The SQL query timed out. Try a shorter archive range or filter by broker or market, then retry."); }
+        using var ownedReader=reader;
         var rows = new List<Dictionary<string, object?>>();
         while (await reader.ReadAsync(ct)) {
             var row = new Dictionary<string, object?>();

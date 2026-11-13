@@ -1,9 +1,10 @@
 import {AppError} from '../lib/errors';
+import {archiveQueryTimeoutMs} from './archiveQueryPolicy';
 
 /** Reports have a separate budget; interactive order queries keep their timeout. */
-export function analysisQueryTimeoutMs():number {
+export function analysisQueryTimeoutMs(source?:string):number {
  const configured=Number(process.env.SQL_ANALYSIS_REQUEST_TIMEOUT_MS);
- return Number.isSafeInteger(configured)&&configured>=1000&&configured<=600000?configured:120000;
+ return Number.isSafeInteger(configured)&&configured>=1000&&configured<=600000?configured:source==='historical'?archiveQueryTimeoutMs():120000;
 }
 
 export function analysisQueryError(error:unknown,label:string):AppError {

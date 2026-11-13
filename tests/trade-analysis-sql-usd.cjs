@@ -11,7 +11,7 @@ const load = require('./helpers/load-ts.cjs');
  try {
  const filters={source:'historical', fromUtc:new Date('2026-10-01T00:00:00Z'), toUtc:new Date('2026-10-02T00:00:00Z'), rawCode:'JPMO1', marketId:1, direction:'Buy', securitySearch:'TEST',excludeSaudiMarket:true};
  const [row]=await findTradeAnalysisRows(filters);
- assert.equal(request.overrides.requestTimeout,120000);
+ assert.equal(request.overrides.requestTimeout,180000);
  assert(query.includes('INNER JOIN FilteredOrders selectedOrder'));
  assert(query.indexOf('GROUP BY eq.OrderID')<query.indexOf('FROM ExecutionTotals eq'));
  assert.equal(row.totalAmountUSD,123.45); // Must not recalculate 5000 / 50 = 100.

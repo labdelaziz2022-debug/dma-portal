@@ -1,3 +1,5 @@
+import {archiveRequest} from './archiveQueryPolicy';
+import {analysisQueryError} from './analysisQueryPolicy';
 import {brokerIdentityApply,clientIdentityApply,brokerNameSearch} from './etIdentitySql';
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
@@ -212,8 +214,7 @@ function mapOrder(row: UnknownRow): SqlOrderRow {
 export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPage> {
   const pool = await getSqlPool(orderHistoryDatabase(filters.source));
   const liveReferenceDb = quotedDatabase(ordersDatabase());
-  const request = pool
-    .request()
+  const request = archiveRequest(pool.request(),filters.source)
     .input('FetchLimit', sql.Int, filters.fetchLimit)
     .input('Offset', sql.Int, filters.offset)
     // This workstation currently has the legacy 64-bit "SQL Server" ODBC
@@ -427,6 +428,7 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
     WHERE ${predicates.join('\n      AND ')}
     ORDER BY ${orderSortSql(filters.sortKey, filters.sortDirection)}
     OFFSET @Offset ROWS FETCH NEXT @FetchLimit ROWS ONLY
+    OPTION (RECOMPILE)
   `);
 
   const first = result.recordset[0];
@@ -455,8 +457,7 @@ export async function findOrderAccess(orderId: number, source: OrdersSource): Pr
 } | null> {
   const pool = await getSqlPool(orderHistoryDatabase(source));
   const liveReferenceDb = quotedDatabase(ordersDatabase());
-  const result = await pool
-    .request()
+  const result = await archiveRequest(pool.request(),source)
     .input('OrderID', sql.Int, orderId)
     .query<UnknownRow>(`
       SELECT TOP (1)
@@ -477,8 +478,7 @@ export async function findOrderAccess(orderId: number, source: OrdersSource): Pr
 /** Loads e.Price as the execution/fill price, not the parent order price. */
 export async function findOrderExecutions(orderId: number, source: OrdersSource): Promise<SqlExecutionRow[]> {
   const pool = await getSqlPool(orderHistoryDatabase(source));
-  const result = await pool
-    .request()
+  const result = await archiveRequest(pool.request(),source)
     .input('OrderID', sql.Int, orderId)
     .query<UnknownRow>(`
       SELECT
@@ -517,8 +517,7 @@ export async function loadOrderScope(filters: {
   const pool = await getSqlPool(orderHistoryDatabase(filters.source));
   const liveReferenceDb = quotedDatabase(ordersDatabase());
   const scopeRequest = () =>
-    pool
-      .request()
+    archiveRequest(pool.request(),filters.source)
       .input('FromUtc', sql.VarChar(33), filters.fromUtc.toISOString())
       .input('ToUtc', sql.VarChar(33), filters.toUtc.toISOString());
   const saudiPredicate = filters.excludeSaudiMarket ? 'AND s.MarketID <> 14' : '';
@@ -640,7 +639,7 @@ export async function loadOrderScope(filters: {
 
 export function asOrdersDatabaseError(error: unknown): AppError {
   logOperationalError('Orders SQL Server query failed:', error);
-  return new AppError(503, 'The live Orders database is temporarily unavailable.');
+  return analysisQueryError(error,'DMA Orders');
 }
 
 export const orderSortColumns: Record<string, string> = {

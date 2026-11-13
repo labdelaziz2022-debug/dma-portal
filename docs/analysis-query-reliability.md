@@ -4,7 +4,7 @@ Incident references supplied: `UX-5FA0A309` (historical DMA Trade Analysis) and 
 
 ## Changes
 
-- Both report repositories use node-mssql 12's per-request `overrides.requestTimeout`, defaulting to 120,000 ms. `SQL_ANALYSIS_REQUEST_TIMEOUT_MS` accepts 1,000–600,000 ms; invalid values use the default. Other SQL requests retain their existing timeout.
+- Both report repositories use node-mssql 12's per-request `overrides.requestTimeout`, defaulting to 120,000 ms for Today and the archive budget (180,000 ms) for Historical. `SQL_ANALYSIS_REQUEST_TIMEOUT_MS` accepts 1,000–600,000 ms and explicitly overrides either default. Other SQL requests retain their existing timeout. See [archive timeout settings](archive-orders-troubleshooting.md).
 - Analysis browser requests allow 300,000 ms. ASP.NET's compatibility bridge uses a separate 300-second analysis client; other compatibility endpoints retain 180 seconds. External IIS/Azure/ingress time limits still apply. Raising SQL above the five-minute HTTP window requires coordinating those outer limits; an asynchronous report workflow is preferable for longer runs.
 - Historical execution rows are aggregated by OrderID before security, currency, broker and client identity lookups. Date predicates remain half-open and operate on the original datetime columns. Existing weekly Trade Analysis batching, volume limits, bound filters, enabled-market checks, entitlement rules and USD validation remain in place.
 - Broker & Client Analysis converts NIN to nvarchar before applying text collation in its identity lookup. This supports numeric NIN columns in reporting views and avoids SQL error 4191 at that expression.

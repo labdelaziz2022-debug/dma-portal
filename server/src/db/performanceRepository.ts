@@ -1,3 +1,5 @@
+import {archiveRequest} from './archiveQueryPolicy';
+import {analysisQueryError} from './analysisQueryPolicy';
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError } from '../lib/errors';
@@ -61,8 +63,7 @@ async function queryPerformanceFacts(
   const pool = await getSqlPool(streamAnalysisDatabase(source));
   const ordersDb = quotedDatabase(orderHistoryDatabase(source));
   const liveReferenceDb = quotedDatabase(ordersDatabase());
-  const result = await pool
-    .request()
+  const result = await archiveRequest(pool.request(),source)
     .input('FromUtc', sql.VarChar(33), fromUtc.toISOString())
     .input('ToUtc', sql.VarChar(33), toUtc.toISOString())
     .input('FactLimit', sql.Int, factLimit + 1)
@@ -212,9 +213,9 @@ export function findPerformanceFacts(
 
 async function findLatestHistoricalDates(): Promise<string[]> {
   const pool = await getSqlPool(streamAnalysisDatabase('historical'));
-  const result = await pool.request().query<UnknownRow>(`
+  const result = await archiveRequest(pool.request(),'historical').query<UnknownRow>(`
     SELECT TOP (1) CONVERT(varchar(10), [Timestamp], 23) AS businessDate
-    FROM DMAStream.DMAServicesMessages WITH (INDEX(IX_DBA_DMAServicesMessages_Timestamp))
+    FROM DMAStream.DMAServicesMessages
     ORDER BY [Timestamp] DESC;
   `);
   const latest = textValue(result.recordset[0]?.businessDate);
@@ -269,5 +270,5 @@ export async function loadPerformanceSqlReference(): Promise<PerformanceSqlRefer
 
 export function asPerformanceDatabaseError(error: unknown): AppError {
   logOperationalError('DMA Performance SQL Server query failed:', error);
-  return new AppError(503, 'The live DMA Performance database is temporarily unavailable.');
+  return analysisQueryError(error,'DMA Performance');
 }

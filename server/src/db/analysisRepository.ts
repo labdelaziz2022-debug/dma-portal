@@ -89,7 +89,7 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
     .request()
     .input('FromUtc', sql.VarChar(33), filters.fromUtc.toISOString())
     .input('ToUtc', sql.VarChar(33), filters.toUtc.toISOString());
-  Object.assign(request,{overrides:{requestTimeout:analysisQueryTimeoutMs()}});
+  Object.assign(request,{overrides:{requestTimeout:analysisQueryTimeoutMs(filters.source)}});
 
   const predicates = [
     'o.OrderDateTime >= CONVERT(datetime2, @FromUtc, 127)',

@@ -78,7 +78,7 @@ export async function findClientAnalysisRecords(filters:ClientAnalysisFilters,sa
  const database=historical?(process.env.SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE?.trim()||tradeAnalysisDatabase('historical')):(process.env.SQL_CLIENT_ANALYSIS_DATABASE?.trim()||ordersDatabase());
  const source=archiveTables?clientAnalysisHistoricalSource():clientAnalysisView(filters.source);
  const pool=await getSqlPool(database),request=pool.request();
- Object.assign(request,{overrides:{requestTimeout:analysisQueryTimeoutMs()}});
+ Object.assign(request,{overrides:{requestTimeout:analysisQueryTimeoutMs(filters.source)}});
  request.input('From',sql.VarChar(10),filters.fromDate).input('To',sql.VarChar(10),new Date(Date.parse(filters.toDate)+86400000).toISOString().slice(0,10));
  const predicates=['[OrderDate]>=CONVERT(date,@From,23)','[OrderDate]<CONVERT(date,@To,23)'];
  for(const [key,column] of Object.entries({broker:'Broker',market:'Market Name',side:'Direction',currency:'Currency Code',system:'Internal System'})){

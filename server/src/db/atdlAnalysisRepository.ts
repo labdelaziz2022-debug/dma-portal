@@ -1,3 +1,4 @@
+import {archiveRequest} from './archiveQueryPolicy';
 import {brokerCodesForGroup} from './etBrokerGroups';
 import sql from 'mssql';
 import { getSqlPool,reportingViewsEnabled } from './sqlServer';
@@ -84,7 +85,7 @@ export async function findAtdlRecords(filters: AtdlFilters): Promise<AtdlRecord[
   const brokerFilter=filters.brokerGroup||filters.broker,brokerCodes=brokerFilter?await brokerCodesForGroup(brokerFilter):[];
   const settings=atdlConnectionSettings();
   const pool = await getSqlPool(settings.database,settings.server,settings.port);
-  const request = pool.request();
+  const request = archiveRequest(pool.request(),'historical');
   request.input('From',sql.VarChar(10),filters.fromDate).input('To',sql.VarChar(10),new Date(Date.parse(filters.toDate)+86400000).toISOString().slice(0,10));
   const predicates = ['o.OrderDateTime >= CONVERT(date,@From,23)','o.OrderDateTime < CONVERT(date,@To,23)'];
   if(filters.side){request.input('DirectionValue',sql.NVarChar(80),direction.native?filters.side:(filters.side==='Buy'?direction.buy:direction.sell));predicates.push(direction.native?`(${directionExpression})=@DirectionValue`:`LOWER(LTRIM(RTRIM(${directionExpression})))=@DirectionValue`);}
