@@ -8,6 +8,10 @@ void Check(bool value,string message){if(!value)throw new Exception(message);}
 void Reject(Action action){try{action();}catch(ApiException e) when(e.Status==400){return;}throw new Exception("Expected rejection.");}
 var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:DemoSecret"]=new string('a',64)}).Build();
 var tokens=new DemoTokens(config);var token=tokens.Issue("u-admin");Check(tokens.Verify(token)?.Id=="u-admin","valid token");
+Check(LdapSignIn.DecodeSid(new byte[]{1,2,0,0,0,0,0,5,21,0,0,0,255,255,255,255})=="S-1-5-21-4294967295","portable binary SID decoding preserves unsigned subauthorities");
+SqlDatabase.ValidateKerberosConnectionString("Server=sql.corp.test;Database=Portal;Integrated Security=true;Encrypt=true;TrustServerCertificate=false");
+foreach(var unsafeSql in new[]{"Server=sql;User ID=user;Password=private;Encrypt=true","Server=sql;Integrated Security=true;TrustServerCertificate=true","Server=sql;Integrated Security=true;Encrypt=false"}){try{SqlDatabase.ValidateKerberosConnectionString(unsafeSql);throw new Exception("Unsafe Kerberos SQL accepted");}catch(ApiException error) when(error.Status==503){}}
+foreach(var invalid in new[]{Array.Empty<byte>(),new byte[]{1,2,0,0,0,0,0,5},new byte[]{2,0,0,0,0,0,0,5}}){try{LdapSignIn.DecodeSid(invalid);throw new Exception("Malformed SID accepted");}catch(ApiException error) when(error.Status==401){}}
 Check(tokens.Verify(token+"0")==null,"tampered signature");Check(tokens.Verify("bad")==null,"malformed token");Check(tokens.Verify(tokens.Issue("unknown"))==null,"unknown identity");
 var other=new DemoTokens(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:DemoSecret"]=new string('b',64)}).Build());
 Check(other.Verify(token)==null,"different signing key");

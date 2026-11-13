@@ -1,6 +1,7 @@
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { integratedSqlConnectionString } from './sqlConnectionString';
+import {assertIntegratedAuth} from './integratedAuthPolicy';
 
 function readBoolean(name: string, fallback: boolean): boolean {
   const value = process.env[name];
@@ -20,21 +21,12 @@ function requiredEnvironmentValue(name: string): string {
   return value;
 }
 
-function assertWindowsIntegratedAuthentication(): void {
-  const authenticationMode = process.env.SQL_AUTH_MODE?.trim().toLowerCase() || 'windows';
-  if (authenticationMode !== 'windows') {
-    throw new Error('SQL_AUTH_MODE must be windows. This portal does not store or accept SQL credentials.');
-  }
-  if (!readBoolean('SQL_TRUSTED_CONNECTION', true)) {
-    throw new Error('SQL_TRUSTED_CONNECTION must be true when SQL_AUTH_MODE=windows.');
-  }
-  if (process.platform !== 'win32') {
-    throw new Error('Windows Integrated Authentication requires the DMA API to run on Windows.');
-  }
+function assertConfiguredIntegratedAuthentication(): void {
+  assertIntegratedAuth();
 }
 
 function buildSqlConfig(database: string, server = requiredEnvironmentValue('SQL_SERVER'), portOverride?: number | null): sql.config & {connectionString: string} {
-  assertWindowsIntegratedAuthentication();
+  assertConfiguredIntegratedAuthentication();
   const driver = process.env.SQL_DRIVER?.trim() || 'ODBC Driver 18 for SQL Server';
   const encrypt = readBoolean('SQL_ENCRYPT', true);
   const trustServerCertificate = readBoolean('SQL_TRUST_SERVER_CERTIFICATE', false);

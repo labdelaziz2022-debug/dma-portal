@@ -1,5 +1,7 @@
 # Security production review
 
+Historical review record. The current all-Linux OpenShift profile and review evidence are described in [Security review handoff](SECURITY_REVIEW_HANDOFF.md) and [OpenShift deployment](OPENSHIFT_DEPLOYMENT.md).
+
 Review date: 9 November 2026 (Cairo). Scope: portal client, ASP.NET gateway, private Node compatibility service, authentication, SQL access, reporting views, API integrations and production configuration.
 
 ## Implemented controls

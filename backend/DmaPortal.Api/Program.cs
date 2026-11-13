@@ -21,9 +21,9 @@ if(!demo&&!windows&&!localOnly&&!ldap&&(string.IsNullOrWhiteSpace(builder.Config
 if(localOnly && (!builder.Environment.IsDevelopment()||demo))throw new InvalidOperationException("Local-only authentication requires Development with demo login disabled.");
 if(ldap) {
     if(demo)throw new InvalidOperationException("Disable demo authentication for LDAPS mode.");
-    if(!OperatingSystem.IsWindows())throw new InvalidOperationException("LDAPS mode targets Windows certificate trust and AD identity.");
     LdapSettings.From(builder.Configuration).Validate();
     var certificateFolder=builder.Configuration["Authentication:Ldap:CertificateFolder"];
+    if(!OperatingSystem.IsWindows()&&string.IsNullOrWhiteSpace(certificateFolder))throw new InvalidOperationException("Linux LDAPS requires an explicit trusted AD CA certificate folder.");
     if(!string.IsNullOrWhiteSpace(certificateFolder)){using var trust=LdapCertificateTrust.Load(certificateFolder);}
     var allowed=builder.Configuration.GetSection("Authentication:Windows:AllowedDomains").Get<string[]>()??[];
     if(!allowed.Contains(builder.Configuration["Authentication:Ldap:Domain"],StringComparer.OrdinalIgnoreCase))throw new InvalidOperationException("Add the LDAPS NetBIOS domain to allowed AD domains.");
@@ -63,6 +63,8 @@ if(args.Contains("--check-local-setup",StringComparer.Ordinal)) {
 await app.Services.GetRequiredService<PortalAccounts>().Bootstrap(CancellationToken.None);
 app.Use(async(context,next)=>{
     ResponseProtection.Apply(context);
+    if(!builder.Environment.IsDevelopment()&&context.Request.IsHttps)context.Response.Headers.StrictTransportSecurity="max-age=31536000";
+    if(!builder.Environment.IsDevelopment()&&ldap)context.Response.Headers.ContentSecurityPolicy="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
     context.Response.OnStarting(()=>{ResponseProtection.Apply(context);return Task.CompletedTask;});
     try { await next(); }
     catch(OperationCanceledException) when(context.RequestAborted.IsCancellationRequested) { }

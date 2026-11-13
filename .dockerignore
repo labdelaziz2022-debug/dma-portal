@@ -3,6 +3,14 @@
 **/obj
 **/dist
 **/.env
-server
+**/.env.*
+**/.env.*
 tests
 .git
+artifacts
+certificates
+**/data
+**/*.keytab
+**/*.pfx
+**/*.key
+**/appsettings.Local.json

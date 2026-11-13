@@ -3,6 +3,7 @@
 export function operationalCategory(error: unknown): string | undefined {
   const message = error instanceof Error ? error.message : '';
   if (/certificate|SSL Provider|TLS handshake/i.test(message)) return 'SQL_CERTIFICATE';
+  if (/kerberos|gssapi|credential cache|ticket.*expired/i.test(message)) return 'SQL_KERBEROS';
   if (/untrusted domain|login failed|SSPI|integrated authentication/i.test(message)) return 'SQL_WINDOWS_AUTH';
   if (/cannot open database|database.*not accessible|permission.*denied/i.test(message)) return 'SQL_DATABASE_ACCESS';
   if (/data source name not found|no default driver|cannot find module|native.*binary/i.test(message)) return 'SQL_DRIVER';

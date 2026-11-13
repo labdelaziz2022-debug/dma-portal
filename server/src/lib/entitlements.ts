@@ -124,6 +124,7 @@ export function resolveNin(rawNin: string, user: User, revealRequested: boolean,
       screen,
       timestampUtc: new Date().toISOString()
     });
+    if(process.env.NODE_ENV==='production')console.info(JSON.stringify({event:'pii_disclosure',userId:user.userId,action:'reveal_nin',screen,timestampUtc:auditLog[auditLog.length-1].timestampUtc}));
     return { value: rawNin, masked: false };
   }
   return { value: maskNinValue(rawNin), masked: true };

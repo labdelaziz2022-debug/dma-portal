@@ -13,8 +13,14 @@ public sealed class SqlDatabase(IConfiguration configuration)
     public async Task<SqlConnection> Open(string kind, CancellationToken ct)
     {
         var value = configuration.GetConnectionString(kind) ?? throw new ApiException(503, $"ConnectionStrings:{kind} is not configured.");
+        if(string.Equals(configuration["SQL_AUTH_MODE"],"kerberos",StringComparison.OrdinalIgnoreCase))ValidateKerberosConnectionString(value);
         var connection = new SqlConnection(value);
         try { await connection.OpenAsync(ct); return connection; } catch { await connection.DisposeAsync(); throw; }
+    }
+    public static void ValidateKerberosConnectionString(string value) {
+        SqlConnectionStringBuilder settings;
+        try {settings=new SqlConnectionStringBuilder(value);}catch(ArgumentException){throw new ApiException(503,"Invalid integrated SQL connection configuration.");}
+        if(!settings.IntegratedSecurity||settings.UserID.Length>0||settings.Password.Length>0||settings.TrustServerCertificate||settings.Encrypt==SqlConnectionEncryptOption.Optional)throw new ApiException(503,"Kerberos SQL requires encrypted integrated authentication and certificate validation without SQL credentials.");
     }
     public async Task<List<Dictionary<string, object?>>> Query(string kind, string sql, IReadOnlyDictionary<string, object?> parameters, CancellationToken ct)
     {

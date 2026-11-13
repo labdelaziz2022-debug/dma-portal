@@ -1,0 +1,4 @@
+const fs=require('node:fs');
+function findings(report){return (report.Results??[]).flatMap(result=>[...(result.Vulnerabilities??[]).filter(item=>['HIGH','CRITICAL'].includes(item.Severity)),...(result.Secrets??[])]);}
+if(require.main===module){try{let count=0;for(const file of process.argv.slice(2)){const report=JSON.parse(fs.readFileSync(file,'utf8'));if(report.SchemaVersion!==2||typeof report.ArtifactName!=='string'||(report.Results!==undefined&&!Array.isArray(report.Results)))throw Error('Missing or invalid scanner results.');count+=findings(report).length;}if(process.argv.length<3)throw Error('Scanner reports are required.');if(count)throw Error(`${count} blocking image/secret findings require remediation before release. Review the private scanner artifacts.`);console.log('Image/secret severity gate passed. CodeQL and environment sign-off remain separate requirements.');}catch(error){console.error(error.message);process.exitCode=1;}}
+module.exports={findings};

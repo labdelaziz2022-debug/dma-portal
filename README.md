@@ -2,7 +2,9 @@
 
 React + TypeScript frontend, ASP.NET Core 10 API, SQL Server reporting and portal settings.
 
-For Azure hosting, the Windows service-account deployment package and **Filename too long** / tracked node_modules repair, see [Azure deployment review](docs/AZURE_DEPLOYMENT.md).
+For the selected all-Linux cluster deployment, see [OpenShift deployment](docs/OPENSHIFT_DEPLOYMENT.md) and [Security review handoff](docs/SECURITY_REVIEW_HANDOFF.md). The APIs, frontend and Kerberos refresher run in OpenShift; an external Windows application host is not required. Corporate SQL/AD integration must be verified in staging.
+
+The alternative Windows deployment and **Filename too long** / tracked node_modules repair remain documented in [Azure deployment review](docs/AZURE_DEPLOYMENT.md).
 
 **This is a working staged migration, not a completed replacement of every Node route.** The ASP.NET Core API serves as the application entry point and implements authentication, user settings and the Orders query/export engine natively. The compatibility bridge preserves the existing Cards, thresholds, Rejections investigation links, reporting, tasks, account-code and administration behavior. Those routes still need the retained Node backend. No migration or deployment has been performed against company databases.
 
@@ -40,7 +42,7 @@ For live reporting on your Windows machine, use **`npm.cmd run dev:sql`**, with 
 | Orders scope, executions and client-list-scoped queries | Node compatibility |
 | Cards, thresholds, mute/Star rules, acknowledgements and scheduling | Node compatibility |
 | Analysis, performance, router, brokers, securities, account codes, tasks, role matrix and client-list groups | Node compatibility |
-| Container and OpenShift example | ASP.NET Core plus React container; remote compatibility backend required during transition |
+| OpenShift Linux deployment | ASP.NET/React, Node+ODBC and Kerberos ticket refresher in one restricted pod; private PVC and corporate AD/SQL dependencies |
 
 Native SQL Orders uses the existing `dma` schema and code type 10 for Bloomberg. DBA confirmation is required. Enable `Migration__NativeOrders=true` only after live SQL parity checks. In compatibility mode non-admin Orders and client-list filters retain the legacy implementation and its entitlement rules. Native administrator Orders checks the live compatibility role matrix before running. The SQL path conservatively excludes KSA for users without the Saudi desk, matching the existing Orders repository.
 
@@ -81,15 +83,15 @@ For bridged routes, additionally set:
 - `Authentication__DemoSecret`: at least 32 characters, shared with the compatibility server's `SESSION_SIGNING_SECRET`; keep it in a Secret.
 - `Legacy__IdentityMap__SUBJECT`: explicitly approved mapping from an IdP subject to the matching legacy profile. Unmapped users receive 403; no default privileged mapping exists.
 
-The current compatibility backend uses seeded legacy identities, so these mappings are transitional profiles, not a finished enterprise entitlement model. The bridge is not a substitute for migrating authorization. It preserves existing restrictions and must remain reachable only from the API on the trusted internal network. Do not expose Node dev-login externally. On its Windows host, the compatibility service needs its existing production demo guard and shared secret explicitly enabled; that exception is acceptable only behind the gateway under DevOps review.
+The selected LDAPS profile forwards approved directory/SID identities and the separate super-admin through signed gateway tokens; it does not require seeded demo identity mappings. Legacy OIDC subject mappings remain transitional for that alternative profile. Compatibility remains loopback-only. Production gateway mode requires strong signing secrets and rejects demo authentication.
 
 ## OpenShift handover
 
-`Dockerfile` builds React and ASP.NET Core into one Linux image. `deploy/openshift.yaml` supplies a deployment, service and TLS route example with non-root execution, dropped capabilities and health probes. It contains placeholders and is not ready to apply unchanged.
+`Dockerfile` builds React/ASP.NET with LDAP/GSSAPI libraries; `Dockerfile.compat` builds the Node/ODBC/Kerberos image. The manifest runs both plus a ticket refresher in one restricted Linux pod. It uses a private PVC, memory ticket cache, TLS passthrough, digest-pinned images, resource limits and NetworkPolicy.
 
-DevOps must replace the image, route, issuer and legacy endpoint placeholders; create `dma-portal-secrets` and `dma-portal-identity-map`; configure SQL connectivity, DNS, trusted certificates and internal egress; apply the portal schema; and verify company SSO. Keep the compatibility backend on its currently supported Windows host while it still uses Windows-integrated SQL. The Linux image does not contain Node or a Windows SQL driver.
+DevOps must render the real inventory, provision private secrets/keytab/trust material, prepare Kerberos SPNs and SQL grants, validate admission/network behavior and complete the staging acceptance steps in [the OpenShift runbook](docs/OPENSHIFT_DEPLOYMENT.md). The example values deliberately fail preflight until replaced. No SQL credentials or external Windows application host are required for this profile.
 
-No OpenShift deployment has been made. Container startup and live IdP/SQL connectivity require environment validation. More than one API pod can share SQL-backed user settings, but the legacy scheduler remains single-owner during this phase.
+No OpenShift deployment has been made. Live AD/SQL and cluster behavior require environment validation. Keep the configured single replica/Recreate strategy while the compatibility scheduler and JSON state are single-owner.
 
 ## Validation
 

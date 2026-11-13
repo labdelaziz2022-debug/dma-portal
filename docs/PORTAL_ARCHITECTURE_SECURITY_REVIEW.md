@@ -1,5 +1,7 @@
 # Portal usability, architecture and security review
 
+Historical review record; dependency counts and hosting assumptions below are not a current release verdict. See [OpenShift security handoff](SECURITY_REVIEW_HANDOFF.md) for the current profile and required scan evidence.
+
 Reviewed 2026-10-21. Scope: source inspection, focused changes, dependency audits, builds, regression/HTTP checks and fixture browser verification. This is not a penetration test or certification of production SQL, IIS, identity, TLS or infrastructure configuration. No database schema, trading rules, API route or authentication mechanism was replaced.
 
 ## Changes delivered

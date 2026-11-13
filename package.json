@@ -2,6 +2,8 @@
   "name": "dma-portal-aspnetcore",
   "private": true,
   "scripts": {
+    "deploy:render": "node scripts/render-openshift.cjs",
+    "preflight:openshift": "node scripts/openshift-preflight.cjs",
     "git:check": "node scripts/git-worktree.cjs",
     "git:repair": "node scripts/git-worktree.cjs --repair-index",
     "dev": "node scripts/dev.cjs --share",

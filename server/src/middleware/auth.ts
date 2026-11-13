@@ -10,6 +10,11 @@ const rawTtl = Number(process.env.SESSION_TTL_MS ?? 12 * 60 * 60 * 1000);
 const sessionTtl = Number.isSafeInteger(rawTtl) && rawTtl > 0 ? rawTtl : 12 * 60 * 60 * 1000;
 interface TokenPayload { userId: string; issuedAtUtc: string }
 export function assertDemoAuthConfiguration(): void {
+  if(process.env.NODE_ENV==='production'&&process.env.GATEWAY_SIGNING_SECRET?.trim()){
+    if(process.env.GATEWAY_SIGNING_SECRET.trim().length<32||!configuredSecret)throw new Error('Production gateway requires strong signing secrets.');
+    if(process.env.ALLOW_DEMO_AUTH==='true')throw new Error('Production gateway must disable demo authentication.');
+    return;
+  }
   if (process.env.NODE_ENV === 'production' && (process.env.ALLOW_DEMO_AUTH !== 'true' || !configuredSecret)) {
     throw new Error('Production startup requires real authentication. For an isolated demo only, explicitly configure ALLOW_DEMO_AUTH=true and SESSION_SIGNING_SECRET.');
   }

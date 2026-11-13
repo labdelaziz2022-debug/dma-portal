@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
+const {build}=require('../scripts/render-openshift.cjs'),{inspect}=require('../scripts/openshift-preflight.cjs');
+const example=require('../deploy/openshift.inventory.example.json');
+const config={...example,host:'portal.apps.corp.test',apiImage:'registry.corp.test/api@sha256:'+'a'.repeat(64),compatImage:'registry.corp.test/compat@sha256:'+'b'.repeat(64),ldapServer:'dc.corp.test',sqlServer:'sql.corp.test',atdlServer:'posttrade.corp.test'};
+assert.throws(()=>build(example),/real|reviewed/);
+const manifest=build(config);assert.equal(inspect(manifest).host,config.host);
+const deployment=manifest.items.find(item=>item.kind==='Deployment'),pod=deployment.spec.template.spec;
+assert.equal(pod.containers.length,3);assert.equal(pod.initContainers.length,1);assert.equal(pod.containers.filter(container=>container.volumeMounts.some(volume=>volume.name==='keytab')).length,1);
+assert(!JSON.stringify(manifest).includes('hostNetwork'));assert(!JSON.stringify(manifest).includes('runAsUser'));
+assert.throws(()=>build({...config,egress:[{cidr:'0.0.0.0/0',ports:[{protocol:'TCP',port:443}]}]}),/Egress/);
+assert.throws(()=>build({...config,reporting:{SQL_UPDATES_ENABLED:'true'}}),/Unsupported/);
+const unsafe=structuredClone(manifest);unsafe.items.find(item=>item.kind==='Deployment').spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation=true;assert.throws(()=>inspect(unsafe),/restricted/);
+const {assertIntegratedAuth}=load('server/src/db/integratedAuthPolicy.ts');
+assert.doesNotThrow(()=>assertIntegratedAuth({SQL_AUTH_MODE:'windows',SQL_TRUSTED_CONNECTION:'true'},'win32'));
+assert.doesNotThrow(()=>assertIntegratedAuth({SQL_AUTH_MODE:'kerberos',SQL_TRUSTED_CONNECTION:'true',KRB5_CONFIG:'/etc/krb5.conf',KRB5CCNAME:'FILE:/var/run/krb5/ccache'},'linux'));
+assert.throws(()=>assertIntegratedAuth({SQL_AUTH_MODE:'windows'},'linux'));
+assert.throws(()=>assertIntegratedAuth({SQL_AUTH_MODE:'kerberos',KRB5CCNAME:'MEMORY:cache',KRB5_CONFIG:'/etc/krb5.conf'},'linux'));
+console.log('Passed: in-cluster API/compatibility/ticket topology, restricted security, TLS passthrough, digest pinning, egress guards and OS-integrated authentication profiles.');
