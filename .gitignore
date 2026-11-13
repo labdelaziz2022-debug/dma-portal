@@ -1,4 +1,7 @@
 **/node_modules/
+/artifacts/
+**/__pycache__/
+**/*.pyc
 **/bin/
 **/obj/
 **/dist/

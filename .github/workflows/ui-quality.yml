@@ -18,6 +18,8 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - run: npm ci
         working-directory: client
+      # Full-screen fixtures run the real Express app with mock SQL.
+      - run: npm ci --prefix server --ignore-scripts
       - run: npm run build
         env:
           VITE_ENABLE_FRONTEND_V2: "true"

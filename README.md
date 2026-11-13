@@ -2,6 +2,8 @@
 
 React + TypeScript frontend, ASP.NET Core 10 API, SQL Server reporting and portal settings.
 
+For Azure hosting, the Windows service-account deployment package and **Filename too long** / tracked node_modules repair, see [Azure deployment review](docs/AZURE_DEPLOYMENT.md).
+
 **This is a working staged migration, not a completed replacement of every Node route.** The ASP.NET Core API serves as the application entry point and implements authentication, user settings and the Orders query/export engine natively. The compatibility bridge preserves the existing Cards, thresholds, Rejections investigation links, reporting, tasks, account-code and administration behavior. Those routes still need the retained Node backend. No migration or deployment has been performed against company databases.
 
 ## Run locally

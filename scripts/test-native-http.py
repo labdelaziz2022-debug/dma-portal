@@ -10,8 +10,10 @@ def protected_headers(headers):
  assert headers.get('X-Frame-Options')=='DENY'
  assert headers.get('Referrer-Policy')=='no-referrer'
  assert headers.get('Cache-Control')=='no-store'
-def request(path,method='GET',body=None,token=None):
+def request(path,method='GET',body=None,token=None,credential_headers=True):
  headers={'Content-Type':'application/json'}
+ if path=='/api/auth/admin-login' and credential_headers:
+  headers.update({'Origin':base,'X-DMA-Admin-Login':'1'})
  if token: headers['Authorization']='Bearer '+token
  req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),method=method,headers=headers)
  try:
@@ -84,6 +86,7 @@ try:
  print('Passed: schedule HTTP auth, shared edits, role permissions, invalid input, trusted actor stamping and revision conflicts.')
  assert request('/api/admin/users')[0]==401
  assert request('/api/admin/users',token=token)[0]==403
+ assert request('/api/auth/admin-login','POST',{'username':'superadmin','password':'incorrect'},credential_headers=False)[0]==403
  assert request('/api/auth/admin-login','POST',{'username':'superadmin','password':'incorrect'})[0]==401
  status,super_login=request('/api/auth/admin-login','POST',{'username':'superadmin','password':'HTTP-test-only-long-password!'})
  assert status==200 and super_login['user']['isSuperAdmin']

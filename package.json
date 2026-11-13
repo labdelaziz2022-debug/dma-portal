@@ -2,6 +2,8 @@
   "name": "dma-portal-aspnetcore",
   "private": true,
   "scripts": {
+    "git:check": "node scripts/git-worktree.cjs",
+    "git:repair": "node scripts/git-worktree.cjs --repair-index",
     "dev": "node scripts/dev.cjs --share",
     "build": "dotnet build backend/DmaPortal.Api/DmaPortal.Api.csproj -c Release && npm run build --prefix client",
     "test:native": "dotnet run --project backend/DmaPortal.Tests",

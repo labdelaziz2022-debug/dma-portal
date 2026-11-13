@@ -5,6 +5,7 @@ env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http:/
 process=subprocess.Popen([os.environ.get('DOTNET_COMMAND','dotnet'),str(root/'backend/DmaPortal.Api/bin/Release/net10.0/DmaPortal.Api.dll')],cwd=root/'backend/DmaPortal.Api',env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def request(path,body=None,token=None):
  headers={'Content-Type':'application/json'}
+ if path=='/api/auth/admin-login':headers.update({'Origin':'http://127.0.0.1:4402','X-DMA-Admin-Login':'1'})
  if token:headers['Authorization']='Bearer '+token
  req=urllib.request.Request('http://127.0.0.1:4402'+path,headers=headers,data=None if body is None else json.dumps(body).encode())
  try:
