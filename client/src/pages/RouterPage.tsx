@@ -217,7 +217,8 @@ export function RouterPage() {
             onRetry={mappingsQuery.refresh}
           />
         )}
-        {mappingsQuery.isPending && <LoadingSkeleton rows={7} />}
+        {referenceQuery.isError && <ErrorBanner message="Routing reference data is unavailable. Retry to reload the available brokers and markets." onRetry={referenceQuery.refresh} />}
+        {mappingsQuery.isPending && !referenceQuery.isError && <LoadingSkeleton rows={7} />}
         {mappingsQuery.data && mappings.length === 0 && <EmptyState message="No routing rules match these filters." />}
         {mappings.length > 0 && (
           <DataTable

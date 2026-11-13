@@ -375,7 +375,8 @@ export function B2BrokerPage() {
           onRetry={searchQuery.refresh}
         />
       )}
-      {searchQuery.isPending && <LoadingSkeleton rows={6} />}
+      {referenceQuery.isError && <ErrorBanner message="Broker reference data is unavailable. Retry to reload the available hubs and brokers." onRetry={referenceQuery.refresh} />}
+      {searchQuery.isPending && !referenceQuery.isError && <LoadingSkeleton rows={6} />}
 
       {!searchQuery.isPending && (
         <div className="broker-workspace">
@@ -423,7 +424,7 @@ export function B2BrokerPage() {
                 onRetry={detailQuery.refresh}
               />
             )}
-            {detailQuery.isPending && <LoadingSkeleton variant="block" />}
+            {selectedId && detailQuery.isPending && <LoadingSkeleton variant="block" />}
 
             {detail && (
               <>

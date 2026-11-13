@@ -2,6 +2,8 @@
 
 ## Status and objective
 
+Rollout update, 13 November 2026: the V2 shell and shared workspace design system now cover every production page and subpage by default. Orders, Force Cancel and Monitoring retain their specialized V2 presentation adapters; all remaining modules consume the shared V2 workspace foundation. Existing behavior modules remain in place for compatibility. See `frontend-v2-default-rollout.md` for activation and rollback.
+
 This document defines the architecture for replacing the current portal frontend while preserving its backend contracts, authentication, authorization, audit behavior, trading safeguards, deployment configuration, and operational workflows. The v2 frontend will be built alongside the current client and will replace it only after route-level feature parity and production-readiness checks pass.
 
 The replacement is a presentation and frontend-architecture program. It is not a backend rewrite. Existing APIs remain the source of truth for permissions, desk scope, PII access, query scope, mutations, Force Cancel eligibility, and audit records.

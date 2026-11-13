@@ -272,7 +272,8 @@ export function SecuritiesPage() {
             onRetry={searchQuery.refresh}
           />
         )}
-        {searchQuery.isPending && <LoadingSkeleton rows={8} />}
+        {referenceQuery.isError && <ErrorBanner message="Security reference data is unavailable. Retry to reload the available markets and currencies." onRetry={referenceQuery.refresh} />}
+        {searchQuery.isPending && !referenceQuery.isError && <LoadingSkeleton rows={8} />}
         {searchQuery.data && rows.length === 0 && <EmptyState title="No matching securities" message="Try another identifier or clear the filters. Your search is still available above." actionLabel="Clear filters" onAction={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);setExpandedId(null);}} />}
         {rows.length > 0 && (
           <>

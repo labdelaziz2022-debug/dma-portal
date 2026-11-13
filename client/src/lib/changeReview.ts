@@ -77,7 +77,7 @@ function showReview(review:ChangeReview,signal?:AbortSignal):Promise<boolean> {
     dialog.addEventListener('cancel',event=>{event.preventDefault();finish(false)});
     dialog.addEventListener('close',()=>finish(false));
     signal?.addEventListener('abort',abort,{once:true});window.addEventListener('popstate',abort);window.addEventListener('dma-portal.session-expired',abort);
-    (document.querySelector('.app-shell__content')??document.body).append(dialog);
+    (document.querySelector('.v2-main, .app-shell__content')??document.body).append(dialog);
     try{dialog.showModal();}catch{finish(false)}
   });
 }

@@ -1,5 +1,5 @@
 import { lazy, type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { useAuth } from "./context/AuthContext";
@@ -42,8 +42,6 @@ function FrontendV2Gate({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
-  const { pathname } = useLocation();
-  const migratedRoute = pathname === '/orders' || pathname === '/force-cancel' || pathname === '/monitoring' || pathname.startsWith('/monitoring/');
   return (
     <Routes>
       <Route path="/preview" element={<ProtectedRoute screen="orders"><FrontendV2Gate><V2Shell /></FrontendV2Gate></ProtectedRoute>}>
@@ -53,7 +51,7 @@ export default function App() {
         <Route path="monitoring" element={<ProtectedRoute screen="monitoring"><V2MonitoringPage /></ProtectedRoute>} />
         <Route path="monitoring/:cardId" element={<ProtectedRoute screen="monitoring"><V2MonitoringCardDetailPage /></ProtectedRoute>} />
       </Route>
-      <Route element={frontendV2Default && migratedRoute ? <V2Shell /> : <AppShell />}>
+      <Route element={frontendV2Default ? <V2Shell /> : <AppShell />}>
         <Route path="/force-cancel" element={<ProtectedRoute screen="orders">{frontendV2Default ? <V2ForceCancelPage /> : <ForceCancelPage />}</ProtectedRoute>} />
         <Route path="/atdl-analysis" element={<ProtectedRoute screen="atdl-analysis"><AtdlAnalysisPage /></ProtectedRoute>} />
         <Route path="/service-monitoring" element={<ProtectedRoute screen="service-monitoring"><ServiceMonitoringPage /></ProtectedRoute>} />

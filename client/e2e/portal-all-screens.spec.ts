@@ -1,0 +1,150 @@
+import {test,expect,type Page} from '@playwright/test';
+import {fork,type ChildProcess} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {referenceFixture} from './referenceFixtures';
+
+// Share one isolated API process per project instead of forking one for every URL.
+test.describe.configure({mode:'default'});
+
+let fixture:ChildProcess;
+let apiBase:string;
+let session:{token:string;user:{id:string;[key:string]:unknown}};
+const pendingRequests=new WeakMap<Page,{count:number}>();
+test.beforeAll(async()=>{
+ fixture=fork(fileURLToPath(new URL('../../tests/helpers/browser-demo-server.cjs',import.meta.url)),[],{stdio:['ignore','ignore','inherit','ipc']});
+ apiBase=await new Promise<string>((resolve,reject)=>{
+  fixture.once('message',(message:unknown)=>resolve((message as {url:string}).url));
+  fixture.once('exit',code=>reject(Error(`Browser API fixture exited ${code}`)));
+ });
+ const response=await fetch(`${apiBase}/api/auth/dev-login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@dma.local'})});
+ session=await response.json();
+});
+test.afterAll(()=>fixture?.kill());
+test.beforeEach(async({page})=>{
+ const pending={count:0};pendingRequests.set(page,pending);
+ await page.addInitScript(value=>{
+  sessionStorage.setItem('dma-portal.token',value.token);
+  localStorage.setItem('dma-portal.user',JSON.stringify({...value.user,isSuperAdmin:true}));
+  localStorage.setItem(`dma.ux.onboarding:${value.user.id}`,'done');
+ },session);
+ await page.route('**/api/**',async route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname==='/api/auth/config')return route.fulfill({json:{mode:'demo'}});
+  if(url.pathname==='/api/auth/me')return route.fulfill({json:{user:{...session.user,isSuperAdmin:true}}});
+  const reference=referenceFixture(url);
+  if(reference!==undefined)return route.fulfill({json:reference});
+  pending.count+=1;
+  try{
+   const response=await route.fetch({url:`${apiBase}${url.pathname}${url.search}`,headers:{...route.request().headers(),authorization:`Bearer ${session.token}`}});
+   await route.fulfill({response});
+  }finally{pending.count-=1;}
+ });
+});
+
+const screens=[
+ ['Home','/'],['DMA Orders','/orders'],['Force-cancel preparation','/force-cancel'],
+ ['Card Monitor','/monitoring'],['Team Tasks','/tasks'],['Investigation','/investigation'],
+ ['DMA Trade Analysis','/analysis'],['Broker & Client Analysis','/broker-client-analysis'],
+ ['Broker & Client History','/broker-client-analysis/historical'],['ATDL Trade Analysis','/atdl-analysis'],
+ ['DMA Performance','/performance'],['Inbound Router','/router'],['Routing Rules','/router/rules'],
+ ['B2B Brokers','/router/brokers'],['FIX Parser','/fix-parser'],['Service Monitoring','/service-monitoring'],
+ ['B2Broker Workspace','/b2broker'],['Local Brokers','/local-brokers'],['DMA Securities','/securities'],
+ ['Clients & Account Codes','/codes'],['Manage Services','/service-management'],
+ ['Screen permissions','/access-control?section=permissions'],['Broker groups','/access-control?section=groups'],
+ ['Cards & alerts','/access-control?section=monitoring'],['Refresh schedules','/access-control?section=refresh'],
+ ['APIs & integrations','/access-control?section=apis'],['Users & sign-in','/access-control?section=users'],
+ ['Database','/access-control?section=database'],['Order journey','/orders/7000001/journey?source=today'],
+] as const;
+
+for(const [name,path] of screens)test(`V2 full portal: ${name}`,async({page},testInfo)=>{
+ const failures:string[]=[];page.on('pageerror',error=>failures.push(error.message));
+ await page.goto(path);
+ await expect(page.locator('.v2-shell')).toBeVisible();
+ await expect(page.locator('.v2-page')).toHaveAttribute('data-route',new URL(path,'http://portal.local').pathname);
+ await expect(page.locator('.v2-page h1').first()).toBeVisible();
+ await expect.poll(()=>pendingRequests.get(page)?.count,{timeout:15000}).toBe(0);
+ await expect(page.locator('.v2-page .skeleton')).toHaveCount(0,{timeout:15000});
+ await expect(page.locator('.v2-page')).not.toContainText(/Something went wrong|Cannot read properties|An unexpected error occurred/);
+ expect(failures).toEqual([]);
+ const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+ expect(overflow,`${name} must keep scrolling inside its data containers`).toBeLessThanOrEqual(1);
+ if(path.startsWith('/access-control')){
+  const navigation=await page.getByRole('navigation',{name:'Access Control sections'}).boundingBox();
+  expect(navigation?.height,'Administration navigation must leave room for the selected section').toBeLessThan(360);
+ }
+ if(process.env.CAPTURE_V2_SCREENSHOTS==='1'&&['DMA Trade Analysis','B2Broker Workspace','FIX Parser','Screen permissions','Home'].includes(name)){
+  await page.screenshot({path:`../docs/screenshots/v2-all-${name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
+ }
+});
+
+for(const path of ['/analysis','/atdl-analysis','/broker-client-analysis'])test(`V2 analysis tabs remain usable: ${path}`,async({page})=>{
+ const failures:string[]=[];page.on('pageerror',error=>failures.push(error.message));
+ await page.goto(path);
+ await expect(page.getByRole('tab').first()).toBeVisible();
+ const tabs=page.getByRole('tab');
+ const names=await tabs.allTextContents();
+ for(let index=0;index<names.length;index++){
+  await tabs.nth(index).click();
+  await expect(tabs.nth(index)).toHaveAttribute('aria-selected','true');
+  await expect.poll(()=>pendingRequests.get(page)?.count,{timeout:15000}).toBe(0);
+  await expect(page.locator('.v2-page .skeleton')).toHaveCount(0);
+  await expect(page.locator('.portal-screen-error')).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),names[index]).toBeLessThanOrEqual(1);
+ }
+ expect(failures).toEqual([]);
+});
+
+test('V2 navigation retains workspace tools and uses one shell across screens',async({page})=>{
+ test.skip(test.info().project.name!=='chromium','Desktop navigation contract; mobile routes are covered separately.');
+ await page.goto('/analysis');
+ await expect(page.getByRole('heading',{name:'DMA Trade Analysis',exact:true})).toBeVisible();
+ await page.getByLabel('Workspace tools',{exact:true}).click();
+ await expect(page.getByRole('button',{name:'Compact table density'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Views',exact:true})).toBeVisible();
+ await page.getByLabel('Workspace tools',{exact:true}).click();
+ await page.getByRole('link',{name:'DMA Securities',exact:true}).click();
+ await expect(page).toHaveURL(/\/securities$/);
+ await expect(page.locator('.v2-shell')).toHaveCount(1);
+ await expect(page.getByRole('heading',{name:'DMA Securities',exact:true})).toBeVisible();
+});
+
+test('V2 reference failure offers recovery instead of an endless loading state',async({page})=>{
+ let unavailable=true;
+ await page.route('**/api/screens/securities/reference',route=>unavailable?route.fulfill({status:503,json:{error:'Fixture reference unavailable'}}):route.fulfill({json:referenceFixture(new URL(route.request().url()))}));
+ await page.goto('/securities');
+ const error=page.getByRole('alert').filter({hasText:'Security reference data is unavailable'});
+ await expect(error).toBeVisible();
+ await expect(page.locator('.v2-page .skeleton')).toHaveCount(0);
+ unavailable=false;
+ await error.getByRole('button',{name:'Retry',exact:true}).click();
+ await expect(error).toHaveCount(0);
+ await expect(page.getByRole('cell',{name:'DEMO0 EY Security ID 800001',exact:true})).toBeVisible();
+});
+
+test('V2 broker detail tabs retain the selected connection',async({page})=>{
+ await page.goto('/b2broker?b2bBrokerId=102000');
+ await expect(page.locator('.broker-hero h2')).toHaveText('DEMO-BROKER-1');
+ const tabs=page.locator('.broker-detail').getByRole('tab');
+ const count=await tabs.count();
+ expect(count).toBeGreaterThan(3);
+ for(let index=0;index<count;index++){
+  await tabs.nth(index).click();
+  await expect(tabs.nth(index)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('.portal-screen-error')).toHaveCount(0);
+ }
+ await expect(page.locator('.broker-hero h2')).toHaveText('DEMO-BROKER-1');
+});
+
+test('V2 FIX Parser supports its message, latency and journey views',async({page})=>{
+ const failures:string[]=[];page.on('pageerror',error=>failures.push(error.message));
+ await page.goto('/fix-parser');
+ await page.getByRole('button',{name:'Load synthetic two-log sample'}).click();
+ const tabs=page.getByRole('tablist',{name:'FIX parser view'}).getByRole('tab');
+ for(let index=0;index<3;index++){
+  await tabs.nth(index).click();
+  await expect(tabs.nth(index)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('.portal-screen-error')).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+ }
+ expect(failures).toEqual([]);
+});

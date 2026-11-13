@@ -4,12 +4,15 @@ import { AlertBell, AlertEdgeFlash } from "../../components/AlertBell";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { ScreenBoundary } from "../../components/ScreenBoundary";
 import { ServiceAlertBanner } from "../../components/ServiceAlertBanner";
-import { GlobalSearch } from "../../components/WorkspaceTools";
+import { GlobalSearch, InvestigationShortcut, SavedViewsMenu } from "../../components/WorkspaceTools";
+import { DisplayPreferences } from "../../components/DisplayPreferences";
+import { RoleSwitcher } from "../../components/RoleSwitcher";
 import { useAuth } from "../../context/AuthContext";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { navigationCategory, ROUTE_DEFS } from "../../routeConfig";
 import "../tokens.css";
 import "../v2.css";
+import "../workspace.css";
 import { V2Sidebar } from "./V2Sidebar";
 import { toV2PreviewPath } from "../routes";
 
@@ -23,7 +26,7 @@ function storedCollapsed(key: string) {
 export function V2Shell() {
   const location = useLocation();
   const preview = location.pathname.startsWith('/preview/');
-  const { user, signOut } = useAuth();
+  const { user, signOut, authMode } = useAuth();
   const { saveError } = useWorkspace();
   const sidebarKey = `${COLLAPSED_KEY}:${user?.id ?? "anonymous"}:sidebar-collapsed`;
   const [collapsedByUser, setCollapsedByUser] = useState<Record<string, boolean>>(() => ({ [sidebarKey]: storedCollapsed(sidebarKey) }));
@@ -43,6 +46,7 @@ export function V2Shell() {
   useEffect(() => {
     setMobileOpen(false);
     document.title = `${title} · EFG ET Portal`;
+    if (location.pathname === '/router' || location.pathname.startsWith('/router/')) window.scrollTo({top:0,left:0,behavior:'instant'});
   }, [location.pathname, title]);
 
   useEffect(() => {
@@ -101,11 +105,16 @@ export function V2Shell() {
           <button type="button" className="v2-command-trigger" onClick={() => setSearchOpen(true)} aria-label="Search EFG ET Portal"><SearchIcon /><span>Search orders, brokers, screens…</span><kbd>Ctrl K</kbd></button>
 
           <div className="v2-topbar__actions">
+            <details className="v2-workspace-tools">
+              <summary aria-label="Workspace tools" title="Workspace tools"><ToolsIcon /></summary>
+              <div className="v2-workspace-tools__panel"><strong>My workspace</strong><DisplayPreferences /><SavedViewsMenu /><InvestigationShortcut /></div>
+            </details>
             <AlertBell ordersBasePath={preview ? '/preview/orders' : '/orders'} monitoringBasePath={preview ? '/preview/monitoring' : '/monitoring'} />
             <details className="v2-user-menu">
               <summary aria-label="Open user menu"><span aria-hidden="true">{initials}</span><span><strong>{user?.displayName || user?.email?.split("@")[0] || "ET operator"}</strong><small>{user?.role.replaceAll("_", " ") || "Workspace user"}</small></span><ChevronIcon /></summary>
               <div>
                 <header><strong>{user?.email || "EFG ET Portal"}</strong><small>{user?.isSuperAdmin ? "Super administrator" : user?.role.replaceAll("_", " ")}</small></header>
+                {authMode === 'demo' && !user?.isSuperAdmin && <RoleSwitcher />}
                 <button type="button" onClick={() => void signOut()}>Sign out</button>
               </div>
             </details>
@@ -116,7 +125,7 @@ export function V2Shell() {
         <main id="v2-main-content" className="v2-main" tabIndex={-1}>
           <span className="v2-route-announcement" role="status" aria-live="polite">{title} workspace loaded</span>
           {saveError && <ErrorBanner message={saveError} />}
-          <ScreenBoundary resetKey={`${location.pathname}${location.search}`}><Outlet /></ScreenBoundary>
+          <div className="v2-page" data-workspace={navigationCategory(routePath)} data-route={routePath}><ScreenBoundary resetKey={`${location.pathname}${location.search}`}><Outlet /></ScreenBoundary></div>
         </main>
       </div>
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} mapPath={preview ? toV2PreviewPath : undefined} />
@@ -135,6 +144,7 @@ function titleForPath(pathname: string) {
 }
 
 function MenuIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>; }
+function ToolsIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>; }
 function SearchIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>; }
 function ChevronIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>; }
 function CollapseIcon({ collapsed }: { collapsed: boolean }) { return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d={collapsed ? "m13 9 3 3-3 3" : "m16 9-3 3 3 3"}/></svg>; }
