@@ -1,5 +1,5 @@
 import { lazy, type ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { useAuth } from "./context/AuthContext";
@@ -33,6 +33,7 @@ const V2MonitoringPage = lazy(() => import("./v2/features/monitoring/V2Monitorin
 const V2MonitoringCardDetailPage = lazy(() => import("./v2/features/monitoring/V2MonitoringCardDetailPage").then(module => ({default:module.V2MonitoringCardDetailPage})));
 
 const frontendV2Enabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_FRONTEND_V2 === "true";
+const frontendV2Default = import.meta.env.VITE_FRONTEND_V2_DEFAULT !== "false";
 
 function FrontendV2Gate({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -41,6 +42,8 @@ function FrontendV2Gate({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
+  const migratedRoute = pathname === '/orders' || pathname === '/force-cancel' || pathname === '/monitoring' || pathname.startsWith('/monitoring/');
   return (
     <Routes>
       <Route path="/preview" element={<ProtectedRoute screen="orders"><FrontendV2Gate><V2Shell /></FrontendV2Gate></ProtectedRoute>}>
@@ -50,8 +53,8 @@ export default function App() {
         <Route path="monitoring" element={<ProtectedRoute screen="monitoring"><V2MonitoringPage /></ProtectedRoute>} />
         <Route path="monitoring/:cardId" element={<ProtectedRoute screen="monitoring"><V2MonitoringCardDetailPage /></ProtectedRoute>} />
       </Route>
-      <Route element={<AppShell />}>
-        <Route path="/force-cancel" element={<ProtectedRoute screen="orders"><ForceCancelPage /></ProtectedRoute>} />
+      <Route element={frontendV2Default && migratedRoute ? <V2Shell /> : <AppShell />}>
+        <Route path="/force-cancel" element={<ProtectedRoute screen="orders">{frontendV2Default ? <V2ForceCancelPage /> : <ForceCancelPage />}</ProtectedRoute>} />
         <Route path="/atdl-analysis" element={<ProtectedRoute screen="atdl-analysis"><AtdlAnalysisPage /></ProtectedRoute>} />
         <Route path="/service-monitoring" element={<ProtectedRoute screen="service-monitoring"><ServiceMonitoringPage /></ProtectedRoute>} />
         <Route path="/service-management" element={<ProtectedRoute screen="service-management"><ServiceManagementPage /></ProtectedRoute>} />
@@ -72,7 +75,7 @@ export default function App() {
           path="/orders"
           element={
             <ProtectedRoute screen="orders">
-              <OrdersPage />
+              {frontendV2Default ? <V2OrdersPage /> : <OrdersPage />}
             </ProtectedRoute>
           }
         />
@@ -129,7 +132,7 @@ export default function App() {
           path="/monitoring"
           element={
             <ProtectedRoute screen="monitoring">
-              <MonitoringPage />
+              {frontendV2Default ? <V2MonitoringPage /> : <MonitoringPage />}
             </ProtectedRoute>
           }
         />
@@ -137,7 +140,7 @@ export default function App() {
           path="/monitoring/:cardId"
           element={
             <ProtectedRoute screen="monitoring">
-              <MonitoringCardDetailPage />
+              {frontendV2Default ? <V2MonitoringCardDetailPage /> : <MonitoringCardDetailPage />}
             </ProtectedRoute>
           }
         />

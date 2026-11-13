@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import type { ScreenKey } from "../../api/types";
 import { useAuth } from "../../context/AuthContext";
 import { canAccessScreen } from "../../lib/permissions";
@@ -15,6 +15,7 @@ interface V2SidebarProps {
 
 export function V2Sidebar({ collapsed, mobileOpen, onNavigate }: V2SidebarProps) {
   const { user } = useAuth();
+  const preview = useLocation().pathname.startsWith('/preview/');
   const permitted = ROUTE_DEFS.filter((route) => canAccessScreen(user?.role ?? null, route.screen));
 
   return (
@@ -37,7 +38,7 @@ export function V2Sidebar({ collapsed, mobileOpen, onNavigate }: V2SidebarProps)
               <h2 id={`v2-nav-${group.label.replaceAll(" ", "-").toLowerCase()}`}>{group.label}</h2>
               <ul>
                 {routes.map((route) => {
-                  const destination = toV2PreviewPath(route.path);
+                  const destination = preview ? toV2PreviewPath(route.path) : route.path;
                   return <li key={route.path}>
                     <NavLink
                       to={destination}

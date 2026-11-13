@@ -142,7 +142,18 @@ test('V2 preview redirects users outside the controlled super-admin audience',as
  await mockOrdersWorkspace(page,{...operator,id:'smoke-admin-standard',isSuperAdmin:false});
  await page.goto('/preview/orders');
  await expect(page).toHaveURL(/\/orders$/);
- await expect(page.locator('[data-ui="v2"].v2-shell')).toHaveCount(0);
+ await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
+});
+
+test('V2 is the default for standard users at production URLs',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='chromium','One desktop route contract run.');
+ await mockOrdersWorkspace(page,{...operator,id:'standard-operator',isSuperAdmin:false});
+ await page.goto('/orders?b2bBrokerSearch=UX-908A4E7C');
+ await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'DMA Orders'})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Card Monitor'})).toHaveAttribute('href','/monitoring');
+ await expect(page.getByRole('link',{name:'Force-cancel preparation'})).toHaveAttribute('href','/force-cancel');
+ await expect(page).toHaveURL(/\/orders\?b2bBrokerSearch=UX-908A4E7C/);
 });
 
 test('V2 mobile navigation keeps focus out of the obscured workspace',async({page},testInfo)=>{

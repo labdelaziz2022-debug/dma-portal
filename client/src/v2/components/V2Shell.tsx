@@ -22,6 +22,7 @@ function storedCollapsed(key: string) {
 
 export function V2Shell() {
   const location = useLocation();
+  const preview = location.pathname.startsWith('/preview/');
   const { user, signOut } = useAuth();
   const { saveError } = useWorkspace();
   const sidebarKey = `${COLLAPSED_KEY}:${user?.id ?? "anonymous"}:sidebar-collapsed`;
@@ -100,7 +101,7 @@ export function V2Shell() {
           <button type="button" className="v2-command-trigger" onClick={() => setSearchOpen(true)} aria-label="Search EFG ET Portal"><SearchIcon /><span>Search orders, brokers, screens…</span><kbd>Ctrl K</kbd></button>
 
           <div className="v2-topbar__actions">
-            <AlertBell ordersBasePath="/preview/orders" monitoringBasePath="/preview/monitoring" />
+            <AlertBell ordersBasePath={preview ? '/preview/orders' : '/orders'} monitoringBasePath={preview ? '/preview/monitoring' : '/monitoring'} />
             <details className="v2-user-menu">
               <summary aria-label="Open user menu"><span aria-hidden="true">{initials}</span><span><strong>{user?.displayName || user?.email?.split("@")[0] || "ET operator"}</strong><small>{user?.role.replaceAll("_", " ") || "Workspace user"}</small></span><ChevronIcon /></summary>
               <div>
@@ -118,7 +119,7 @@ export function V2Shell() {
           <ScreenBoundary resetKey={`${location.pathname}${location.search}`}><Outlet /></ScreenBoundary>
         </main>
       </div>
-      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} mapPath={toV2PreviewPath} />
+      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} mapPath={preview ? toV2PreviewPath : undefined} />
     </div>
   );
 }
