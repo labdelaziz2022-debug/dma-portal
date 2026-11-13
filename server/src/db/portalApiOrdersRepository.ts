@@ -2,6 +2,18 @@ import sql from 'mssql';
 import {getSqlPool,ordersDatabase,ordersUseSqlServer} from './sqlServer';
 import {AppError} from '../lib/errors';
 export function apiReportingDay(now=new Date()) {const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);const part=(type:string)=>parts.find(p=>p.type===type)!.value;return `${part('year')}-${part('month')}-${part('day')}`;}
+// Pre-order rejections have no usable OrderID. Verify their security instead;
+// an unknown market must not bypass the restricted-market boundary.
+export async function findVisibleApiSecurities(isins:string[]){
+ if(!isins.length)return new Set<string>();
+ if(!ordersUseSqlServer())throw new AppError(503,'Live SQL security access is required to verify API data scope.');
+ const visible=new Set<string>(),pool=await getSqlPool(ordersDatabase());
+ for(let offset=0;offset<isins.length;offset+=1000){const chunk=isins.slice(offset,offset+1000),request=pool.request();chunk.forEach((isin,i)=>request.input(`Isin${i}`,sql.NVarChar(100),isin));
+  const response=await request.query<{isin:string}>(`SELECT sc.Value AS isin FROM DMA.SecurityCodes sc JOIN DMA.Securities s ON s.SecurityID=sc.SecurityID JOIN DMA.Markets m ON m.MarketID=s.MarketID WHERE sc.SecurityCodeTypeID=4 AND sc.Value IN (${chunk.map((_isin,i)=>`@Isin${i}`).join(',')}) GROUP BY sc.Value HAVING MIN(CASE WHEN s.MarketID<>14 AND m.IsDMAEnabled=1 THEN 1 ELSE 0 END)=1`);
+  response.recordset.forEach(row=>visible.add(row.isin));
+ }
+ return visible;
+}
 export async function findCurrentApiOrders(ids:number[],excludeSaudi:boolean){
  if(!ordersUseSqlServer())throw new AppError(503,'Live SQL order access is required to verify API data scope.');
  const result=new Set<number>();const pool=await getSqlPool(ordersDatabase());

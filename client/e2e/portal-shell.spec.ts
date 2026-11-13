@@ -272,3 +272,21 @@ test('V2 incident workspaces keep data contained at laptop width',async({page},t
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
  }
 });
+
+
+test('API rejection card shows pre-order rejections, age, red alerts and saved refresh rates',async({page})=>{
+ await mockIncidentWorkspace(page);
+ await page.route('**/api/screens/monitoring/api-rejected-orders',route=>route.fulfill({json:{...apiRejections,data:[{...apiRejections.data[0],dmaServiceMessageID:1488,orderID:null,b2BBrokerCode:'UBSB2B04',bloombergCode:'EMAARDEV UH',side:'1',rejectionReason:'Failed to pick Account. AccountCode [INTERNAL], AccountCodeTypeID [3], MarketID [4].',orderDateTime:new Date(Date.now()-10000).toISOString()}],totalCount:1,reportedCount:1}}));
+ await page.goto('/monitoring');
+ const card=page.getByRole('article',{name:'Rejected Orders API monitoring card'});
+ await expect(card.locator('.api-rejection-card__table').getByText('Pre-order rejection · #1488')).toBeVisible();
+ const row=card.locator('.api-rejection-card__table tr.api-rejection-row--new');
+ await expect(row).toHaveCount(1);await expect(row).toContainText(/\ds ago/);
+ await expect(row.locator('td').first()).toHaveCSS('background-color','rgb(255, 241, 242)');
+ await expect(card.getByRole('link',{name:/UBSB2B04/})).toHaveAttribute('href',/b2bBrokerSearch=UBSB2B04/);
+ await card.getByLabel('Rejection API refresh rate').selectOption('10');
+ await page.reload();await expect(card.getByLabel('Rejection API refresh rate')).toHaveValue('10');
+ await card.getByRole('button',{name:'Acknowledge',exact:true}).click();
+ await expect(card.locator('.api-rejection-card__table tr.api-rejection-row--new')).toHaveCount(0);
+ await expect(card.locator('.api-rejection-card__table').getByText('Pre-order rejection · #1488')).toBeVisible();
+});

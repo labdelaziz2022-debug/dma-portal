@@ -15,7 +15,7 @@ export function rejectedOrders(raw:unknown){
   if(!Number.isSafeInteger(id)||Number(id)<1||seen.has(Number(id))||typeof r.quantity!=='number'||!Number.isFinite(r.quantity)||typeof r.price!=='number'||!Number.isFinite(r.price))throw new AppError(503,'Rejections contain invalid or duplicate identifiers, quantities or prices.');seen.add(Number(id));
   const rejectionFIXMessage=text(r.rejectionFIXMessage,64000),ids=fixTag(rejectionFIXMessage,'37'),orderID=ids.length===1&&/^\d+$/.test(ids[0])&&Number.isSafeInteger(Number(ids[0]))&&Number(ids[0])>0&&Number(ids[0])<=2147483647?Number(ids[0]):null;
   const orderDateTime=text(r.orderDateTime,80);if(!Number.isFinite(Date.parse(orderDateTime)))throw new AppError(503,'Invalid rejection time.');
-  return{dmaServiceMessageID:Number(id),orderID,rejectionFIXMessage,b2BBrokerCode:text(r.b2BBrokerCode,200),rejectionReason:text(r.rejectionReason,2000),accountCode:text(r.accountCode,200),isinCode:text(r.isinCode,100),bloombergCode:text(r.bloombergCode,100),ricCode:text(r.ricCode,100),quantity:r.quantity,price:r.price,orderDateTime};
+  return{dmaServiceMessageID:Number(id),orderID,side:fixTag(rejectionFIXMessage,'54')[0]??null,rejectionFIXMessage,b2BBrokerCode:text(r.b2BBrokerCode,200),rejectionReason:text(r.rejectionReason,2000),accountCode:text(r.accountCode,200),isinCode:text(r.isinCode,100),bloombergCode:text(r.bloombergCode,100),ricCode:text(r.ricCode,100),quantity:r.quantity,price:r.price,orderDateTime};
  });
 }
 export function rejectionCount(raw:unknown){if(typeof raw!=='number'||!Number.isSafeInteger(raw)||raw<0)throw new AppError(503,'Rejection count must be a nonnegative JSON integer.');return raw;}

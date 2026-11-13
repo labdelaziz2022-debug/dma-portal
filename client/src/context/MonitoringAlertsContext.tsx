@@ -30,6 +30,8 @@ interface MonitoringAlertsContextValue {
   apiRejections: ApiRejectionsReport | undefined;
   apiRejectionsLoading: boolean;
   apiRejectionsError: boolean;
+  apiRefreshSeconds: number;
+  setApiRefreshSeconds: (seconds:number) => void;
   apiRejectionPendingCount: number;
   apiRejectionPendingRows: ApiRejection[];
   acknowledgeApiRejections: () => void;
@@ -78,6 +80,9 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
   const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | "unsupported">(
     currentNotificationPermission,
   );
+  const [apiRefreshSeconds,setRefreshSeconds]=useState(3);
+  useEffect(()=>{try{const value=Number(localStorage.getItem(`dma-api-refresh:${user?.id}`));setRefreshSeconds([3,5,10,15,30,60].includes(value)?value:3);}catch{setRefreshSeconds(3);}},[user?.id]);
+  const setApiRefreshSeconds=useCallback((seconds:number)=>{if(![3,5,10,15,30,60].includes(seconds))return;setRefreshSeconds(seconds);try{localStorage.setItem(`dma-api-refresh:${user?.id}`,String(seconds));}catch{/* Optional persistence. */}},[user?.id]);
   const [apiAcknowledgedIds,setApiAcknowledgedIds]=useState<Set<number>>(new Set());
 
   const cardsQuery = useQuery({
@@ -99,7 +104,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
   const apiRejectionsQuery=useQuery({
     queryKey:['api-rejected-orders',user?.id,user?.role,user?.desks,user?.canRevealNin],
     queryFn:({signal})=>fetchApiRejections(signal),enabled:hasAccess,
-    refetchInterval:hasAccess?3_000:false,refetchIntervalInBackground:true,retry:false,staleTime:1_000,
+    refetchInterval:hasAccess?apiRefreshSeconds*1000:false,refetchIntervalInBackground:true,retry:false,staleTime:1_000,
   });
   useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(`${API_ACK_KEY}:${user?.id}:${cairoDay()}`)??'[]');setApiAcknowledgedIds(new Set(Array.isArray(saved)?saved.filter(Number.isSafeInteger):[]));}catch{setApiAcknowledgedIds(new Set());}},[user?.id]);
   const apiPendingRows=useMemo(()=>[...(apiRejectionsQuery.data?.data.filter(row=>!apiAcknowledgedIds.has(row.dmaServiceMessageID))??[])].sort((left,right)=>{
@@ -212,6 +217,8 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
         apiRejections:apiRejectionsQuery.data,
         apiRejectionsLoading:apiRejectionsQuery.isPending||apiRejectionsQuery.isFetching,
         apiRejectionsError:apiRejectionsQuery.isError,
+        apiRefreshSeconds,
+        setApiRefreshSeconds,
         apiRejectionPendingCount:apiPendingRows.length,
         apiRejectionPendingRows:apiPendingRows,
         acknowledgeApiRejections,

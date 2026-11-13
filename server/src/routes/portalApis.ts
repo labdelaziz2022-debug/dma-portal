@@ -7,7 +7,7 @@ import {AppError,badRequest,forbidden,notFound} from '../lib/errors';
 import {getPortalReadApis,readApiId} from '../lib/portalReadApis';
 import {requestPortalReadApi} from '../lib/portalReadTransport';
 import {fixMessages,rejectedOrders,rejectionCount} from '../lib/portalApiData';
-import {apiReportingDay,findCurrentApiOrders} from '../db/portalApiOrdersRepository';
+import {apiReportingDay,findCurrentApiOrders,findVisibleApiSecurities} from '../db/portalApiOrdersRepository';
 import {forceCancelId} from '../db/forceCancelRepository';
 import {cache} from '../lib/cache';
 export const portalApisRouter=Router();
@@ -34,11 +34,13 @@ portalApisRouter.get('/monitoring/api-rejected-orders',requireScreen('monitoring
    if(allScope&&countConfig.enabled&&countConfig.url){try{reportedCount=rejectionCount(await requestPortalReadApi(countConfig));}catch{countFailed=true;}}
    return{rows,reportedCount,countFailed,at:new Date().toISOString()};
   });
-  const current=snapshot.rows.filter(row=>row.orderDateTime.slice(0,10)===apiReportingDay()),allowed=await findCurrentApiOrders([...new Set(current.flatMap(row=>row.orderID===null?[]:[row.orderID]))],!allScope);
-  const rows=current.filter(row=>row.orderID!==null&&allowed.has(row.orderID)),resolve=reportNinResolver(user,user.entitlements.canRevealNin,'monitoring');
-  const warnings=[];if(rows.length!==snapshot.rows.length)warnings.push('Records outside the current day, enabled markets or your verified order scope were excluded.');if(!allScope)warnings.push('The global count is withheld for restricted scopes. The card shows verified visible rejections.');
+  const allowed=allScope?new Set<number>():await findCurrentApiOrders([...new Set(snapshot.rows.flatMap(row=>row.orderID===null?[]:[row.orderID]))],true);
+  const visibleSecurities=allScope?new Set<string>():await findVisibleApiSecurities([...new Set(snapshot.rows.filter(row=>row.orderID===null||!allowed.has(row.orderID)).map(row=>row.isinCode).filter(Boolean))]);
+  const rows=allScope?snapshot.rows:snapshot.rows.filter(row=>(row.orderID!==null&&allowed.has(row.orderID))||visibleSecurities.has(row.isinCode)),resolve=reportNinResolver(user,user.entitlements.canRevealNin,'monitoring');
+  const warnings=[];if(rows.length!==snapshot.rows.length)warnings.push('Some API records could not be verified within your permitted market scope.');if(!allScope)warnings.push('The global count is withheld for restricted scopes.');
   if(snapshot.countFailed)warnings.push('The count API is unavailable; the details count remains visible.');if(snapshot.reportedCount!==null&&snapshot.reportedCount!==rows.length)warnings.push('The API-reported count differs from the verified returned details. No missing details were inferred.');
-  const names=user.entitlements.canRevealNin?await loadClientNamesForOrders(rows.map(row=>row.orderID!),!allScope):new Map<number,string>();
+  let names=new Map<number,string>();
+  if(user.entitlements.canRevealNin){try{names=await loadClientNamesForOrders(rows.flatMap(row=>row.orderID===null?[]:[row.orderID]),!allScope);}catch{warnings.push('Client names are unavailable. Returned rejections remain visible.');}}
   const data=rows.map(row=>{const account=resolve(row.accountCode).value;const reason=!user.entitlements.canRevealNin&&row.accountCode?row.rejectionReason.replace(new RegExp(row.accountCode.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),()=>account):row.rejectionReason;return{...row,clientName:names.get(row.orderID!)??null,accountCode:account,rejectionReason:reason,rejectionFIXMessage:user.entitlements.canRevealNin?row.rejectionFIXMessage:null};});
   res.setHeader('Cache-Control','no-store');res.json({configured:true,data,totalCount:data.length,reportedCount:snapshot.reportedCount,warnings,lastUpdatedUtc:snapshot.at});
  }catch(e){next(safeError(e));}
