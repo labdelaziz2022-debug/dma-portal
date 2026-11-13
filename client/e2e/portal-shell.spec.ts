@@ -290,3 +290,52 @@ test('API rejection card shows pre-order rejections, age, red alerts and saved r
  await expect(card.locator('.api-rejection-card__table tr.api-rejection-row--new')).toHaveCount(0);
  await expect(card.locator('.api-rejection-card__table').getByText('Pre-order rejection · #1488')).toBeVisible();
 });
+
+test('Order lifecycle combines FIX and fills, recovers zero results and preserves archive dates',async({page},testInfo)=>{
+ await mockIncidentWorkspace(page);
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const order={orderId:'101',marketId:1,securityId:1001,orderType:'Buy',hubName:'DMA',b2bBroker:'TEST-BROKER',localBrokerCode:'LOCAL',account:'MASKED',clientName:'',market:'EGX',stock:'TEST',quantity:100,price:10,executedQuantity:25,executionCount:1,orderStatus:'Partial',fixStatus:'Sent',orderExpiryTerm:'Day',expiryDate:null,executionTerm:'Regular',ib:'',orderTime:`${day}T09:00:00Z`,bloombergCode:'TEST EY',reutersId:null,sedol:null,isin:'EG0001',exchangeSymbol:'TEST',rejectReason:null};
+ const calls:URL[]=[];let observedDay=day,observedFixRequests=0;
+ page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/fix-messages'))observedFixRequests++;});
+ await page.route('**/api/screens/orders**',async route=>{
+  const url=new URL(route.request().url());calls.push(url);
+  if(url.pathname==='/api/screens/orders'){observedDay=url.searchParams.get('fromUtc')?.slice(0,10)??day;return route.fulfill({json:{...envelope,data:[{...order,orderTime:`${observedDay}T09:00:00Z`}]}});}
+  if(url.pathname.endsWith('/executions'))return route.fulfill({json:{...envelope,data:[{executionId:'e1',operationNumber:'OP-1',operationTime:`${observedDay}T09:00:02Z`,lastShares:25,price:10,cumulativeQuantity:25,fillNumber:1}]}});
+  if(url.pathname.endsWith('/fix-messages'))return route.fulfill({json:{data:[{id:'accepted',messageType:'8',timestamp:`${day}T09:00:01Z`,direction:'Out',b2BBrokerCode:'TEST-BROKER',clOrdID:'CL-101',fixMessage:'35=8\u0001150=0\u000137=101\u000111=CL-101\u0001'},{id:'cancel',messageType:'F',timestamp:`${day}T09:00:03Z`,direction:'In',b2BBrokerCode:'TEST-BROKER',clOrdID:'CL-102',fixMessage:'35=F\u000137=101\u000111=CL-102\u0001'}],rawFixAvailable:true,lastUpdatedUtc:new Date().toISOString()}});
+  return route.fallback();
+ });
+ await page.goto(`/orders/101/journey?source=today&date=${day}`);
+ const timeline=page.getByRole('region',{name:'Order lifecycle timeline'});
+ await expect(timeline.getByRole('button',{name:/New order accepted/})).toBeVisible();
+ await expect(timeline.getByRole('button',{name:/Fill 1/})).toBeVisible();
+ const eventTitles=await timeline.locator('.order-lifecycle__event-title strong').allTextContents();
+ expect(eventTitles).toEqual(['Order recorded','New order accepted','Fill 1','Cancel request']);
+ await timeline.getByRole('button',{name:'Cancellations',exact:true}).click();
+ await timeline.getByRole('button',{name:/Cancel request/}).click();
+ await expect(page.getByRole('complementary',{name:'Selected lifecycle event'})).toContainText('CL-102');
+ await timeline.getByLabel('Search timeline').fill('no-such-event');
+ await expect(timeline.getByText('No events match these filters.')).toBeVisible();
+ await timeline.getByRole('button',{name:'Clear timeline filters'}).click();
+ await expect(timeline.getByRole('button',{name:/Fill 1/})).toBeVisible();
+ const download=page.waitForEvent('download');
+ await timeline.getByRole('button',{name:'Export timeline',exact:true}).click();
+ expect((await download).suggestedFilename()).toBe('dma-order-101-timeline.csv');
+ await page.evaluate(()=>{(document.activeElement as HTMLElement)?.blur();window.scrollTo(0,0);});
+ if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`../docs/screenshots/order-lifecycle-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
+ await page.route('**/api/screens/orders/101/fix-messages**',route=>route.fulfill({status:503,json:{error:'FIX unavailable'}}));
+ await page.getByRole('button',{name:'Refresh',exact:true}).click();
+ await expect(timeline.getByRole('button',{name:'Retry FIX'})).toBeVisible();
+ await expect(timeline.getByRole('button',{name:/Fill 1/})).toBeVisible();
+ await page.getByLabel('Order date (UTC)').fill('2026-10-15');
+ await expect.poll(()=>calls.filter(url=>url.pathname==='/api/screens/orders').at(-1)?.searchParams.get('fromUtc')).toBe('2026-10-15T00:00:00.000Z');
+ const before=observedFixRequests;
+ await page.goto('/orders/101/journey?source=historical&date=2020-01-01');
+ await expect(page.getByLabel('Order date (UTC)')).toHaveValue('2020-01-01');
+ await expect(timeline).toContainText('FIX history is supplied only for current-day orders');
+ expect(observedFixRequests).toBe(before);
+ const request=calls.filter(url=>url.pathname==='/api/screens/orders').at(-1)!;
+ expect(request.searchParams.get('source')).toBe('historical');expect(request.searchParams.get('fromUtc')).toBe('2020-01-01T00:00:00.000Z');expect(request.searchParams.get('toUtc')).toBe('2020-01-02T00:00:00.000Z');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+ if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`../docs/screenshots/order-lifecycle-archive-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
+ if(testInfo.project.name==='mobile-chromium')expect(await page.locator('.journey-context dl').evaluate(element=>getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
+});

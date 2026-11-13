@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
+const {buildOrderLifecycle,orderJourneyRange,orderJourneyPath}=load('client/src/lib/orderLifecycle.ts');
+const order={orderId:'123',orderType:'Buy',quantity:100,price:10,b2bBroker:'BROKER',orderTime:'2026-11-13T09:00:00Z',orderStatus:'Cancelled',bloombergCode:'TEST EY'};
+const fill={executionId:'e1',fillNumber:1,operationNumber:'op1',lastShares:10,price:10,cumulativeQuantity:10,operationTime:'2026-11-13T09:00:02Z'};
+const message=(id,type,time,raw)=>({id,messageType:type,timestamp:time,fixMessage:raw,direction:'In',clOrdID:null,b2BBrokerCode:'BROKER'});
+const events=buildOrderLifecycle(order,[fill],[message('f','F','2026-11-13T09:00:03Z','35=F\x01'),message('r','8','2026-11-13T09:00:01Z','35=8\x01150=8\x0158=Failed to pick account\x01'),message('a','G','2026-11-13T09:00:04Z','35=G\x01'),message('c','8','2026-11-13T09:00:05Z','35=8\x01150=4\x01'),message('masked','8','invalid',null)]);
+assert.deepEqual(events.map(event=>event.id),['order-created','fix:r','fill:e1','fix:f','fix:a','fix:c','fix:masked']);
+assert.equal(events[1].category,'rejection');assert(events[1].summary.includes('Failed to pick account'));assert.equal(events[2].elapsedMs,2000);assert.equal(events[3].title,'Cancel request');assert.equal(events[4].category,'amendment');assert.equal(events[5].title,'Cancellation confirmed');assert.equal(events[6].timestamp,null);assert.equal(events[6].elapsedMs,null);assert.equal(events[6].raw,null);assert.equal(events[6].tags.length,0);
+assert.equal(buildOrderLifecycle(order,[],[]).length,1,'Current status cannot fabricate a timed cancellation event');
+const rejection=buildOrderLifecycle({...order,rejectReason:'Missing account'},[],[])[1];assert.equal(rejection.category,'rejection');assert.equal(rejection.timestamp,null);assert.equal(rejection.elapsedMs,null);
+assert.equal(buildOrderLifecycle(order,[],[message('fill','8','2026-11-13T09:00:01Z','35=8\x01150=F\x0143=Y\x01')])[1].title,'Execution report · fill · replay');
+const range=orderJourneyRange('historical','2024-02-29');assert.equal(range.toUtc,'2024-03-01T00:00:00.000Z');assert.equal(Date.parse(range.toUtc)-Date.parse(range.fromUtc),86400000);
+assert.equal(orderJourneyRange('historical',undefined,new Date('2026-11-13T09:00:00Z')).date,'2026-11-12');
+assert.equal(orderJourneyRange('historical','2026-02-30',new Date('2026-11-13T09:00:00Z')).date,'2026-11-12');
+assert.equal(orderJourneyPath('123','historical','2020-01-01T09:00:00Z'),'/orders/123/journey?source=historical&date=2020-01-01');
+console.log('Passed: evidence-only chronology, fill/cancel/rejection/replace/replay classification, masked FIX, missing timestamps and exact-day archive links.');

@@ -8,6 +8,8 @@ import {ActionIcon} from './ActionIcon';
 import {DataTable,type ColumnDef} from './DataTable';
 import type {ApiRejection} from '../api/screens/portalApis';
 import {rejectionFixSide,rejectionOrdersPath} from '../lib/rejectionOrders';
+import {orderJourneyPath} from '../lib/orderLifecycle';
+import {brokerReportingDay} from '../lib/brokerAnalysisPeriod';
 import './PortalApis.css';
 export function ApiRejectedOrdersCard({ordersBasePath='/orders'}:{ordersBasePath?:string}={}){
  const brokerDirectory=useBrokerIdentities();
@@ -28,7 +30,7 @@ export function ApiRejectedOrdersCard({ordersBasePath='/orders'}:{ordersBasePath
  const sides=useMemo(()=>[...new Set((report?.data??[]).map(apiSide).filter(Boolean))].sort(),[report?.data]);
  const ordersPath=(row:ApiRejection)=>rejectionOrdersPath({...row,side:apiSide(row)},[],ordersBasePath);
  const rejectedColumns:ColumnDef<ApiRejection>[]=[
-  {key:'order',label:'Order',render:row=>row.orderID?<Link to={`/orders/${row.orderID}/journey?source=today`}>{row.orderID}</Link>:<span>Pre-order rejection · #{row.dmaServiceMessageID}</span>,sortAccessor:row=>row.orderID??0},
+  {key:'order',label:'Order',render:row=>row.orderID?<Link to={orderJourneyPath(String(row.orderID),row.orderDateTime.slice(0,10)===brokerReportingDay()?'today':'historical',row.orderDateTime)}>{row.orderID}</Link>:<span>Pre-order rejection · #{row.dmaServiceMessageID}</span>,sortAccessor:row=>row.orderID??0},
   {key:'broker',label:'Broker',render:row=>ordersPath(row)?<Link className="monitor-broker-orders-link" to={ordersPath(row)!}>{brokerDirectory.label(row.b2BBrokerCode)} ↗</Link>:brokerDirectory.label(row.b2BBrokerCode),sortAccessor:row=>row.b2BBrokerCode},
   {key:'account',label:'Account',render:row=>row.accountCode,sortAccessor:row=>row.accountCode},
   {key:'client',label:'End client',render:row=>row.clientName??'—',sortAccessor:row=>row.clientName??''},

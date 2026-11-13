@@ -1,3 +1,4 @@
+import {orderJourneyPath} from '../lib/orderLifecycle';
 import {PortalSelect} from '../components/PortalSelect';
 import { exactOrderDay, validOrderPeriod } from '../lib/orderPeriod';
 import { SearchField } from '../components/SearchField';
@@ -438,8 +439,8 @@ function OrderExecutionPanel({ order, source, forceCancelBasePath }: { order: Or
           {source === "today" && order.executedQuantity < order.quantity && <Link className="btn btn--secondary order-force-cancel" to={`${forceCancelBasePath}?orderId=${encodeURIComponent(orderId)}`} title="Review eligibility and cancellation destination for this order">Force cancel ↗</Link>}
           <button type="button" className="btn btn--secondary" onClick={() => void navigator.clipboard.writeText(orderId)}>Copy ID</button>
           <Link className="btn btn--secondary" to={taskPath}>Create task</Link>
-          <Link className="btn btn--secondary" to={`/orders/${encodeURIComponent(orderId)}/journey?source=${source}`}>Full journey ↗</Link>
-          <button type="button" className="btn btn--secondary" disabled={pinned} onClick={() => void pinItem({ kind: "order", title: `Order #${orderId}`, subtitle: `${order.bloombergCode ?? order.stock} · ${order.b2bBroker} · ${order.orderStatus}`, path: `/orders/${encodeURIComponent(orderId)}/journey?source=${source}`, metadata: { orderId, broker: order.b2bBroker, market: order.market } })}>
+          <Link className="btn btn--secondary" to={orderJourneyPath(orderId,source,order.orderTime)}>Full journey ↗</Link>
+          <button type="button" className="btn btn--secondary" disabled={pinned} onClick={() => void pinItem({ kind: "order", title: `Order #${orderId}`, subtitle: `${order.bloombergCode ?? order.stock} · ${order.b2bBroker} · ${order.orderStatus}`, path: orderJourneyPath(orderId,source,order.orderTime), metadata: { orderId, broker: order.b2bBroker, market: order.market } })}>
             {pinned ? "✓ Pinned" : "+ Pin to case"}
           </button>
         </div>
