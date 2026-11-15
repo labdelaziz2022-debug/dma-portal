@@ -3,6 +3,7 @@ const {build}=require('../scripts/render-openshift.cjs'),{inspect}=require('../s
 const example=require('../deploy/openshift.inventory.example.json');
 const config={...example,host:'portal.apps.corp.test',apiImage:'registry.corp.test/api@sha256:'+'a'.repeat(64),compatImage:'registry.corp.test/compat@sha256:'+'b'.repeat(64),ldapServer:'dc.corp.test',sqlServer:'sql.corp.test',atdlServer:'posttrade.corp.test'};
 assert.throws(()=>build(example),/real|reviewed/);
+const enabled=build({...config,serviceMonitorAllowedHosts:['session.corp.test']});assert.equal(enabled.items.find(item=>item.kind==='ConfigMap'&&item.metadata.name==='dma-portal-config').data.SERVICE_MONITOR_ALLOWED_HOSTS,'session.corp.test');assert.throws(()=>build({...config,serviceMonitorAllowedHosts:['*']}),/exact/);
 const manifest=build(config);assert.equal(inspect(manifest).host,config.host);
 const deployment=manifest.items.find(item=>item.kind==='Deployment'),pod=deployment.spec.template.spec;
 assert.equal(pod.containers.length,3);assert.equal(pod.initContainers.length,1);assert.equal(pod.containers.filter(container=>container.volumeMounts.some(volume=>volume.name==='keytab')).length,1);

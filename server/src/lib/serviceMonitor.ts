@@ -5,7 +5,7 @@ import { AppError, badRequest, notFound } from './errors';
 import { approvedMetricsUrl, fetchServiceMetric } from './serviceMetrics';
 export type ServiceStatus='connected'|'reconnecting'|'disconnected'|'unavailable'|'inactive'|'paused'|'checking';
 export interface ServiceConfig {
-  sourceType?:'prometheus'|'session-json';
+  sourceType?:'prometheus'|'session-json'|'auto';
   id:string;revision:number;name:string;category:string;url:string;metric:string;selectors:Record<string,string>;tokenEnv:string;
   intervalSeconds:number;reminderSeconds:number;enabled:boolean;allDay:boolean;from:string;to:string;timeZone:string;days:number[];sound:boolean;notifications:boolean;
 }
@@ -19,8 +19,9 @@ export function serviceConfig(raw:unknown, previous?:ServiceConfig, checkApprova
   const text=(key:string,max:number)=>{if(typeof r[key]!=='string'||String(r[key]).length>max)throw badRequest(`Invalid ${key}.`);return String(r[key]).trim();};
   const name=text('name',100),category=text('category',60)||'General',url=text('url',1000),metric=text('metric',200),tokenEnv=text('tokenEnv',100),from=text('from',5),to=text('to',5),timeZone=text('timeZone',100);
   const sourceType=r.sourceType??'prometheus';
-  if(sourceType!=='prometheus'&&sourceType!=='session-json')throw badRequest('Choose a supported endpoint format.');
-  if(!name||(sourceType==='prometheus'&&!/^[a-zA-Z_:][a-zA-Z0-9_:]*$/.test(metric)))throw badRequest('Enter a service name and valid Prometheus metric name.');
+  if(sourceType!=='prometheus'&&sourceType!=='session-json'&&sourceType!=='auto')throw badRequest('Choose a supported endpoint format.');
+  if(!name)throw badRequest('Enter a service name.');
+  if(sourceType==='prometheus'&&!/^[a-zA-Z_:][a-zA-Z0-9_:]*$/.test(metric))throw badRequest('Enter a valid Prometheus metric name, or choose Auto-detect / Session JSON API.');
   approvedMetricsUrl(url,checkApproval);
   if(tokenEnv&&!/^SERVICE_MONITOR_TOKEN_[A-Z0-9_]+$/.test(tokenEnv))throw badRequest('Credential reference must start SERVICE_MONITOR_TOKEN_ and contain uppercase letters, numbers or underscores.');
   if(tokenEnv&&new URL(url).protocol!=='https:')throw badRequest('Bearer credentials require HTTPS.');
@@ -107,7 +108,7 @@ export class ServiceMonitor {
     if(this.testing>=2)throw new AppError(429,'Two endpoint tests are already running. Try again shortly.');
     this.testing++;
     try{const value=await this.fetchMetric(config);return {value,status:value===null?'inactive':value===1?'connected':value===0?'disconnected':'reconnecting'};}
-    catch{throw new AppError(422,'Endpoint check failed: verify approved host, connectivity, TLS, credential reference and endpoint format and session/metric selectors.');}
+    catch(error){if(error instanceof AppError&&error.status===422)throw error;throw new AppError(422,'Endpoint check failed: verify approved host, connectivity, TLS, credential reference and endpoint format and session/metric selectors.');}
     finally{this.testing--;}
   }
   private async check(config:ServiceConfig):Promise<void>{
@@ -133,7 +134,7 @@ export class ServiceMonitor {
       if(this.jobs.size>=4)break;if(this.running.has(config.id)||(this.retryAt.get(config.id)??0)>this.now())continue;
       const inactive=!config.enabled?'paused':!withinServiceHours(config,this.now())?'inactive':null;
       if(inactive&&runtime?.status===inactive)continue;
-      if(!inactive&&runtime?.checkedAtUtc&&this.now()>=Date.parse(runtime.checkedAtUtc)&&this.now()-Date.parse(runtime.checkedAtUtc)<config.intervalSeconds*1000&&(runtime.status!=='inactive'||config.sourceType==='session-json')&&runtime.status!=='paused')continue;
+      if(!inactive&&runtime?.checkedAtUtc&&this.now()>=Date.parse(runtime.checkedAtUtc)&&this.now()-Date.parse(runtime.checkedAtUtc)<config.intervalSeconds*1000&&(runtime.status!=='inactive'||config.sourceType!=='prometheus')&&runtime.status!=='paused')continue;
       this.running.add(config.id);
       const job=this.check(config).then(()=>{this.saveErrors.delete(config.id);this.retryAt.delete(config.id);}).catch(()=>{this.saveErrors.add(config.id);this.retryAt.set(config.id,this.now()+Math.max(15,config.intervalSeconds)*1000);console.warn('Service monitoring check/state save failed.');}).finally(()=>{this.running.delete(config.id);this.jobs.delete(job);});
       this.jobs.add(job);

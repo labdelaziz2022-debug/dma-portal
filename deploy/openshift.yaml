@@ -78,6 +78,7 @@
         "KRB5CCNAME": "FILE:/var/run/krb5/ccache",
         "SSL_CERT_FILE": "/etc/company-ca/ca-bundle.crt",
         "NODE_EXTRA_CA_CERTS": "/etc/company-ca/ca-bundle.crt",
+        "SERVICE_MONITOR_ALLOWED_HOSTS": "",
         "ALLOW_DEMO_AUTH": "false"
       }
     },

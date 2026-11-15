@@ -12,6 +12,7 @@
   "sqlPort": 1433,
   "atdlServer": "posttrade-listener.corp.example.invalid",
   "atdlPort": 1433,
+  "serviceMonitorAllowedHosts": [],
   "egress": [
     {"cidr": "192.0.2.10/32", "ports": [{"protocol": "TCP", "port": 1433}]},
     {"cidr": "192.0.2.20/32", "ports": [{"protocol": "TCP", "port": 88}, {"protocol": "TCP", "port": 636}]}

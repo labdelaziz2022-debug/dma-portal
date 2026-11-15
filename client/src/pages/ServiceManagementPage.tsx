@@ -9,7 +9,7 @@ import { SearchField } from '../components/SearchField';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { DataTable, type ColumnDef } from '../components/DataTable';
 import './ServiceMonitoring.css';
-const defaults=():ServiceConfig=>({sourceType:'prometheus',id:'',revision:0,name:'',category:'General',url:'',metric:'',selectors:{},tokenEnv:'',intervalSeconds:10,reminderSeconds:60,enabled:true,allDay:true,from:'08:00',to:'17:00',timeZone:'Africa/Cairo',days:[0,1,2,3,4,5,6],sound:true,notifications:true});
+const defaults=():ServiceConfig=>({sourceType:'auto',id:'',revision:0,name:'',category:'General',url:'',metric:'',selectors:{},tokenEnv:'',intervalSeconds:10,reminderSeconds:60,enabled:true,allDay:true,from:'08:00',to:'17:00',timeZone:'Africa/Cairo',days:[0,1,2,3,4,5,6],sound:true,notifications:true});
 export function ServiceManagementPage({embedded=false}:{embedded?:boolean}={}){
  const {user}=useAuth(),queryClient=useQueryClient();
  const query=useQuery({queryKey:['service-management',user?.id],queryFn:({signal})=>fetchServiceManagement(signal),refetchInterval:10000,staleTime:2000});
@@ -41,9 +41,9 @@ export function ServiceManagementPage({embedded=false}:{embedded?:boolean}={}){
     <form onSubmit={e=>{e.preventDefault();void save();}}>
      <label>Service name<input required maxLength={100} value={draft.name} onChange={e=>field('name',e.target.value)}/></label>
      <label>Category<input aria-label="Category" list="service-categories" required maxLength={60} value={draft.category} onChange={e=>field('category',e.target.value)} placeholder="Routers, Gateways, Post-trade…"/><datalist id="service-categories">{query.data?.categories.map(value=><option key={value}>{value}</option>)}</datalist></label>
-     <label>Endpoint format<PortalSelect value={draft.sourceType??'prometheus'} onChange={e=>{field('sourceType',e.target.value as ServiceConfig['sourceType']);setLabels('{}');}}><option value="prometheus">Prometheus metrics</option><option value="session-json">Session JSON API</option></PortalSelect></label>
+     <label>Endpoint format<PortalSelect value={draft.sourceType??'prometheus'} onChange={e=>{field('sourceType',e.target.value as ServiceConfig['sourceType']);setLabels('{}');}}><option value="auto">Auto-detect JSON / metrics</option><option value="prometheus">Prometheus metrics</option><option value="session-json">Session JSON API</option></PortalSelect></label>
      <label>Endpoint URL<input type="url" required value={draft.url} onChange={e=>field('url',e.target.value)} placeholder="https://service.internal/metrics"/></label>
-     {(draft.sourceType??'prometheus')==='prometheus'&&<><label>Metric name<input required value={draft.metric} onChange={e=>field('metric',e.target.value)} placeholder="FDSInBoundRouter_ConnectionStatus"/></label>
+     {draft.sourceType!=='session-json'&&<><label>Metric name<input required={(draft.sourceType??'prometheus')==='prometheus'} value={draft.metric} onChange={e=>field('metric',e.target.value)} placeholder="FDSInBoundRouter_ConnectionStatus"/></label>
      <small>Choose the live status metric. ConnectedDuringSession may describe an earlier connection, so verify its meaning with the service owner.</small></>}
      {draft.sourceType==='session-json'&&<p className="service-notice">Alerts only during session time: state 0 or 0.5 alerts; state 1 is connected. Outside session time: no alert.</p>}
      <details><summary>Session / metric selectors and authentication</summary><label>Selectors (JSON)<textarea value={labels} onChange={e=>{setLabels(e.target.value);setTestResult('');}} placeholder={draft.sourceType==='session-json'?'{"key":"Market","sender":"208","target":"ADX"}':'{"instance":"router-1"}'}/></label><label>Bearer credential environment reference<input value={draft.tokenEnv} onChange={e=>field('tokenEnv',e.target.value)} placeholder="SERVICE_MONITOR_TOKEN_ROUTER"/></label><small>Leave blank when authentication is not required. Enter only a dedicated environment-variable name, never the token itself. Credentials require HTTPS. Hosts must be approved in SERVICE_MONITOR_ALLOWED_HOSTS on the backend.</small></details>

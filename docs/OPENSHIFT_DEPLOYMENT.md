@@ -116,3 +116,7 @@ Keep the previous rendered manifest/digests and volume/database backups. Recreat
 ## Known boundaries
 
 Live corporate SQL/AD, SPNs, network policy behavior and the OpenShift admission controller cannot be certified in an isolated runner. Existing eight-hour portal sessions are not continuously revoked by an AD disable; disable the portal account for immediate portal revocation. Keytab rotation and centralized log/backup operation are infrastructure responsibilities. Broad reports still have volume/time bounds and require production execution-plan/load validation. Historical FIX and per-order Force Cancel submission membership remain unavailable from the existing source contracts.
+
+### Service-monitor endpoint access
+
+Populate `serviceMonitorAllowedHosts` with the exact API hostnames or IPs used by Manage Services, then include their explicit destination CIDR/port entries in `egress`. An empty list intentionally blocks new outbound service probes. Tokens, if needed, remain Secret references; this host list contains no credentials. See `SERVICE_MONITORING.md` for JSON array auto-detection, session selectors and alert rules.

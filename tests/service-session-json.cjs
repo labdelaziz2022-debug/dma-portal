@@ -11,7 +11,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
  assert.equal(value([{...sample,isSessionTime:true,state:0},{...sample,target:'OTHER',state:1,isSessionTime:true}],{target:'OTHER'}),1);
  for(const rows of [[],{},[null],[{...sample,isSessionTime:'false'}],[{...sample,isSessionTime:true,state:'0'}],[{...sample,isSessionTime:true,state:2}]])assert.throws(()=>value(rows));
  assert.throws(()=>value([sample],{sender:'missing'}));assert.throws(()=>parse('not json',{}));
+ const {EventEmitter}=require('node:events');let received,transportBody=JSON.stringify([sample]);
+ const transport={request(options,respond){received=options;const request=new EventEmitter();request.destroy=()=>request.emit('close');request.end=()=>process.nextTick(()=>{const response=new EventEmitter();response.statusCode=200;respond(response);response.emit('data',Buffer.from(transportBody));response.emit('end');request.emit('close');});return request;}};
+ const network=load('server/src/lib/serviceMetrics.ts',{'dns/promises':{lookup:async()=>[{address:'10.1.2.3',family:4}]},https:transport});
  const previous=process.env.SERVICE_MONITOR_ALLOWED_HOSTS;process.env.SERVICE_MONITOR_ALLOWED_HOSTS='session.internal';
+ const probe={url:'https://session.internal/status',metric:'OldMetricName',selectors:{},tokenEnv:''};
+ assert.equal(await network.fetchServiceMetric(probe),null,'JSON must work even on existing metric-format configurations');
+ assert.equal(received.headers.Accept,'application/json, text/plain;q=0.9');assert.equal(received.headers.Authorization,undefined);assert.equal(received.rejectUnauthorized,true);
+ transportBody=JSON.stringify([{...sample,isSessionTime:true,state:.5}]);assert.equal(await network.fetchServiceMetric({...probe,sourceType:'auto'}),.5);
  const {ServiceMonitor,serviceConfig}=load('server/src/lib/serviceMonitor.ts');
  const config={sourceType:'session-json',name:'ADX sessions',category:'Markets',url:'https://session.internal/status',metric:'',selectors:{key:'Market',sender:'208',target:'ADX'},tokenEnv:'',intervalSeconds:10,reminderSeconds:60,enabled:true,allDay:true,from:'08:00',to:'17:00',timeZone:'UTC',days:[0,1,2,3,4,5,6],sound:true,notifications:true};
  assert.equal(serviceConfig(config).sourceType,'session-json');assert.throws(()=>serviceConfig({...config,selectors:{state:'0'}}));
