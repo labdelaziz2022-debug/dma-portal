@@ -77,7 +77,52 @@ export function DataTable<T>({
   const scrollRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{try{const saved:unknown=JSON.parse(localStorage.getItem(layoutKey)??'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved)){const widths=Object.fromEntries(Object.entries(saved).filter(([,width])=>typeof width==='number'&&width>=100&&width<=600));setLayouts(current=>({...current,[layoutKey]:widths}));}}catch{/* Use natural column widths. */}},[layoutKey]);
   const widths=layouts[layoutKey]??{};
-  function resize(key:string,width:number){const next={...widths,[key]:width};setLayouts(current=>({...current,[layoutKey]:next}));try{localStorage.setItem(layoutKey,JSON.stringify(next));}catch{/* Keep this session's layout. */}}
+  function resize(key:string,width:number){const next={...widths,[key]:Math.max(100,Math.min(600,width))};setLayouts(current=>({...current,[layoutKey]:next}));try{localStorage.setItem(layoutKey,JSON.stringify(next));}catch{/* Keep this session's layout. */}}
+  function measuredWidths() {
+    const headers=scrollRef.current?.querySelectorAll<HTMLTableCellElement>('th[data-column-key]');
+    return Object.fromEntries(Array.from(headers??[]).map(header=>[header.dataset.columnKey!,Math.max(100,Math.min(600,Math.round(header.getBoundingClientRect().width)))]));
+  }
+  function commitWidths(next:Record<string,number>) {
+    setLayouts(current=>({...current,[layoutKey]:next}));
+    try{localStorage.setItem(layoutKey,JSON.stringify(next));}catch{/* Keep widths in this session. */}
+  }
+  function fitColumn(key:string) {
+    const table=scrollRef.current?.querySelector('table');if(!table)return;
+    const index=visibleColumns.findIndex(column=>column.key===key)+(selectable?1:0);
+    let width=100;
+    const context=document.createElement('canvas').getContext('2d');if(!context)return;
+    for(const row of Array.from(table.rows).slice(0,101)) {
+      const cell=row.cells[index];if(!cell||cell.colSpan!==1)continue;
+      context.font=getComputedStyle(cell).font;
+      const text=(cell.textContent??'').replace(/⋮/g,'').trim();
+      width=Math.max(width,...text.split('\n').map(line=>context.measureText(line).width+40));
+    }
+    commitWidths({...measuredWidths(),[key]:Math.min(600,Math.ceil(width))});
+  }
+  function startResize(event:React.PointerEvent<HTMLButtonElement>,key:string) {
+    if(event.button!==0)return;
+    event.preventDefault();event.stopPropagation();
+    const handle=event.currentTarget,table=handle.closest('table')!;
+    const next=measuredWidths(),start=event.clientX,initial=next[key]??180;
+    const cols=Array.from(table.querySelectorAll('colgroup col'));
+    const offset=selectable?1:0;
+    const oldLayout=table.style.tableLayout,oldWidth=table.style.width;
+    const oldCols=cols.map(col=>col.getAttribute('style'));
+    const apply=()=>{
+      visibleColumns.forEach((column,i)=>{(cols[i+offset] as HTMLElement).style.width=`${next[column.key]}px`;});
+      table.style.tableLayout='fixed';table.style.width=`${Object.values(next).reduce((sum,width)=>sum+width,selectable?44:0)}px`;
+    };
+    apply();handle.setPointerCapture(event.pointerId);handle.dataset.resizing='true';
+    const move=(moveEvent:PointerEvent)=>{next[key]=Math.max(100,Math.min(600,Math.round(initial+moveEvent.clientX-start)));apply();};
+    const finish=(finishEvent:PointerEvent)=>{
+      handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',finish);handle.removeEventListener('pointercancel',finish);handle.removeEventListener('lostpointercapture',finish);
+      delete handle.dataset.resizing;
+      table.style.tableLayout=oldLayout;table.style.width=oldWidth;
+      cols.forEach((col,i)=>{if(oldCols[i]===null)col.removeAttribute('style');else col.setAttribute('style',oldCols[i]!);});
+      if(finishEvent.type!=='pointercancel')commitWidths(next);
+    };
+    handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',finish);handle.addEventListener('pointercancel',finish);handle.addEventListener('lostpointercapture',finish);
+  }
   const preferencesKey=`${layoutKey}:preferences`;
   const viewsKey=`${layoutKey}:views`;
   useEffect(()=>{try{const value=JSON.parse(localStorage.getItem(preferencesKey)??'{}') as {hidden?:unknown;order?:unknown;density?:unknown;pinned?:unknown;filtersVisible?:unknown};setHiddenColumns(Array.isArray(value.hidden)?value.hidden.filter(item=>typeof item==='string'):[]);setColumnOrder(Array.isArray(value.order)?value.order.filter(item=>typeof item==='string'):[]);if(['compact','standard','comfortable'].includes(String(value.density)))setDensity(value.density as typeof density);if(typeof value.pinned==='boolean')setPinned(value.pinned);if(typeof value.filtersVisible==='boolean')setFiltersVisible(value.filtersVisible);}catch{/* Use the shared defaults. */}},[preferencesKey]);
@@ -144,9 +189,9 @@ export function DataTable<T>({
         {selectable&&<button type="button" className="btn btn--ghost" onClick={()=>{const allSelected=rows.length>0&&rows.every(row=>selectedIds?.has(getRowId(row)));rows.forEach(row=>{const id=getRowId(row);if(allSelected?selectedIds?.has(id):!selectedIds?.has(id))onToggleSelect?.(id);});}}>{rows.length>0&&rows.every(row=>selectedIds?.has(getRowId(row)))?'Clear page selection':'Select page'}</button>}
       </div>}
     <div ref={scrollRef} className="data-table-scroll" role="region" aria-label={caption??'Results table'} tabIndex={0} data-virtualized={virtualEnabled||undefined}>
-      <table className="data-table">
+      <table className="data-table" style={Object.keys(widths).length?{tableLayout:'fixed',width:visibleColumns.reduce((sum,column)=>sum+(widths[column.key]??180),selectable?44:0)}:undefined}>
         {caption && <caption className="sr-only">{caption}</caption>}
-        <colgroup>{selectable&&<col style={{width:44}}/>}{visibleColumns.map(column=><col key={column.key} style={widths[column.key]?{width:widths[column.key],minWidth:widths[column.key]}:undefined}/>)}</colgroup>
+        <colgroup>{selectable&&<col style={{width:44}}/>}{visibleColumns.map(column=><col key={column.key} style={Object.keys(widths).length?{width:widths[column.key]??180}:undefined}/>)}</colgroup>
         <thead>
           <tr>
             {selectable && (
@@ -157,12 +202,13 @@ export function DataTable<T>({
             {visibleColumns.map((col) => (
               <th
                 key={col.key}
+                data-column-key={col.key}
                 scope="col"
                 aria-sort={
                   sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"
                 }
                 className={col.align === "right" ? "data-table__th--right" : undefined}
-                style={widths[col.key]?{minWidth:widths[col.key]}:undefined}
+                style={{position:'relative',paddingRight:20}}
               >
                 {col.sortAccessor ? (
                   <button
@@ -178,6 +224,14 @@ export function DataTable<T>({
                 ) : (
                   col.label
                 )}
+                <button type="button" className="portal-column-resize" aria-label={`Resize ${col.label} column`} title="Drag to resize · Double-click to fit · Arrow keys to adjust" onClick={event=>event.stopPropagation()} onPointerDown={event=>startResize(event,col.key)} onDoubleClick={event=>{event.stopPropagation();fitColumn(col.key);}} onKeyDown={event=>{
+                  if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){
+                    event.preventDefault();event.stopPropagation();
+                    const current=measuredWidths();const step=event.shiftKey?50:10;
+                    commitWidths({...current,[col.key]:event.key==='Home'?100:event.key==='End'?600:Math.max(100,Math.min(600,(current[col.key]??180)+(event.key==='ArrowRight'?step:-step)))});
+                  }
+                  if(event.key==='Enter'){event.preventDefault();fitColumn(col.key);}
+                }}><span aria-hidden="true">⋮</span></button>
               </th>
             ))}
           </tr>

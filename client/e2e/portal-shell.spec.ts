@@ -339,3 +339,25 @@ test('Order lifecycle combines FIX and fills, recovers zero results and preserve
  if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`../docs/screenshots/order-lifecycle-archive-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
  if(testInfo.project.name==='mobile-chromium')expect(await page.locator('.journey-context dl').evaluate(element=>getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
 });
+
+
+test('table columns resize directly and preserve widths after reload',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='chromium','Desktop pointer and keyboard sizing.');
+ await mockOrdersWorkspace(page);
+ await page.goto('/preview/orders');
+ const handle=page.getByRole('button',{name:/^Resize .+ column$/}).first();
+ await expect(handle).toBeVisible();
+ const header=handle.locator('..');
+ await handle.focus();await page.keyboard.press('Home');
+ await expect.poll(()=>header.evaluate(element=>Math.round(element.getBoundingClientRect().width))).toBe(100);
+ await page.keyboard.press('Shift+ArrowRight');
+ await expect.poll(()=>header.evaluate(element=>Math.round(element.getBoundingClientRect().width))).toBe(150);
+ const box=(await handle.boundingBox())!;
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+ await page.mouse.down();await page.mouse.move(box.x+box.width/2+70,box.y+box.height/2,{steps:5});await page.mouse.up();
+ await expect.poll(()=>header.evaluate(element=>Math.round(element.getBoundingClientRect().width))).toBe(220);
+ await page.reload();
+ await expect.poll(()=>header.evaluate(element=>Math.round(element.getBoundingClientRect().width))).toBe(220);
+ await handle.dblclick();
+ await expect.poll(()=>header.evaluate(element=>Math.round(element.getBoundingClientRect().width))).toBeLessThan(220);
+});
