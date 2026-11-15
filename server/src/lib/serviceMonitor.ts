@@ -5,6 +5,7 @@ import { AppError, badRequest, notFound } from './errors';
 import { approvedMetricsUrl, fetchServiceMetric } from './serviceMetrics';
 export type ServiceStatus='connected'|'reconnecting'|'disconnected'|'unavailable'|'inactive'|'paused'|'checking';
 export interface ServiceConfig {
+  sourceType?:'prometheus'|'session-json';
   id:string;revision:number;name:string;category:string;url:string;metric:string;selectors:Record<string,string>;tokenEnv:string;
   intervalSeconds:number;reminderSeconds:number;enabled:boolean;allDay:boolean;from:string;to:string;timeZone:string;days:number[];sound:boolean;notifications:boolean;
 }
@@ -17,7 +18,9 @@ export function serviceConfig(raw:unknown, previous?:ServiceConfig, checkApprova
   const r=raw as Record<string,unknown>;
   const text=(key:string,max:number)=>{if(typeof r[key]!=='string'||String(r[key]).length>max)throw badRequest(`Invalid ${key}.`);return String(r[key]).trim();};
   const name=text('name',100),category=text('category',60)||'General',url=text('url',1000),metric=text('metric',200),tokenEnv=text('tokenEnv',100),from=text('from',5),to=text('to',5),timeZone=text('timeZone',100);
-  if(!name||!/^[a-zA-Z_:][a-zA-Z0-9_:]*$/.test(metric))throw badRequest('Enter a service name and valid Prometheus metric name.');
+  const sourceType=r.sourceType??'prometheus';
+  if(sourceType!=='prometheus'&&sourceType!=='session-json')throw badRequest('Choose a supported endpoint format.');
+  if(!name||(sourceType==='prometheus'&&!/^[a-zA-Z_:][a-zA-Z0-9_:]*$/.test(metric)))throw badRequest('Enter a service name and valid Prometheus metric name.');
   approvedMetricsUrl(url,checkApproval);
   if(tokenEnv&&!/^SERVICE_MONITOR_TOKEN_[A-Z0-9_]+$/.test(tokenEnv))throw badRequest('Credential reference must start SERVICE_MONITOR_TOKEN_ and contain uppercase letters, numbers or underscores.');
   if(tokenEnv&&new URL(url).protocol!=='https:')throw badRequest('Bearer credentials require HTTPS.');
@@ -27,7 +30,8 @@ export function serviceConfig(raw:unknown, previous?:ServiceConfig, checkApprova
   const integer=(key:string,min:number,max:number)=>{const n=r[key];if(typeof n!=='number'||!Number.isInteger(n)||n<min||n>max)throw badRequest(`${key} must be ${min}–${max}.`);return n;};
   if(!Array.isArray(r.days)||!r.days.length||r.days.some(n=>!Number.isInteger(n)||n<0||n>6)||new Set(r.days).size!==r.days.length)throw badRequest('Choose at least one valid monitoring day.');
   if(!r.selectors||typeof r.selectors!=='object'||Array.isArray(r.selectors)||Object.keys(r.selectors).length>12||Object.entries(r.selectors).some(([key,value])=>!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key)||typeof value!=='string'||value.length>200))throw badRequest('Metric labels must be a JSON object of label names and text values.');
-  return {id:previous?.id??randomUUID(),revision:(previous?.revision??0)+1,name,category,url,metric,tokenEnv,from,to,timeZone,intervalSeconds:integer('intervalSeconds',5,3600),reminderSeconds:integer('reminderSeconds',15,3600),enabled:r.enabled as boolean,allDay:r.allDay as boolean,sound:r.sound as boolean,notifications:r.notifications as boolean,days:r.days as number[],selectors:r.selectors as Record<string,string>};
+  if(sourceType==='session-json'&&Object.keys(r.selectors).some(key=>!['key','sender','target'].includes(key)))throw badRequest('Session selectors support key, sender and target only.');
+  return {sourceType,id:previous?.id??randomUUID(),revision:(previous?.revision??0)+1,name,category,url,metric,tokenEnv,from,to,timeZone,intervalSeconds:integer('intervalSeconds',5,3600),reminderSeconds:integer('reminderSeconds',15,3600),enabled:r.enabled as boolean,allDay:r.allDay as boolean,sound:r.sound as boolean,notifications:r.notifications as boolean,days:r.days as number[],selectors:r.selectors as Record<string,string>};
 }
 export function withinServiceHours(config:ServiceConfig, now:number):boolean {
   const parts=new Intl.DateTimeFormat('en-US',{timeZone:config.timeZone,weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now);
@@ -102,14 +106,14 @@ export class ServiceMonitor {
     const config=serviceConfig(raw);
     if(this.testing>=2)throw new AppError(429,'Two endpoint tests are already running. Try again shortly.');
     this.testing++;
-    try{const value=await this.fetchMetric(config);return {value,status:value===1?'connected':value===0?'disconnected':'reconnecting'};}
-    catch{throw new AppError(422,'Endpoint check failed: verify approved host, connectivity, TLS, credential reference and unique metric/label selection.');}
+    try{const value=await this.fetchMetric(config);return {value,status:value===null?'inactive':value===1?'connected':value===0?'disconnected':'reconnecting'};}
+    catch{throw new AppError(422,'Endpoint check failed: verify approved host, connectivity, TLS, credential reference and endpoint format and session/metric selectors.');}
     finally{this.testing--;}
   }
   private async check(config:ServiceConfig):Promise<void>{
     const inactive=!config.enabled?'paused':!withinServiceHours(config,this.now())?'inactive':null;
     let value:number|null=null,status:ServiceStatus=inactive??'unavailable',error:string|null=null;
-    if(!inactive){try{value=await this.fetchMetric(config);status=value===1?'connected':value===0?'disconnected':'reconnecting';}catch{error='Endpoint check failed or metric is missing, ambiguous or invalid.';}}
+    if(!inactive){try{value=await this.fetchMetric(config);status=value===null?'inactive':value===1?'connected':value===0?'disconnected':'reconnecting';}catch{error='Endpoint check failed or selected data is missing, ambiguous or invalid.';}}
     await this.store.update(state=>{
       if(state.services.find(item=>item.id===config.id)?.revision!==config.revision)return;
       const previous=state.runtime[config.id]??this.initial(),at=new Date(this.now()).toISOString();
@@ -118,7 +122,7 @@ export class ServiceMonitor {
       const changed=status!==previous.status;
       const unhealthy=['disconnected','reconnecting','unavailable'].includes(status);
       const incidentId=unhealthy?(changed?randomUUID():previous.incidentId??randomUUID()):null;
-      state.runtime[config.id]={status,value,checkedAtUtc:inactive?previous.checkedAtUtc:at,successfulAtUtc:value!==null?at:previous.successfulAtUtc,sinceUtc:changed?at:previous.sinceUtc,incidentId,ack:changed?null:previous.ack,error};
+      state.runtime[config.id]={status,value,checkedAtUtc:inactive?previous.checkedAtUtc:at,successfulAtUtc:!inactive&&error===null?at:previous.successfulAtUtc,sinceUtc:changed?at:previous.sinceUtc,incidentId,ack:changed?null:previous.ack,error};
       if(changed){state.events.push({id:randomUUID(),serviceId:config.id,serviceName:config.name,category:config.category,atUtc:at,status,previous:previous.status,incidentId,ack:null});state.events=state.events.slice(-2000);}
     });
   }
@@ -129,7 +133,7 @@ export class ServiceMonitor {
       if(this.jobs.size>=4)break;if(this.running.has(config.id)||(this.retryAt.get(config.id)??0)>this.now())continue;
       const inactive=!config.enabled?'paused':!withinServiceHours(config,this.now())?'inactive':null;
       if(inactive&&runtime?.status===inactive)continue;
-      if(!inactive&&runtime?.checkedAtUtc&&this.now()>=Date.parse(runtime.checkedAtUtc)&&this.now()-Date.parse(runtime.checkedAtUtc)<config.intervalSeconds*1000&&runtime.status!=='inactive'&&runtime.status!=='paused')continue;
+      if(!inactive&&runtime?.checkedAtUtc&&this.now()>=Date.parse(runtime.checkedAtUtc)&&this.now()-Date.parse(runtime.checkedAtUtc)<config.intervalSeconds*1000&&(runtime.status!=='inactive'||config.sourceType==='session-json')&&runtime.status!=='paused')continue;
       this.running.add(config.id);
       const job=this.check(config).then(()=>{this.saveErrors.delete(config.id);this.retryAt.delete(config.id);}).catch(()=>{this.saveErrors.add(config.id);this.retryAt.set(config.id,this.now()+Math.max(15,config.intervalSeconds)*1000);console.warn('Service monitoring check/state save failed.');}).finally(()=>{this.running.delete(config.id);this.jobs.delete(job);});
       this.jobs.add(job);

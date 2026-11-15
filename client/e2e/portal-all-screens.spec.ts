@@ -206,3 +206,21 @@ test('shared table toolbar searches loaded rows and fullscreen preserves column 
  await expect(panel).not.toHaveAttribute('data-table-fullscreen','true');
  await expect(page.getByRole('button',{name:'Save changes',exact:true})).toBeVisible();
 });
+
+
+test('Manage Services supports unauthenticated session JSON endpoints',async({page})=>{
+ let tested=false;
+ await page.route('**/api/screens/service-management/test',async route=>{
+  const payload=route.request().postDataJSON();expect(payload.sourceType).toBe('session-json');expect(payload.tokenEnv).toBe('');expect(payload.metric).toBe('');tested=true;
+  await route.fulfill({json:{value:null,status:'inactive'}});
+ });
+ await page.goto('/service-management');
+ await page.getByRole('button',{name:'+ Add service',exact:true}).click();
+ await page.getByRole('combobox',{name:'Endpoint format'}).selectOption('session-json');
+ await page.getByRole('textbox',{name:'Service name',exact:true}).fill('ADX session');
+ await page.getByRole('textbox',{name:'Endpoint URL',exact:true}).fill('https://session.internal/status');
+ await expect(page.getByRole('textbox',{name:'Metric name',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Test endpoint',exact:true}).click();
+ await expect(page.getByText('Outside session · no alert',{exact:true})).toBeVisible();
+ expect(tested).toBe(true);
+});

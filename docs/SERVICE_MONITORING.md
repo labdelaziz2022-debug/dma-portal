@@ -61,3 +61,21 @@ Search by name/category; filter by category and status; group cards by category.
 ## Validation
 
 Backend tests cover Prometheus selection, categories, URL/DNS/TLS guards, secret handling, dry-run tests, permissions, optimistic revisions, immediate first-check outage, reconnection/recovery, shared acknowledgement, stale checks, restart persistence, overnight schedules, bounded/fair polling and stale in-flight result rejection. Browser fixtures exercise actual API routes with synthetic readings, categories, reviewed CRUD, cards, filters, history, recovery, deep links and responsive layouts. Live corporate service endpoints, certificates, production filesystem permissions and deployment still require host validation.
+
+
+## Session JSON APIs
+
+In **Manage Services**, choose **Session JSON API** as the endpoint format. Existing services continue to use Prometheus unless changed. Supply the endpoint URL and leave the credential reference blank for an API without authentication. Its exact host must still be approved in `SERVICE_MONITOR_ALLOWED_HOSTS`; OpenShift egress must permit the destination.
+
+The response must be a JSON array. Only rows with boolean `isSessionTime: true` participate in connection alerts:
+
+| Session time | State | Result |
+| --- | --- | --- |
+| false | any | Outside session; no connection alert |
+| true | 0 | Disconnected alert |
+| true | 0.5 | Reconnecting alert |
+| true | 1 | Connected |
+
+With selectors `{}`, all sessions participate. The worst active state determines the service status: 0 before 0.5 before 1. If every selected session is outside session time, no incident remains active. `isUsingSchedule` does not override `isSessionTime`. Optional exact selectors may use `key`, `sender`, and `target`, for example `{"key":"Market","sender":"208","target":"ADX"}`. Use separate managed services when independent per-session incidents are wanted.
+
+Missing matches, empty arrays, malformed flags, unsupported active states, transport failures or invalid JSON produce a **Monitoring unavailable** incident rather than a false healthy result. These are monitoring failures, separate from the connection-alert rule. Existing time windows, acknowledgement, sound/notification settings, request bounds and refresh controls still apply. Outside-session checks also respect the configured refresh interval.

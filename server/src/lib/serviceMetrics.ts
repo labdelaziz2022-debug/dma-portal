@@ -51,9 +51,30 @@ export function metricValue(body: string, metric: string, selectors: Record<stri
   return values[0] as 0|0.5|1;
 }
 
+/** Aggregate only sessions that are currently expected to be connected.
+ * null is an observed outside-session result, never a synthetic healthy value. */
+export function sessionJsonValue(body:string,selectors:Record<string,string>):0|0.5|1|null {
+  const rows:unknown=JSON.parse(body);
+  if(!Array.isArray(rows)||rows.length>10000)throw new Error('Expected a bounded session array.');
+  let matched=0;const active:number[]=[];
+  for(const raw of rows){
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('Invalid session row.');
+    const row=raw as Record<string,unknown>;
+    if(Object.entries(selectors).some(([key,value])=>String(row[key])!==value))continue;
+    matched++;
+    if(typeof row.isSessionTime!=='boolean')throw new Error('Invalid session-time flag.');
+    if(!row.isSessionTime)continue;
+    if(typeof row.state!=='number'||![0,0.5,1].includes(row.state))throw new Error('Unsupported session state.');
+    active.push(row.state);
+  }
+  if(!matched)throw new Error('No matching sessions returned.');
+  if(!active.length)return null;
+  return active.includes(0)?0:active.includes(0.5)?0.5:1;
+}
+
 /** Resolve once, reject unsafe addresses, pin the IP and retain TLS hostname verification.
  * No redirects, cookie forwarding, proxy environment or arbitrary auth headers. */
-export async function fetchServiceMetric(config: {url:string;metric:string;selectors:Record<string,string>;tokenEnv:string}): Promise<0|0.5|1> {
+export async function fetchServiceMetric(config: {url:string;metric:string;selectors:Record<string,string>;tokenEnv:string;sourceType?:'prometheus'|'session-json'}): Promise<0|0.5|1|null> {
   const url=approvedMetricsUrl(config.url),host=url.hostname.replace(/^\[|\]$/g,'');
   let timeout:NodeJS.Timeout|undefined;
   const addresses=await Promise.race([
@@ -65,14 +86,14 @@ export async function fetchServiceMetric(config: {url:string;metric:string;selec
   if(config.tokenEnv && !token)throw new Error('Service credential is not configured.');
   return new Promise((resolve,reject)=>{
     const transport=url.protocol==='https:'?https:http;
-    const headers:Record<string,string>={Host:url.host,Accept:'text/plain','Accept-Encoding':'identity'};
+    const headers:Record<string,string>={Host:url.host,Accept:config.sourceType==='session-json'?'application/json':'text/plain','Accept-Encoding':'identity'};
     if(token)headers.Authorization=`Bearer ${token}`;
     const request=transport.request({hostname:addresses[0].address,port:url.port||undefined,path:url.pathname,method:'GET',headers,agent:false,...(url.protocol==='https:'?{servername:host,rejectUnauthorized:true}:{})},response=>{
       if(response.statusCode!==200){response.resume();request.destroy();reject(new Error('Endpoint returned an unsuccessful response.'));return;}
       const chunks:Buffer[]=[];let size=0,failed=false;
       response.on('data',(chunk:Buffer)=>{size+=chunk.length;if(size>2*1024*1024){failed=true;reject(new Error('Metrics response exceeds 2 MB.'));request.destroy();return;}chunks.push(chunk);});
       response.on('error',reject);
-      response.on('end',()=>{if(failed)return;try{resolve(metricValue(Buffer.concat(chunks).toString('utf8'),config.metric,config.selectors));}catch{reject(new Error('The selected metric is missing, ambiguous or invalid.'));}});
+      response.on('end',()=>{if(failed)return;try{const body=Buffer.concat(chunks).toString('utf8');resolve(config.sourceType==='session-json'?sessionJsonValue(body,config.selectors):metricValue(body,config.metric,config.selectors));}catch{reject(new Error('The selected metric is missing, ambiguous or invalid.'));}});
     });
     // Absolute deadline also bounds slow responses that keep sending bytes.
     const deadline=setTimeout(()=>request.destroy(new Error('Metrics request timeout.')),5000);
