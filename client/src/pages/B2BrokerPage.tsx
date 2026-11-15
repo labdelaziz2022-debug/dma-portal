@@ -1,3 +1,4 @@
+import {brokerConnectionGroups} from '../lib/brokerConnectionGroups';
 import {PortalSelect} from '../components/PortalSelect';
 import {useBrokerIdentities} from '../lib/useBrokerIdentities';
 import { SearchField } from "../components/SearchField";
@@ -120,6 +121,7 @@ export function B2BrokerPage() {
   const reference = referenceQuery.data?.data[0];
   const results = searchQuery.data?.data ?? [];
   const detail = detailQuery.data?.data[0];
+  const connectionGroups=brokerConnectionGroups(results,brokerDirectory.rows);
 
   const filteredConfig = useMemo(() => {
     if (!detail) return [];
@@ -392,7 +394,7 @@ export function B2BrokerPage() {
               <EmptyState message="No B2Broker connections match these filters." />
             ) : (
               <div className="broker-directory__list">
-                {results.map((broker) => (
+                {connectionGroups.map(group=><section className="broker-connection-group" key={group.key}><header><strong>{group.broker}</strong><span>{group.manager}</span><small>{group.connections.length} connection{group.connections.length===1?'':'s'}</small></header>{group.connections.map((broker) => (
                   <button
                     key={broker.b2bBrokerId}
                     type="button"
@@ -411,7 +413,7 @@ export function B2BrokerPage() {
                     </span>
                     <Badge tone={broker.suspended ? "warn" : "good"}>{broker.suspended ? "Suspended" : "Active"}</Badge>
                   </button>
-                ))}
+                ))}</section>)}
               </div>
             )}
           </aside>

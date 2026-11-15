@@ -7559,3 +7559,31 @@ button:focus-visible,a:focus-visible,summary:focus-visible {outline:3px solid #1
 .data-table .portal-column-resize::after {content:"";position:absolute;right:2px;top:20%;bottom:20%;width:2px;background:#c6d8cf;}
 .data-table .portal-column-resize:hover,.data-table .portal-column-resize:focus-visible,.data-table .portal-column-resize[data-resizing] {background:#e0f3e9;color:#087b52;outline:2px solid #16855d;outline-offset:-2px;}
 .data-table[style] td {overflow-wrap:anywhere;white-space:normal;}
+
+/* Navigation has one vertical scroll area and never a horizontal scrollbar. */
+.sidebar,.v2-sidebar {box-sizing:border-box;min-width:0;}
+.sidebar__groups,.v2-sidebar__groups {min-width:0;max-width:100%;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#598673 transparent;scrollbar-gutter:stable;}
+.sidebar__list,.sidebar__group,.v2-sidebar__group,.v2-sidebar__group ul {min-width:0;max-width:100%;box-sizing:border-box;}
+.sidebar__link,.v2-sidebar__link {min-width:0;max-width:100%;box-sizing:border-box;}
+.sidebar__link-text,.v2-sidebar__label {min-width:0;white-space:normal;overflow-wrap:anywhere;flex:1;}
+.sidebar__icon,.sidebar__active-mark {flex-shrink:0;}
+.sidebar__group-title,.v2-sidebar__group h2 {white-space:normal;overflow-wrap:anywhere;}
+.sidebar__groups::-webkit-scrollbar,.v2-sidebar__groups::-webkit-scrollbar,.data-table-scroll::-webkit-scrollbar {width:8px;height:10px;}
+.sidebar__groups::-webkit-scrollbar-thumb,.v2-sidebar__groups::-webkit-scrollbar-thumb {background:#598673;border:2px solid #123d2e;border-radius:8px;}
+.data-table-scroll {scrollbar-width:thin;scrollbar-color:#7a9c8b #edf4f0;scrollbar-gutter:stable;}
+.data-table-scroll::-webkit-scrollbar-thumb {background:#7a9c8b;border:2px solid #edf4f0;border-radius:8px;}
+.local-brokers-overview {display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;margin:8px 0 14px;color:#526d61;font-size:13px;}
+.local-brokers-overview strong {color:#193d30;}
+.local-brokers-readonly {padding:3px 8px;border-radius:5px;background:#edf2ef;}
+.local-brokers-overview details {margin-left:auto;position:relative;}
+.local-brokers-overview summary,.local-brokers-market-details>summary {cursor:pointer;color:#326d53;font-size:13px;}
+.local-brokers-overview details p {position:absolute;right:0;z-index:5;width:min(320px,75vw);padding:12px;background:white;border:1px solid #c9ddd2;border-radius:8px;box-shadow:0 6px 24px #173e301c;line-height:1.6;}
+.local-brokers-page .operations-filters {border:1px solid #88bba2;border-left:3px solid #16855d;border-radius:8px;background:#f3faf6;}
+.local-brokers-page .operations-filters>summary {color:#12613e;font-weight:650;min-height:44px;}
+.local-brokers-page .local-brokers-filters {grid-template-columns:minmax(210px,1.5fr) repeat(4,minmax(135px,1fr)) auto;border:0;margin:0;padding:10px;background:transparent;border-radius:0;}
+.local-brokers-market-details {margin:10px 0;}
+.broker-connection-group {min-width:0;border-bottom:1px solid #dce7e0;padding-bottom:8px;margin-bottom:10px;}
+.broker-connection-group>header {display:grid;gap:3px;padding:10px 12px;background:#edf6f0;border-radius:6px;color:#1c5139;overflow-wrap:anywhere;}
+.broker-connection-group>header span,.broker-connection-group>header small {font-size:12px;color:#526d61;}
+@media(max-width:1200px){.local-brokers-page .local-brokers-filters{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:650px){.local-brokers-page .local-brokers-filters{grid-template-columns:minmax(0,1fr);}}

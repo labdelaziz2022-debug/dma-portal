@@ -56,7 +56,7 @@
 .v2-sidebar--collapsed .v2-sidebar__brand { padding-inline: 15px; }
 .v2-sidebar--collapsed .v2-sidebar__brand-copy { display: none; }
 
-.v2-sidebar__groups { flex: 1; min-height: 0; overflow: auto; padding: 10px 8px 20px; scrollbar-width: thin; scrollbar-color: #426c59 transparent; }
+.v2-sidebar__groups { flex: 1; min-height: 0; min-width: 0; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; padding: 10px 8px 20px; scrollbar-width: thin; scrollbar-color: #426c59 transparent; }
 .v2-sidebar__group { margin-bottom: 16px; }
 .v2-sidebar__group h2 { margin: 0 8px 6px; color: #a2bcad; font-size: 12px; font-weight: 650; line-height: 18px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .v2-sidebar__group ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }

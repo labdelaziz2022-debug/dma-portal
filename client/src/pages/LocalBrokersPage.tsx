@@ -174,19 +174,11 @@ export function LocalBrokersPage() {
       <div className="operations-result-actions routing-page-links"><OperationsExport rows={filteredRows} filename="dma-localbrokers.csv" />{canEdit&&<button className="btn btn--primary" onClick={()=>setEditor({action:'create'})}>Add B2B assignment</button>}</div>
       {notice&&<p role="status" className="local-broker-success">{notice}</p>}
       {referenceQuery.error&&<ErrorBanner message="Broker choices could not be loaded. Database changes are unavailable." onRetry={()=>void referenceQuery.refetch()}/>}
-      {isAdmin&&reference&&!reference.writesEnabled&&<p className="routing-notice">Database writes are disabled on the compatibility service.</p>}
-      <p className="local-broker-help">Manage B2B-specific routing by market. Market-wide rules without a B2B broker are protected from deletion. Choose exactly one default per market. Removing or deleting the default requires a replacement. Click a row to inspect code types and hub details.</p>
-      <section className="local-brokers-summary" aria-label="Local broker summary">
-        <article><span>Market mappings</span><strong>{formatNumber(rows.length)}</strong><small>DMA.LocalBrokerMarkets</small></article>
-        <article><span>Markets</span><strong>{formatNumber(markets.length)}</strong><small>with local routing</small></article>
-        <article><span>Default routes</span><strong>{formatNumber(rows.filter((row) => row.isDefault).length)}</strong><small>DefaultForDMA</small></article>
-        <article><span>Local brokers</span><strong>{formatNumber(localBrokers.length)}</strong><small>{rows.filter((row) => row.localBrokerSuspended).length} suspended</small></article>
-      </section>
+      <div className="local-brokers-overview" aria-label="Local broker summary"><strong>{formatNumber(rows.length)} mappings</strong><span>{formatNumber(markets.length)} markets</span><span>{formatNumber(localBrokers.length)} brokers</span><span>{formatNumber(rows.filter(row=>row.isDefault).length)} defaults</span>{isAdmin&&reference&&!reference.writesEnabled&&<span className="local-brokers-readonly">Read only</span>}<details><summary>Routing rules</summary><p>Keep one default per market. Market-wide rules are protected. Replacing a default requires another route. Select a row for IDs and routing details.</p></details></div>
 
-<OperationsFilters count={filteredRows.length} active={describeActiveFilters({market:markets.find(item=>String(item.id)===marketId)?.code,local:localBrokers.find(item=>String(item.id)===localBrokerId)?.code,broker:b2bBrokerId==="unassigned"?"Not assigned":b2bBrokers.find(item=>String(item.id)===b2bBrokerId)?.code,default:defaultFilter},{market:"Market",local:"Local broker",broker:"B2B broker",default:"DMA default"})} onReset={resetFilters}>
+<OperationsFilters defaultOpen label="Search & filters" count={filteredRows.length} active={describeActiveFilters({search,market:markets.find(item=>String(item.id)===marketId)?.code,local:localBrokers.find(item=>String(item.id)===localBrokerId)?.code,broker:b2bBrokerId==="unassigned"?"Not assigned":b2bBrokers.find(item=>String(item.id)===b2bBrokerId)?.code,default:defaultFilter},{search:"Search",market:"Market",local:"Local broker",broker:"B2B broker",default:"DMA default"})} onReset={resetFilters}>
       <form className="local-brokers-filters" onSubmit={(event) => event.preventDefault()}>
         <label className="field"><span className="field__label">Search brokers or markets</span><SearchField label="Search brokers or markets" value={search} onChange={setSearch} placeholder="Code, name or broker ID"/></label>
-        <div className="local-brokers-filters__heading"><span>Lookup filters</span><strong>{filteredRows.length} mappings shown</strong></div>
         <label><span>Market</span><PortalSelect value={marketId} onChange={(event) => setMarketId(event.target.value)}><option value="">All markets</option>{markets.map((market) => <option key={market.id} value={market.id}>{market.code} · {market.name}</option>)}</PortalSelect></label>
         <label><span>Local broker</span><PortalSelect value={localBrokerId} onChange={(event) => setLocalBrokerId(event.target.value)}><option value="">All local brokers</option>{localBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.code}</option>)}</PortalSelect></label>
         <label><span>B2B broker</span><PortalSelect value={b2bBrokerId} onChange={(event) => setB2bBrokerId(event.target.value)}><option value="">All B2B brokers</option><option value="unassigned">All / not assigned</option>{b2bBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.code}</option>)}</PortalSelect></label>
@@ -200,9 +192,9 @@ export function LocalBrokersPage() {
       {lookupQuery.isPending && <LoadingSkeleton rows={8} />}
 
       {!lookupQuery.isPending && rows.length > 0 && (
-        <section className="local-brokers-market-strip" aria-label="Mappings per market">
+        <details className="local-brokers-market-details"><summary>Market breakdown</summary><section className="local-brokers-market-strip" aria-label="Mappings per market">
           {marketSummary.map((market) => <button type="button" key={market.id} className={`${String(market.id) === marketId ? "is-active" : ""}${market.defaults>1?' local-broker-default-conflict':''}`} onClick={() => setMarketId(String(market.id) === marketId ? "" : String(market.id))}><strong>{market.code}</strong><span>{market.assignments} mappings · {market.defaults} default{market.defaults>1?' · Review duplicates':''}</span></button>)}
-        </section>
+        </section></details>
       )}
 
       {!lookupQuery.isPending && rows.length === 0 && <EmptyState message="No local broker mappings were returned from DMA." />}

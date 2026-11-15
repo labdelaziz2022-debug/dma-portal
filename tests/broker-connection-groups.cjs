@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
+const {brokerConnectionGroups:group}=load('client/src/lib/brokerConnectionGroups.ts');
+const connections=['A','B','C','D','E'].map((code,i)=>({code,b2bBrokerId:String(i)}));
+const identity=(code,broker,manager)=>({code,internationalBrokerId:broker,adviserId:manager,internationalBrokerName:'Broker',adviserName:'Manager'});
+const groups=group(connections,[identity('A',1,2),identity('B',1,2),identity('C',1,3),identity('D',1,2),identity('D',1,2)]);
+assert.equal(groups.length,4);assert.deepEqual(groups.find(item=>item.connections.length===2).connections.map(item=>item.code),['A','B']);
+assert(groups.some(item=>item.connections.length===1&&item.connections[0].code==='C'));
+assert(groups.some(item=>item.connections.length===1&&item.connections[0].code==='D'));
+assert(groups.some(item=>item.connections.length===1&&item.connections[0].code==='E'));
+console.log('Passed: verified broker/manager grouping, separate managers, ambiguous identities and unmatched connections.');

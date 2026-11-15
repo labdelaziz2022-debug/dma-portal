@@ -148,3 +148,28 @@ test('V2 FIX Parser supports its message, latency and journey views',async({page
  }
  expect(failures).toEqual([]);
 });
+
+
+test('compact Local Brokers keeps filters visible and navigation scroll vertical',async({page})=>{
+ await page.setViewportSize({width:1280,height:720});
+ await page.goto('/local-brokers');
+ const filters=page.locator('.local-brokers-page .operations-filters');
+ await expect(filters).toHaveAttribute('open','');
+ await expect(page.getByRole('searchbox',{name:'Search brokers or markets'})).toBeVisible();
+ await expect(page.locator('.local-brokers-summary')).toHaveCount(0);
+ await expect(page.getByText('Read only',{exact:true})).toBeVisible();
+ const navigation=page.locator('.v2-sidebar__groups');
+ expect(await navigation.evaluate(element=>element.scrollWidth-element.clientWidth)).toBeLessThanOrEqual(1);
+ await navigation.evaluate(element=>element.scrollTop=element.scrollHeight);
+ expect(await navigation.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+});
+
+test('B2B connections share verified broker and fund-manager groups',async({page})=>{
+ await page.route('**/api/screens/broker-identities',route=>route.fulfill({json:{data:[1,2,3].map(index=>({code:`DEMO-BROKER-${index}`,internationalBrokerId:1,adviserId:index===3?3:2,internationalBrokerName:'Verified broker',adviserName:index===3?'Other fund':'Shared fund'}))}}));
+ await page.goto('/b2broker');
+ const shared=page.locator('.broker-connection-group').filter({has:page.getByText('Shared fund',{exact:true})});
+ await expect(shared.locator('.broker-directory__item')).toHaveCount(2);
+ await expect(shared).toContainText('DEMO-BROKER-1');
+ await expect(shared).toContainText('DEMO-BROKER-2');
+ await expect(page.locator('.broker-connection-group').filter({has:page.getByText('Other fund',{exact:true})}).locator('.broker-directory__item')).toHaveCount(1);
+});

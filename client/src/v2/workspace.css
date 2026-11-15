@@ -136,3 +136,14 @@ html[data-density='compact'] .v2-page .data-table :is(th,td) { padding-block: 5p
 @media (prefers-reduced-motion: reduce) {
   .v2-shell .btn { transition: none; }
 }
+
+[data-ui="v2"] .v2-page .local-brokers-page .operations-filters {border-color:#88bba2;border-left:3px solid #16855d;background:#f3faf6;padding:0;}
+[data-ui="v2"] .v2-page .local-brokers-page .local-brokers-filters {border:0;background:transparent;margin:0;}
+[data-ui="v2"] .v2-page .local-brokers-page .portal-filter-group {padding:0;border:0;background:transparent;}
+[data-ui="v2"] .v2-page .local-brokers-page .operations-filters>summary {display:flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;margin:0;list-style:none;}
+[data-ui="v2"] .v2-page .local-brokers-page .operations-filters>summary::-webkit-details-marker {display:none;}
+[data-ui="v2"] .v2-page .local-brokers-page .workspace-filter-body {padding:10px 12px;}
+[data-ui="v2"] .v2-page .local-brokers-page .local-brokers-filters:not([hidden]) {grid-template-columns:minmax(190px,1.5fr) repeat(4,minmax(105px,1fr)) auto;padding:0;}
+.local-brokers-page .portal-search-field__scope,.local-brokers-page .portal-search-field__control kbd {display:none;}
+@media(max-width:1100px){[data-ui="v2"] .v2-page .local-brokers-page .local-brokers-filters:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:650px){[data-ui="v2"] .v2-page .local-brokers-page .local-brokers-filters:not([hidden]){grid-template-columns:minmax(0,1fr);}}

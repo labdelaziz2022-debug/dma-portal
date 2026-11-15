@@ -25,8 +25,8 @@ export function ActiveFilterSummary({filters,onReset,onRemove}:{filters:readonly
  if(!filters.length)return null;
  return <div className="portal-active-filters" aria-label="Applied filters"><span>Applied</span>{filters.map((value,index)=><span className="portal-filter-value" key={`${value}:${index}`} title={value}>{value}{onRemove&&<button type="button" className="portal-filter-remove" aria-label={`Remove ${value}`} onClick={()=>onRemove(index)}>×</button>}</span>)}{onReset&&<button type="button" className="btn btn--ghost" onClick={onReset}><ActionIcon name="clear"/>Clear filters</button>}</div>;
 }
-export function OperationsFilters({children,label='Filters',count,active=[],onReset}:{children:ReactNode;label?:string;count?:number;active?:readonly string[];onReset?:()=>void}){
- const id=useId();const [open,setOpen]=useState(false);
+export function OperationsFilters({children,label='Filters',count,active=[],onReset,defaultOpen=false}:{children:ReactNode;label?:string;count?:number;active?:readonly string[];onReset?:()=>void;defaultOpen?:boolean}){
+ const id=useId();const [open,setOpen]=useState(defaultOpen);
  return <section className="portal-filter-group"><details className="operations-filters" open={open} onToggle={event=>setOpen(event.currentTarget.open)}><summary aria-controls={id} aria-expanded={open}><svg className="workspace-filter-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><strong>{label}</strong>{active.length>0&&<span className="portal-filter-count">{active.length} active</span>}{count!==undefined&&<span className="workspace-filter-results">{count.toLocaleString()} shown</span>}<small>{open?'Hide filters':'Show filters'} <span aria-hidden="true">{open?'−':'+'}</span></small></summary><div id={id} className="workspace-filter-body">{children}</div></details><ActiveFilterSummary filters={active} onReset={onReset}/></section>;
 }
 export function OperationsRecord({row,title='Selected details'}:{row:object;title?:string}){

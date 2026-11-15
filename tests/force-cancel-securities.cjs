@@ -19,5 +19,6 @@ const repo=load('server/src/db/forceCancelRepository.ts',{'./sqlServer':{ordersU
  await repo.findForceCancelOrders(12,7,false,1,null,101);
  assert.equal(parameters.Security,101);assert(query.includes('(@Security IS NULL OR s.SecurityID=@Security)'));assert.equal(parameters.ExcludedBroker,40333);
  await repo.forceCancelReference(false);assert(query.includes('s.SecurityID,codes.bloomberg'));assert(query.includes('codes.bloomberg,COUNT_BIG(*)'));
+ await repo.forceCancelReference(false,false);assert(!query.includes("os.NameE=N'Active'"));assert(!query.includes('ISNULL(ex.executedQuantity,0)<>o.Quantity'));
  console.log('Passed: available Bloomberg securities cascade by scope, exact security counts, protected broker exclusion, stale preview invalidation and parameterized SQL filtering.');
 })().catch(e=>{console.error(e);process.exitCode=1});
