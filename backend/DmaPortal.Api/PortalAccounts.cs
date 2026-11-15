@@ -10,6 +10,8 @@ namespace DmaPortal.Api;
 
 public sealed record DirectoryAccount(string Id,string Username,string DisplayName,string Role,string[] Desks,bool CanRevealNin,bool Enabled,string? Issuer,string? Subject,string? PendingIssuer,string? PendingSubject,string? PendingName,string Revision);
 public sealed record AccountEdit(string Username,string DisplayName,string Role,string[] Desks,bool CanRevealNin,bool Enabled,string Revision);
+public sealed record PortalDesk(string Id,string Name,string[] Scopes,string Revision);
+public sealed record DeskEdit(string Name,string[] Scopes,string Revision);
 public sealed record AdminLogin(string Username,string Password);
 public sealed record PasswordChange(string CurrentPassword,string NewPassword);
 public sealed record AccountSession(string Hash,DateTimeOffset Expires,string UserId="local-superadmin");
@@ -19,6 +21,8 @@ public sealed class AccountState {
     public int Failures {get;set;}
     public DateTimeOffset? LockedUntil {get;set;}
     public List<AccountSession> Sessions {get;set;}=[];
+    public List<PortalDesk> Desks {get;set;}=DefaultDesks();
+    public static List<PortalDesk> DefaultDesks()=>[new("egypt","Egypt",["egypt"],"initial"),new("saudi","Saudi",["saudi"],"initial"),new("gcc","GCC",["gcc"],"initial")];
     public List<DirectoryAccount> Users {get;set;}=[];
 }
 public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnvironment? environment=null) {
@@ -90,7 +94,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
             if(session is null)return null;
             if(session.UserId==SuperAdmin.Id)return token.StartsWith("local_",StringComparison.Ordinal)?SuperAdmin:null;
             var u=s.Users.SingleOrDefault(u=>u.Id==session.UserId&&u.Enabled&&u.Issuer==WindowsSignIn.Issuer&&u.Subject is not null);
-            return u is null?null:new PortalUser(u.Id,u.Username,u.Role,u.Desks,u.CanRevealNin,u.DisplayName);
+            return u is null?null:new PortalUser(u.Id,u.Username,u.Role,EffectiveDesks(s,u.Desks),u.CanRevealNin,u.DisplayName);
         },"","",ct);
     }
     public Task<bool> Logout(string token,CancellationToken ct,string actor="local-superadmin")=>Access(true,s=>{s.Sessions.RemoveAll(x=>x.Hash==Hash(token));return true;},actor,"accounts.logout",ct);
@@ -115,12 +119,35 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
         },user.Id,"accounts.password-change",ct);
         if(!ok)throw new ApiException(400,"Current password invalid or account temporarily locked.");
     }
-    public Task<PortalUser[]> Team(CancellationToken ct)=>Access(false,s=>s.Users.Where(u=>u.Enabled&&u.Subject is not null).Select(u=>new PortalUser(u.Id,u.Username,u.Role,u.Desks,u.CanRevealNin,u.DisplayName)).Prepend(SuperAdmin).ToArray(),"","",ct);
+    public Task<PortalUser[]> Team(CancellationToken ct)=>Access(false,s=>s.Users.Where(u=>u.Enabled&&u.Subject is not null).Select(u=>new PortalUser(u.Id,u.Username,u.Role,EffectiveDesks(s,u.Desks),u.CanRevealNin,u.DisplayName)).Prepend(SuperAdmin).ToArray(),"","",ct);
+    private static string[] EffectiveDesks(AccountState state,string[] ids)=>ids.SelectMany(id=>state.Desks.SingleOrDefault(d=>d.Id==id)?.Scopes??[]).Distinct().Order().ToArray();
+    public Task<PortalDesk[]> ListDesks(PortalUser actor,CancellationToken ct){RequireSuper(actor);return Access(false,s=>s.Desks.ToArray(),"","",ct);}
+    public Task<PortalDesk> SaveDesk(string? id,DeskEdit edit,PortalUser actor,CancellationToken ct){
+        RequireSuper(actor);
+        if(string.IsNullOrWhiteSpace(edit.Name)||edit.Name.Length>80||edit.Scopes is null||edit.Scopes.Length is <1 or >3||edit.Scopes.Any(scope=>scope is not ("egypt" or "saudi" or "gcc"))||edit.Scopes.Distinct().Count()!=edit.Scopes.Length||edit.Revision is null||edit.Revision.Length>50)throw new ApiException(400,"Provide a desk name and valid access scopes.");
+        return Access(true,s=>{
+            var old=id is null?null:s.Desks.SingleOrDefault(d=>d.Id==id)??throw new ApiException(404,"Desk not found.");
+            if(old is not null&&old.Revision!=edit.Revision)throw new ApiException(409,"Desk changed. Refresh before saving.");
+            if(s.Desks.Any(d=>d.Id!=id&&d.Name.Equals(edit.Name.Trim(),StringComparison.OrdinalIgnoreCase)))throw new ApiException(409,"Desk name already exists.");
+            if(old is null&&s.Desks.Count>=100)throw new ApiException(400,"Desk limit reached.");
+            var next=new PortalDesk(old?.Id??"desk-"+Guid.NewGuid(),edit.Name.Trim(),edit.Scopes,Guid.NewGuid().ToString());
+            if(old is not null)s.Desks.Remove(old);s.Desks.Add(next);return next;
+        },actor.Id,"accounts.desk-save",ct,id??edit.Name);
+    }
+    public Task<bool> DeleteDesk(string id,string revision,PortalUser actor,CancellationToken ct){
+        RequireSuper(actor);return Access(true,s=>{
+            var desk=s.Desks.SingleOrDefault(d=>d.Id==id)??throw new ApiException(404,"Desk not found.");
+            if(desk.Revision!=revision)throw new ApiException(409,"Desk changed. Refresh before deleting.");
+            if(s.Users.Any(u=>u.Desks.Contains(id)))throw new ApiException(409,"Reassign users from this desk before deleting it.");
+            s.Desks.Remove(desk);return true;
+        },actor.Id,"accounts.desk-delete",ct,id);
+    }
     public Task<DirectoryAccount[]> List(PortalUser actor,CancellationToken ct) {RequireSuper(actor);return Access(false,s=>s.Users.ToArray(),"","",ct);}
     public Task<DirectoryAccount> Save(string? id,AccountEdit edit,PortalUser actor,CancellationToken ct) {
         RequireSuper(actor);
-        if(string.IsNullOrWhiteSpace(edit.Username)||edit.Username.Length>200||edit.Username.Any(char.IsWhiteSpace)||string.IsNullOrWhiteSpace(edit.DisplayName)||edit.DisplayName.Length>200||edit.Role is not ("et_member" or "brokerage_support")||edit.Desks is null||edit.Desks.Length is <1 or >3||edit.Desks.Any(d=>d is not ("egypt" or "saudi" or "gcc"))||edit.Desks.Distinct().Count()!=edit.Desks.Length||edit.Revision is null||edit.Revision.Length>50)throw new ApiException(400,"Provide a name, exact AD username, role and valid desk access.");
+        if(string.IsNullOrWhiteSpace(edit.Username)||edit.Username.Length>200||edit.Username.Any(char.IsWhiteSpace)||string.IsNullOrWhiteSpace(edit.DisplayName)||edit.DisplayName.Length>200||edit.Role is not ("et_member" or "brokerage_support")||edit.Desks is null||edit.Desks.Length is <1 or >100||edit.Desks.Distinct().Count()!=edit.Desks.Length||edit.Revision is null||edit.Revision.Length>50)throw new ApiException(400,"Provide a name, exact AD username, role and valid desk access.");
         return Access(true,s=>{
+            if(edit.Desks.Any(id=>!s.Desks.Any(d=>d.Id==id)))throw new ApiException(400,"Choose desks from the current desk list.");
             var old=id is null?null:s.Users.SingleOrDefault(u=>u.Id==id)??throw new ApiException(404,"User not found.");
             if(old is not null && old.Revision!=edit.Revision)throw new ApiException(409,"User changed. Refresh before saving.");
             if(s.Users.Any(u=>u.Id!=id&&u.Username.Equals(edit.Username,StringComparison.OrdinalIgnoreCase)))throw new ApiException(409,"AD username already registered.");
@@ -149,7 +176,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
     }
     private async Task<PortalUser> ResolveIdentity(string? issuer,string? subject,string? username,string? displayName,CancellationToken ct) {
         if(string.IsNullOrEmpty(issuer)||string.IsNullOrEmpty(subject)||issuer.Length>500||subject.Length>200)throw new ApiException(403,"Directory identity is incomplete.");
-        var bound=await Access(false,s=>s.Users.SingleOrDefault(u=>u.Issuer==issuer&&u.Subject==subject),"","",ct);
+        var bound=await Access(false,s=>{var user=s.Users.SingleOrDefault(u=>u.Issuer==issuer&&u.Subject==subject);return user is null?null:user with {Desks=EffectiveDesks(s,user.Desks)};},"","",ct);
         if(bound is not null){if(!bound.Enabled)throw new ApiException(403,"Portal access is disabled.");return new(bound.Id,bound.Username,bound.Role,bound.Desks,bound.CanRevealNin,bound.DisplayName);}
         if(!string.IsNullOrEmpty(username)&&username.Length<=200) {
             await Access(true,s=>{

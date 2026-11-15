@@ -27,7 +27,7 @@ export function describeChange(path:string,method:string,body:unknown):ChangeRev
   if(path==='/api/screens/user-settings'||path==='/api/screens/service-management/test')return null;
   if(path.endsWith('/acknowledge')||/^\/api\/screens\/monitoring\/cards\/[^/]+\/mute$/.test(path))return null;
   if(/^\/api\/screens\/account-codes\/(search|export|coverage)$/.test(path))return null;
-  const action=path==='/api/screens/force-cancel/send'&&method==='POST'?'Cancel orders':method==='DELETE'||path.endsWith('/manage/delete')||/^\/api\/screens\/b2broker\/[^/]+\/manage\/[^/]+\/delete$/.test(path)?'Delete':path.endsWith('/create')||path.endsWith('/import')||(method==='POST'&&['/api/screens/tasks','/api/screens/service-management','/api/admin/users','/api/screens/access-control/client-list-groups'].includes(path))?'Insert':'Update';
+  const action=path==='/api/screens/force-cancel/send'&&method==='POST'?'Cancel orders':method==='DELETE'||path.endsWith('/manage/delete')||/^\/api\/screens\/b2broker\/[^/]+\/manage\/[^/]+\/delete$/.test(path)?'Delete':path.endsWith('/create')||path.endsWith('/import')||(method==='POST'&&['/api/screens/tasks','/api/screens/service-management','/api/admin/users','/api/admin/desks','/api/screens/access-control/client-list-groups'].includes(path))?'Insert':'Update';
   const parts=path.replace(/^\/api\/(screens\/)?/,'').split('/');
   const area=parts[0]==='router'?'Routing configuration':parts[0]==='admin'?'User administration':readable(parts[0]);
   const fields:ChangeReview['fields']=[];

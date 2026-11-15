@@ -7606,3 +7606,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible {outline:3px solid #1
 .workspace-table-panel[data-table-fullscreen] .data-table__select-col {position:sticky;left:0;z-index:3;background:#fff;width:44px;min-width:44px;}
 .workspace-table-panel[data-table-fullscreen] thead .data-table__select-col {z-index:6;}
 @media(max-width:650px){.portal-table-toolbar__title{max-width:none;flex-basis:100%;}.portal-table-search{max-width:none;}.portal-table-toolbar details>div{position:fixed;top:100px;left:12px;right:12px;max-width:calc(100vw - 24px);max-height:65vh;overflow:auto;}}
+
+.desk-administration>header {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.desk-directory {display:grid;gap:8px;margin:12px 0;}
+.desk-directory article {display:flex;align-items:center;gap:8px;border:1px solid #d6e4db;border-radius:7px;padding:8px 10px;}
+.desk-directory article>div {flex:1;min-width:0;overflow-wrap:anywhere;}
+.desk-directory small {display:block;color:#526d61;margin-top:3px;}
+.desk-administration fieldset {display:flex;flex-wrap:wrap;gap:12px;}

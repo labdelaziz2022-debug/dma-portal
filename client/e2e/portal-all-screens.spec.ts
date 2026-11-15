@@ -224,3 +224,34 @@ test('Manage Services supports unauthenticated session JSON endpoints',async({pa
  await expect(page.getByText('Outside session · no alert',{exact:true})).toBeVisible();
  expect(tested).toBe(true);
 });
+
+
+test('super administrator manages desks and user assignments use the live catalog',async({page})=>{
+ let desks=[{id:'egypt',name:'Egypt',scopes:['egypt'],revision:'one'}];
+ await page.route('**/api/admin/users',route=>route.fulfill({json:{users:[{id:'fixture-user',username:'fixture@invalid.test',displayName:'Fixture user',role:'et_member',desks:['egypt'],canRevealNin:false,enabled:true,subject:null,revision:'one'}]}}));
+ await page.route('**/api/admin/desks**',async route=>{
+  const request=route.request(),method=request.method();
+  if(method==='GET')return route.fulfill({json:{desks}});
+  if(method==='DELETE'){desks=desks.filter(desk=>desk.id==='egypt');return route.fulfill({status:204});}
+  const body=request.postDataJSON();const next={id:method==='POST'?'custom':request.url().split('/').at(-1)!,...body,revision:'two'};
+  desks=[...desks.filter(desk=>desk.id!==next.id),next];await route.fulfill({json:next});
+ });
+ await page.goto('/access-control?section=users');
+ await expect(page.getByRole('button',{name:'Delete desk Egypt',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Add desk',exact:true}).click();
+ const editor=page.getByRole('form',{name:'Desk editor'});
+ await editor.getByRole('textbox',{name:'Desk name',exact:true}).fill('Regional operations');
+ await editor.getByRole('checkbox',{name:'GCC',exact:true}).check();
+ await editor.getByRole('button',{name:'Save desk',exact:true}).click();
+ await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
+ await page.getByRole('button',{name:'Edit desk Regional operations',exact:true}).click();
+ await editor.getByRole('textbox',{name:'Desk name',exact:true}).fill('Execution desk');
+ await editor.getByRole('button',{name:'Save desk',exact:true}).click();
+ await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
+ await page.getByRole('button',{name:'Add AD user',exact:true}).click();
+ await expect(page.getByRole('checkbox',{name:'Execution desk',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.getByRole('button',{name:'Delete desk Execution desk',exact:true}).click();
+ await page.getByRole('button',{name:'Confirm delete',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Edit desk Execution desk',exact:true})).toHaveCount(0);
+});

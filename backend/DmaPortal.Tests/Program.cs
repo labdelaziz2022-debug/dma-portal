@@ -124,6 +124,27 @@ await windowsAccounts.Save(winDisabled.Id,new(winDisabled.Username,winDisabled.D
 Check(await windowsAccounts.Verify(winSession.Token,ct)==null,"Re-enable does not revive revoked sessions");
 Console.WriteLine("Passed: Windows domain/SID guards, same-origin login, approval, stable SID identity, local-admin isolation, logout and irreversible session revocation on disable.");
 
+var deskDefaults=await windowsAccounts.ListDesks(PortalAccounts.SuperAdmin,ct);
+Check(deskDefaults.Length==3,"existing desks seeded without migration");
+var customDesk=await windowsAccounts.SaveDesk(null,new("Regional operations",["egypt","gcc"],""),PortalAccounts.SuperAdmin,ct);
+await RejectAsync(()=>windowsAccounts.SaveDesk(null,new("Regional operations",["egypt"],""),PortalAccounts.SuperAdmin,ct),409);
+await RejectAsync(()=>windowsAccounts.SaveDesk(null,new("Invalid",["all"],""),PortalAccounts.SuperAdmin,ct),400);
+await RejectAsync(()=>windowsAccounts.ListDesks(winSession.User,ct),403);
+await RejectAsync(()=>windowsAccounts.SaveDesk(null,new("Unauthorized",["egypt"],""),winSession.User,ct),403);
+var deskUser=(await windowsAccounts.List(PortalAccounts.SuperAdmin,ct)).Single();
+deskUser=await windowsAccounts.Save(deskUser.Id,new(deskUser.Username,deskUser.DisplayName,deskUser.Role,[customDesk.Id],false,true,deskUser.Revision),PortalAccounts.SuperAdmin,ct);
+var deskSession=await windowsAccounts.LoginWindows(@"CORP\alice","S-1-5-21-100-200-300-1001",ct);
+Check(deskSession.User.Desks.SequenceEqual(new[]{"egypt","gcc"}),"custom desk resolves only verified scopes for gateway");
+await RejectAsync(()=>windowsAccounts.DeleteDesk(customDesk.Id,customDesk.Revision,PortalAccounts.SuperAdmin,ct),409);
+var renamedDesk=await windowsAccounts.SaveDesk(customDesk.Id,new("Operations",["egypt"],customDesk.Revision),PortalAccounts.SuperAdmin,ct);
+Check((await windowsAccounts.Verify(deskSession.Token,ct))!.Desks.SequenceEqual(new[]{"egypt"}),"desk permission reduction applies to existing sessions");
+await RejectAsync(()=>windowsAccounts.SaveDesk(customDesk.Id,new("Stale",["saudi"],customDesk.Revision),PortalAccounts.SuperAdmin,ct),409);
+await RejectAsync(()=>windowsAccounts.Save(deskUser.Id,new(deskUser.Username,deskUser.DisplayName,deskUser.Role,["missing"],false,true,deskUser.Revision),PortalAccounts.SuperAdmin,ct),400);
+await windowsAccounts.Save(deskUser.Id,new(deskUser.Username,deskUser.DisplayName,deskUser.Role,["egypt"],false,true,deskUser.Revision),PortalAccounts.SuperAdmin,ct);
+await windowsAccounts.DeleteDesk(customDesk.Id,renamedDesk.Revision,PortalAccounts.SuperAdmin,ct);
+Check(!(await windowsAccounts.ListDesks(PortalAccounts.SuperAdmin,ct)).Any(d=>d.Id==customDesk.Id),"unassigned desk deleted");
+Console.WriteLine("Passed: desk CRUD, scope validation, super-admin boundary, duplicate/stale writes, assignment protection and immediate effective-scope changes.");
+
 new LdapSettings("dc01.company.example","CORP","DC=company,DC=example").Validate();
 Check(LdapSignIn.AccountName(@"CORP\username","CORP")=="username","AD domain username parsed");
 Check(LdapSignIn.AccountName("username","CORP")=="username","short AD username parsed");

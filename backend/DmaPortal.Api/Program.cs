@@ -141,6 +141,10 @@ app.MapPost("/api/auth/admin-password",async(HttpContext context,PortalAccounts 
     var body=await context.Request.ReadFromJsonAsync<PasswordChange>(context.RequestAborted)??throw new ApiException(400,"Password change required.");
     await accounts.ChangePassword(body,PortalUser.From(context.User),context.RequestAborted);return Results.NoContent();
 }).RequireAuthorization();
+app.MapGet("/api/admin/desks",async(HttpContext context,PortalAccounts accounts)=>Results.Ok(new{desks=await accounts.ListDesks(PortalUser.From(context.User),context.RequestAborted)})).RequireAuthorization();
+app.MapPost("/api/admin/desks",async(HttpContext context,PortalAccounts accounts)=>{var body=await context.Request.ReadFromJsonAsync<DeskEdit>(context.RequestAborted)??throw new ApiException(400,"Desk required.");return Results.Ok(await accounts.SaveDesk(null,body,PortalUser.From(context.User),context.RequestAborted));}).RequireAuthorization();
+app.MapPut("/api/admin/desks/{id}",async(string id,HttpContext context,PortalAccounts accounts)=>{var body=await context.Request.ReadFromJsonAsync<DeskEdit>(context.RequestAborted)??throw new ApiException(400,"Desk required.");return Results.Ok(await accounts.SaveDesk(id,body,PortalUser.From(context.User),context.RequestAborted));}).RequireAuthorization();
+app.MapDelete("/api/admin/desks/{id}",async(string id,string revision,HttpContext context,PortalAccounts accounts)=>{await accounts.DeleteDesk(id,revision,PortalUser.From(context.User),context.RequestAborted);return Results.NoContent();}).RequireAuthorization();
 app.MapGet("/api/admin/users",async(HttpContext context,PortalAccounts accounts)=>Results.Ok(new{users=await accounts.List(PortalUser.From(context.User),context.RequestAborted)})).RequireAuthorization();
 app.MapPost("/api/admin/users",async(HttpContext context,PortalAccounts accounts)=>{
     var body=await context.Request.ReadFromJsonAsync<AccountEdit>(context.RequestAborted)??throw new ApiException(400,"User required.");return Results.Ok(await accounts.Save(null,body,PortalUser.From(context.User),context.RequestAborted));

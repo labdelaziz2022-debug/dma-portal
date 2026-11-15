@@ -92,6 +92,13 @@ try:
  assert status==200 and super_login['user']['isSuperAdmin']
  super_token=super_login['token']
  assert request('/api/auth/me',token=super_token)[1]['user']['isSuperAdmin']
+ assert request('/api/admin/desks',token=token)[0]==403
+ assert request('/api/admin/desks')[0]==401
+ assert len(request('/api/admin/desks',token=super_token)[1]['desks'])==3
+ status,desk=request('/api/admin/desks','POST',{'name':'Operations desk','scopes':['egypt'],'revision':''},super_token)
+ assert status==200
+ assert request('/api/admin/desks/'+desk['id'],'PUT',{'name':'Updated desk','scopes':['gcc'],'revision':'stale'},super_token)[0]==409
+ assert request('/api/admin/desks/'+desk['id']+'?revision='+desk['revision'],'DELETE',token=super_token)[0]==204
  new_user={'username':'alice@company.test','displayName':'Alice Test','role':'et_member','desks':['egypt'],'canRevealNin':False,'enabled':True,'revision':''}
  status,created=request('/api/admin/users','POST',new_user,super_token)
  assert status==200 and created['subject'] is None
