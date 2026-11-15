@@ -1,6 +1,6 @@
 import {PortalSelect} from './PortalSelect';
 import {ApiMonitorCardManagement} from './ApiMonitorCards';
-import {lazy,Suspense,useState} from 'react';
+import {useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {useAuth} from '../context/AuthContext';
 import {canAccessScreen} from '../lib/permissions';
@@ -8,7 +8,6 @@ import {apiRequest} from '../api/client';
 import {fetchPortalApis,savePortalApi,type PortalApi} from '../api/screens/portalApis';
 import {ActionIcon} from './ActionIcon';
 import './PortalApis.css';
-const ServiceManagement=lazy(()=>import('../pages/ServiceManagementPage').then(m=>({default:m.ServiceManagementPage})));
 const labels={'order-fix-messages':'OrderFIXMessages','rejected-orders':'RejectedOrders','rejected-orders-count':'RejectedOrders count'};
 function ReadEndpointEditor({config}:{config:PortalApi}){
  const client=useQueryClient(),[draft,setDraft]=useState(config),mutation=useMutation({retry:false,mutationFn:savePortalApi,onSuccess:async result=>{setDraft(result.data);await client.invalidateQueries({queryKey:['portal-apis']});await client.invalidateQueries({queryKey:['api-rejected-orders']});}});
@@ -29,5 +28,5 @@ function CancellationEndpoint(){
 export function PortalApiManagement(){
  const {user}=useAuth(),allowed=!!user&&(user.role==='admin'||user.isSuperAdmin),query=useQuery({queryKey:['portal-apis',user?.id],queryFn:({signal})=>fetchPortalApis(signal),enabled:allowed});
  if(!allowed)return <p>API management requires administrator access.</p>;
- return <section className="portal-api-management"><h2>APIs & integrations</h2><p>Manage read APIs, the cancellation endpoint and service metrics. Settings are stored privately in JSON with the portal’s backup handling. Actual credentials remain in server environment variables.</p><button className="btn btn--secondary" onClick={()=>void query.refetch()} disabled={query.isFetching}><ActionIcon name="refresh"/>Reload API settings</button>{query.error&&<p role="alert">{query.error.message}</p>}{query.isPending&&<p>Loading registered APIs…</p>}<div className="portal-api-grid">{query.data?.data.map(config=><ReadEndpointEditor key={config.id} config={config}/>)}</div>{user&&canAccessScreen(user.role,'orders')&&<CancellationEndpoint/>}{user&&canAccessScreen(user.role,'service-management')&&<details className="portal-api-services"><summary>Service metrics APIs · endpoints, categories and authentication</summary><Suspense fallback={<p>Loading services…</p>}><ServiceManagement embedded/></Suspense></details>}<ApiMonitorCardManagement/><p>Database-backed screens use the existing SQL configuration; they do not need separate external API URLs. Portal authentication and internal API routes retain their existing configuration and permissions.</p></section>;
+ return <section className="portal-api-management"><h2>APIs & integrations</h2><p>Manage read APIs, the cancellation endpoint and service metrics. Settings are stored privately in JSON with the portal’s backup handling. Actual credentials remain in server environment variables.</p><button className="btn btn--secondary" onClick={()=>void query.refetch()} disabled={query.isFetching}><ActionIcon name="refresh"/>Reload API settings</button>{query.error&&<p role="alert">{query.error.message}</p>}{query.isPending&&<p>Loading registered APIs…</p>}<div className="portal-api-grid">{query.data?.data.map(config=><ReadEndpointEditor key={config.id} config={config}/>)}</div>{user&&canAccessScreen(user.role,'orders')&&<CancellationEndpoint/>}<ApiMonitorCardManagement/><p>Database-backed screens use the existing SQL configuration; they do not need separate external API URLs. Portal authentication and internal API routes retain their existing configuration and permissions.</p></section>;
 }

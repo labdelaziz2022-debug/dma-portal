@@ -25,7 +25,5 @@ const assert=require('node:assert/strict'),{createHash}=require('node:crypto'),l
  assert.throws(()=>repo.brokerSection('__proto__'));assert.throws(()=>repo.brokerSection('FIXMessageTemplates'));
  for(const amount of ['-1','1e5','NaN','Infinity','1;DELETE',''])assert.throws(()=>repo.brokerValues(repo.brokerSection('limits'),{...samples.limits,maxAmount:amount}));
  assert.throws(()=>repo.brokerValues(repo.brokerSection('behavior'),{...samples.behavior,brokerId:999}));
- const review=load('client/src/lib/changeReview.ts');
- for(const operation of ['create','update','delete']){const result=review.describeChange(`/api/screens/b2broker/123/manage/limits/${operation}`,'POST',{before:{...samples.limits,b2bBrokerId:'123'},after:operation==='delete'?undefined:{...samples.limits,maxAmount:'2222'},revision:'0'.repeat(64)});assert.equal(result.action,{create:'Insert',update:'Update',delete:'Delete'}[operation]);assert(result.fields.some(f=>f.name==='b2b Broker Id'||f.value==='123'));if(operation==='delete')assert(result.fields.some(f=>f.value.includes('1234.5000')));}
- console.log('Broker configuration: section CRUD, parameterization, scope, shared FIX preservation, revisions, duplicate/lookup/precision validation, rollback and confirmation actions passed.');
+ console.log('Broker configuration: section CRUD, parameterization, scope, shared FIX preservation, revisions, duplicate/lookup/precision validation, rollback and server-side safeguards passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});

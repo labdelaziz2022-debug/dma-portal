@@ -1,15 +1,15 @@
 import { serviceAlertKind } from '../lib/serviceAlertPolicy';
 import { ApiError } from '../api/client';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { canAccessScreen } from '../lib/permissions';
-import { fetchServices, acknowledgeService, statusLabel, type ServiceSnapshot } from '../api/screens/serviceMonitoring';
-interface Value {data:ServiceSnapshot|undefined;isPending:boolean;isError:boolean;error:Error|null;refresh:()=>void;acknowledge:(id:string,incident:string)=>Promise<void>;alertsEnabled:boolean;enableAlerts:()=>Promise<void>;disableAlerts:()=>void;alertMessage:string}
+import { fetchServices, statusLabel, type ServiceSnapshot } from '../api/screens/serviceMonitoring';
+interface Value {data:ServiceSnapshot|undefined;isPending:boolean;isError:boolean;error:Error|null;refresh:()=>void;alertsEnabled:boolean;enableAlerts:()=>Promise<void>;disableAlerts:()=>void;alertMessage:string}
 const Context=createContext<Value|null>(null);
 export function ServiceMonitoringProvider({children}:{children:ReactNode}){
-  const {user}=useAuth(),navigate=useNavigate(),queryClient=useQueryClient();
+  const {user}=useAuth(),navigate=useNavigate();
   const userId=user?.id;
   const enabled=Boolean(user&&canAccessScreen(user.role,'service-monitoring'));
   const query=useQuery({queryKey:['service-monitoring',user?.id],queryFn:({signal})=>fetchServices(signal),enabled,refetchInterval:5000,refetchIntervalInBackground:true,staleTime:2000});
@@ -51,8 +51,8 @@ export function ServiceMonitoringProvider({children}:{children:ReactNode}){
     }
   },[query.data,query.isError,enabled,alertsEnabled,navigate]);
   const refresh=()=>{void query.refetch();};
-  const acknowledge=async(id:string,incident:string)=>{await acknowledgeService(id,incident);notifications.current.get(id)?.close();await queryClient.invalidateQueries({queryKey:['service-monitoring',user?.id]});};
+
   const denied=query.error instanceof ApiError&&[401,403].includes(query.error.status);
-  return <Context.Provider value={{data:enabled&&!denied?query.data:undefined,isPending:enabled&&query.isPending,isError:enabled&&query.isError,error:query.error,refresh,acknowledge,alertsEnabled,enableAlerts,disableAlerts,alertMessage}}>{children}</Context.Provider>;
+  return <Context.Provider value={{data:enabled&&!denied?query.data:undefined,isPending:enabled&&query.isPending,isError:enabled&&query.isError,error:query.error,refresh,alertsEnabled,enableAlerts,disableAlerts,alertMessage}}>{children}</Context.Provider>;
 }
 export function useServiceMonitoring(){const value=useContext(Context);if(!value)throw new Error('Service monitoring provider is required.');return value;}

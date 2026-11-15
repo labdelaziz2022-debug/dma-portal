@@ -27,13 +27,14 @@ const assert=require('node:assert/strict'),express=require('../server/node_modul
   const publicResponse=await request('service-monitoring','GET',null,'et_member');assert.equal(publicResponse.status,200);const publicBody=await publicResponse.json();assert.equal(publicBody.services[0].url,undefined);assert(!JSON.stringify(publicBody).includes(secretName));
   const managed=await(await request('service-management')).json();assert.equal(managed.services[0].url,raw.url);assert(!JSON.stringify(managed).includes('fixture-not-in-output'));
   value=0;await monitor.tick();const incident=monitor.snapshot().services[0].incidentId;assert(incident);
-  const ack=await request(`service-monitoring/${config.id}/acknowledge`,'POST',{incidentId:incident,userId:'forged',displayName:'Forged'},'et_member');assert.equal(ack.status,204);assert.equal(monitor.snapshot().services[0].ack.displayName,'Trusted Actor');assert.equal(monitor.snapshot().services[0].status,'disconnected');
+  assert.equal((await request(`service-monitoring/${config.id}/acknowledge`,'POST',{incidentId:incident},'et_member')).status,403);
+  const ack=await request(`service-monitoring/${config.id}/acknowledge`,'POST',{incidentId:incident,userId:'forged',displayName:'Forged'},'admin');assert.equal(ack.status,204);assert.equal(monitor.snapshot().services[0].ack.displayName,'Trusted Actor');assert.equal(monitor.snapshot().services[0].status,'disconnected');
   assert.equal((await request(`service-management/${config.id}`,'PUT',{...config,category:'Gateways'})).status,200);
   assert.equal((await request(`service-management/${config.id}`,'PUT',config)).status,409);
-  assert.equal((await request(`service-monitoring/${config.id}/acknowledge`,'POST',{incidentId:incident},'et_member')).status,409);
+  assert.equal((await request(`service-monitoring/${config.id}/acknowledge`,'POST',{incidentId:incident},'admin')).status,409);
   assert.equal((await request(`service-management/${config.id}`,'DELETE',{revision:config.revision})).status,409);
   assert.equal((await request(`service-management/${config.id}`,'DELETE',{revision:2})).status,204);
-  const review=load('client/src/lib/changeReview.ts');assert.equal(review.describeChange('/api/screens/service-management/test','POST',raw),null);assert.equal(review.describeChange('/api/screens/service-monitoring/x/acknowledge','POST',{}),null);assert.equal(review.describeChange('/api/screens/service-management','POST',raw).action,'Insert');assert(review.describeChange('/api/screens/service-management/x','PUT',raw));
+
  }finally{await new Promise(resolve=>server.close(resolve));await monitor.stop();await fs.rm(dir,{recursive:true,force:true});if(old===undefined)delete process.env.SERVICE_MONITOR_ALLOWED_HOSTS;else process.env.SERVICE_MONITOR_ALLOWED_HOSTS=old;if(oldSecret===undefined)delete process.env[secretName];else process.env[secretName]=oldSecret;}
- console.log('Passed: pinned approved-host fetch, TLS verification, metadata/DNS denial, private credentials, viewer/admin API boundaries, category CRUD, dry-run test, revisions, trusted acknowledgement and confirmation exemptions.');
+ console.log('Passed: pinned approved-host fetch, TLS verification, metadata/DNS denial, private credentials, viewer/admin API boundaries, category CRUD, dry-run test, revisions, trusted acknowledgement and direct mutations.');
 })().catch(error=>{console.error(error);process.exitCode=1});

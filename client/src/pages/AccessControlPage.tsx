@@ -1,6 +1,5 @@
 import {PortalSelect} from '../components/PortalSelect';
 import "../components/OperationsWorkspace.css";
-import {PortalApiManagement} from "../components/PortalApiManagement";
 import { DatabaseConnectionPanel } from "../components/DatabaseConnectionPanel";
 import { UserAdministration } from "../components/UserAdministration";
 import { useEffect, useState } from "react";
@@ -23,7 +22,7 @@ import { MonitoringAdminPanel } from "../components/MonitoringAdminPanel";
 import { ApiError } from "../api/client";
 import type { ClientListGroup, Role, RoleMatrix, ScreenKey } from "../api/types";
 import { fetchUserSettings, updateUserSettings } from "../api/screens/userSettings";
-import { useSearchParams } from "react-router-dom";
+import { Link,useSearchParams } from "react-router-dom";
 import "./AccessControlPage.css";
 import { useAuth } from "../context/AuthContext";
 import { DataTable, type ColumnDef } from "../components/DataTable";
@@ -157,7 +156,7 @@ export function AccessControlPage() {
       </nav>
       {section==='database' && user?.isSuperAdmin && <DatabaseConnectionPanel />}
       {section==='users' && user?.isSuperAdmin && <UserAdministration />}
-      {section==='apis' && <PortalApiManagement/>}
+      {section==='apis' && <Link className="btn btn--primary" to="/service-management">Open Manage Services</Link>}
       {section==='permissions' && <section className="access-panel">
       <div className="access-panel-heading"><div><h2>Screen permissions</h2><p>Choose which screens each role can open. Save to apply your changes.</p></div><label className="field"><span className="field__label">Find a screen</span><input value={screenSearch} onChange={e=>setScreenSearch(e.target.value)} placeholder="Orders, accounts, tasks…" /></label></div>
 

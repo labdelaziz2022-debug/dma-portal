@@ -4,7 +4,7 @@ Implemented screens: **Service Monitoring** (`/service-monitoring`) and administ
 
 ## One-time backend configuration
 
-The Windows compatibility backend owns HTTP polling and persistent state. It needs network/DNS/TLS access to the monitored hosts. No service URLs or example records are preloaded.
+The compatibility backend owns HTTP polling and persistent state. It needs network/DNS/TLS access to the monitored hosts. No service URLs or example records are preloaded.
 
 ```dotenv
 # Exact approved hostnames, comma separated; no wildcard domains.
@@ -19,9 +19,9 @@ The default file is `data/service-monitor.json` relative to the backend working 
 
 ## Manage services in the portal
 
-Administrators can add, edit, pause and delete services with revision/conflict protection. Saves/deletes use the existing review dialog; endpoint tests and incident acknowledgement do not require save confirmation.
+Administrators can add, edit, pause and delete services with revision/conflict protection. Changes run directly without confirmation popups. Server-side authorization, validation, revisions and audit controls remain enforced. Service Monitoring is read-only; administration and shared acknowledgement are in Manage Services.
 
-Configure name, category, HTTP(S) `/metrics` URL, exact metric name, optional JSON label selectors, check interval (5–3600 seconds), reminder interval (15–3600 seconds), selected days, IANA timezone (default Africa/Cairo), active hours or 24-hour monitoring, browser notifications and sound.
+Configure name, category, HTTP(S) endpoint URL, format, optional metric name, optional JSON label selectors, check interval (5–3600 seconds), reminder interval (15–3600 seconds), selected days, IANA timezone (default Africa/Cairo), active hours or 24-hour monitoring, browser notifications and sound.
 
 - Type a category to create it, or choose an existing category. Reassigning a service changes its category. Empty categories disappear automatically; there is no separate category database to maintain.
 - **Test endpoint** validates the endpoint and a unique matching sample, returning its value/status without saving or creating an incident. At most two tests run concurrently.
@@ -91,3 +91,16 @@ The super administrator can paste the Endpoint URL in Manage Services and choose
 Portal approvals are stored atomically in the private service-monitor state file, with actor, time and revision. They survive restart. The collapsed **Approved API endpoints** list allows the super administrator to revoke an approval. Ordinary administrators may use an approved endpoint but cannot approve/revoke destinations. The server uses only stored approvals, never approval flags supplied with a test or save request.
 
 Existing deployment host approvals continue to work. Revoking a portal approval removes that approval; it does not override a separately approved environment host. DNS pinning, blocked loopback/link-local/metadata addresses, TLS checks, redirect rejection, credential restrictions, response limits and deadlines remain enforced. OpenShift egress/firewall reachability still applies and cannot be changed by the portal. Revocation is rechecked before publishing an in-flight probe result.
+
+
+## Individual session monitors and custom translations
+
+Session arrays now produce one monitor per `(API, key, sender, target)`. Its visible name is **sender → target**, with the API name/key shown for context. The session-time flag, schedule flag, raw state, translated state/type names, raw type, sequence numbers and last-check age remain visible. An API is fetched once per interval; its sessions have independent incidents/history and stable IDs even when row order changes. Missing previously observed sessions appear unavailable rather than disappearing silently.
+
+In Manage Services: **Test endpoint → State & type names and alerts → Import observed codes**. Edit each state name and choose its behavior (connected, disconnected, reconnecting, inactive or monitoring unavailable). Type codes have editable names and do not change health. Test again and save. For example, state `4` can be called “Logged on” with connected behavior **if that matches the service's definition**. The portal does not infer enum meanings. Unmapped active states show unavailable until configured. Defaults remain state 0 disconnected, 0.5 reconnecting, 1 connected. `isSessionTime: false` suppresses connection alerts regardless of raw state or translation.
+
+State/type translations persist per API. Limits are 64 state translations, 64 type names, 500 selected sessions per API and 4,000 persisted session monitors overall; oversized or ambiguous results are rejected, not truncated. Selecting narrower key/sender/target filters avoids these limits.
+
+All API editors, including the existing FIX/rejection/cancellation/card API integrations, are located in Manage Services. The former Access Control integration entry links to that screen. Service Monitoring and its global service banner provide viewing only; service acknowledgement requires administrator access to Manage Services. Browser sound/notification preferences remain personal controls.
+
+Portal confirmation popups and the old unsaved-schedule confirmation were removed at the user's request. Inline editors, order details and data dialogs remain usable. Force Cancel still requires its existing eligible preview, exact reviewed membership, attempt/replay checks, permission checks and enabled submission gate; removing an extra browser popup does not remove these server controls.

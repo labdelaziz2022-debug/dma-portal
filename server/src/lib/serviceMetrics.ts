@@ -1,3 +1,4 @@
+import {sessionProbe,type SessionProbe,type StateTranslations} from './serviceSessions';
 import { lookup } from 'dns/promises';
 import { isIP } from 'net';
 import http from 'http';
@@ -75,7 +76,7 @@ export function sessionJsonValue(body:string,selectors:Record<string,string>):0|
 
 /** Resolve once, reject unsafe addresses, pin the IP and retain TLS hostname verification.
  * No redirects, cookie forwarding, proxy environment or arbitrary auth headers. */
-export async function fetchServiceMetric(config: {url:string;metric:string;selectors:Record<string,string>;tokenEnv:string;sourceType?:'prometheus'|'session-json'|'auto';approvedEndpoints?:readonly string[]}): Promise<0|0.5|1|null> {
+export async function fetchServiceMetric(config: {url:string;metric:string;selectors:Record<string,string>;tokenEnv:string;sourceType?:'prometheus'|'session-json'|'auto';approvedEndpoints?:readonly string[];includeSessions?:boolean;stateMappings?:StateTranslations;typeMappings?:Record<string,string>}): Promise<0|0.5|1|null|SessionProbe> {
   const url=approvedMetricsUrl(config.url,true,config.approvedEndpoints),host=url.hostname.replace(/^\[|\]$/g,'');
   let timeout:NodeJS.Timeout|undefined;
   const addresses=await Promise.race([
@@ -94,7 +95,7 @@ export async function fetchServiceMetric(config: {url:string;metric:string;selec
       const chunks:Buffer[]=[];let size=0,failed=false;
       response.on('data',(chunk:Buffer)=>{size+=chunk.length;if(size>2*1024*1024){failed=true;reject(new Error('Metrics response exceeds 2 MB.'));request.destroy();return;}chunks.push(chunk);});
       response.on('error',reject);
-      response.on('end',()=>{if(failed)return;try{const body=Buffer.concat(chunks).toString('utf8');resolve(config.sourceType==='session-json'||body.replace(/^\uFEFF/,'').trimStart().startsWith('[')?sessionJsonValue(body.replace(/^\uFEFF/,''),config.selectors):metricValue(body,config.metric,config.selectors));}catch(error){reject(error instanceof AppError?error:new Error('The selected metric is missing, ambiguous or invalid.'));}});
+      response.on('end',()=>{if(failed)return;try{const body=Buffer.concat(chunks).toString('utf8');resolve(config.sourceType==='session-json'||body.replace(/^\uFEFF/,'').trimStart().startsWith('[')?(config.includeSessions?sessionProbe(body.replace(/^\uFEFF/,''),config.selectors,config.stateMappings,config.typeMappings):sessionJsonValue(body.replace(/^\uFEFF/,''),config.selectors)):metricValue(body,config.metric,config.selectors));}catch(error){reject(error instanceof AppError?error:new Error('The selected metric is missing, ambiguous or invalid.'));}});
     });
     // Absolute deadline also bounds slow responses that keep sending bytes.
     const deadline=setTimeout(()=>request.destroy(new Error('Metrics request timeout.')),5000);

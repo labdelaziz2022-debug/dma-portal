@@ -41,7 +41,7 @@ export function ForceCancelDeliveryPanel({brokerId,marketId,hubId,securityId,ord
   return <section className="force-cancel-results force-cancel-delivery"><h2>3. Submit cancellation</h2>
     <p>Review the prepared orders before submitting.</p>
     {query.isError&&<p role="alert">{query.error.message} <button type="button" onClick={()=>void query.refetch()}>Reload API status</button></p>}
-    <div className="force-cancel-delivery-status"><span>{query.isPending?'Checking API status…':query.isError?'API status unavailable':configuration?.configured?'Internal API configured':'Internal API not configured'}</span><Link to="/access-control?section=apis">Manage in Access Control →</Link><button type="button" className="btn btn--ghost" disabled={query.isFetching||send.isPending} onClick={()=>void query.refetch()}>Reload API status</button></div>
+    <div className="force-cancel-delivery-status"><span>{query.isPending?'Checking API status…':query.isError?'API status unavailable':configuration?.configured?'Internal API configured':'Internal API not configured'}</span><Link to="/service-management">Manage API in Manage Services →</Link><button type="button" className="btn btn--ghost" disabled={query.isFetching||send.isPending} onClick={()=>void query.refetch()}>Reload API status</button></div>
     {configuration&&!configuration.postEnabled&&<p role="alert">Posting is disabled by server configuration. Copy JSON remains available.</p>}
 
     {previewVersion===consumed&&consumed>0&&<p role="alert">This preview has already been submitted or its outcome is uncertain. Check the response/API state and refresh eligible orders before a new reviewed submission.</p>}

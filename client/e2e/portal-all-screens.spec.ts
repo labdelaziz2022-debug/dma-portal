@@ -243,16 +243,13 @@ test('super administrator manages desks and user assignments use the live catalo
  await editor.getByRole('textbox',{name:'Desk name',exact:true}).fill('Regional operations');
  await editor.getByRole('checkbox',{name:'GCC',exact:true}).check();
  await editor.getByRole('button',{name:'Save desk',exact:true}).click();
- await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
  await page.getByRole('button',{name:'Edit desk Regional operations',exact:true}).click();
  await editor.getByRole('textbox',{name:'Desk name',exact:true}).fill('Execution desk');
  await editor.getByRole('button',{name:'Save desk',exact:true}).click();
- await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
  await page.getByRole('button',{name:'Add AD user',exact:true}).click();
  await expect(page.getByRole('checkbox',{name:'Execution desk',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Cancel',exact:true}).click();
  await page.getByRole('button',{name:'Delete desk Execution desk',exact:true}).click();
- await page.getByRole('button',{name:'Confirm delete',exact:true}).click();
  await expect(page.getByRole('button',{name:'Edit desk Execution desk',exact:true})).toHaveCount(0);
 });
 
@@ -271,12 +268,59 @@ test('super administrator approves and tests an API directly in Manage Services'
  await page.getByRole('textbox',{name:'Service name',exact:true}).fill('ADX sessions');
  await page.getByRole('textbox',{name:'Endpoint URL',exact:true}).fill(url);
  await page.getByRole('button',{name:'Approve this endpoint',exact:true}).click();
- await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
  await expect(page.getByText('This exact endpoint is approved. You can test and save it now.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Test endpoint',exact:true}).click();
  await expect(page.getByText('Endpoint checked · value 0.5 · Reconnecting',{exact:true})).toBeVisible();
  expect(tested).toBe(true);
  await page.getByRole('button',{name:'Save service',exact:true}).click();
- await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
  await expect.poll(()=>saved).toBe(true);
+});
+
+
+test('session state/type translations are editable only in Manage Services without confirmation popups',async({page})=>{
+ const raw=[['Client','EFGEXE','ATRLON',1],['2','InBoundRouterDMAROR','DMAROR',2],['1','InBoundRouterBrokergeROR','BrokerageROR',2],['4','InBoundRouterSSnCROR','SSnCROR',2],['3','InBoundRouterCareROR','CareROR',2]];
+ let saved=false;
+ await page.route('**/api/screens/service-management**',async route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{services:[],events:[],categories:[],approvedEndpoints:[],lastUpdatedUtc:'2026-11-15T10:00:00Z'}});
+  const body=route.request().postDataJSON();
+  if(new URL(route.request().url()).pathname.endsWith('/test')){
+   const mapped=body.stateMappings?.['4'];const status=mapped?.status??'unavailable';
+   return route.fulfill({json:{value:status==='connected'?1:null,status,sessions:raw.map(([key,sender,target,type])=>({key,sender,target,type,state:4,name:`${sender} → ${target}`,stateLabel:mapped?.label??'State 4 (unmapped)',typeLabel:body.typeMappings?.[String(type)]??`Type ${type}`,isSessionTime:true,isUsingSchedule:true,inSeqNum:2416,outSeqNum:8594,status,error:null}))}});
+  }
+  expect(body.stateMappings['4']).toEqual({label:'Logged on',status:'connected'});expect(body.typeMappings['1']).toBe('Client connection');expect(body.typeMappings['2']).toBe('Router connection');saved=true;
+  return route.fulfill({json:{...body,id:'fixture',revision:1}});
+ });
+ await page.goto('/service-management');
+ await page.getByRole('button',{name:'+ Add service',exact:true}).click();
+ await page.getByRole('combobox',{name:'Endpoint format'}).selectOption('session-json');
+ await page.getByRole('textbox',{name:'Service name',exact:true}).fill('ROR sessions');
+ await page.getByRole('textbox',{name:'Endpoint URL',exact:true}).fill('https://session.internal/status');
+ await page.getByRole('button',{name:'Test endpoint',exact:true}).click();
+ await expect(page.getByText('5 sessions · Monitoring unavailable',{exact:true})).toBeVisible();
+ await page.getByText('State & type names and alerts',{exact:true}).click();
+ await page.getByRole('button',{name:'Import observed codes',exact:true}).click();
+ await page.getByRole('textbox',{name:'State 4 name',exact:true}).fill('Logged on');
+ await page.getByRole('combobox',{name:'State 4 behavior',exact:true}).selectOption('connected');
+ await page.getByRole('textbox',{name:'Type 1 name',exact:true}).fill('Client connection');
+ await page.getByRole('textbox',{name:'Type 2 name',exact:true}).fill('Router connection');
+ await page.getByRole('button',{name:'Test endpoint',exact:true}).click();
+ await expect(page.getByText('5 sessions · Connected',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+
+ await page.getByRole('button',{name:'Save service',exact:true}).click();
+ await expect.poll(()=>saved).toBe(true);
+ await expect(page.locator('.portal-change-review')).toHaveCount(0);
+});
+
+test('Service Monitoring shows every sender-target session and is read only',async({page})=>{
+ const sessions=[['Client','EFGEXE','ATRLON',1],['2','InBoundRouterDMAROR','DMAROR',2],['1','InBoundRouterBrokergeROR','BrokerageROR',2],['4','InBoundRouterSSnCROR','SSnCROR',2],['3','InBoundRouterCareROR','CareROR',2]].map(([key,sender,target,type],index)=>({id:`session-${index}`,parentServiceId:'ROR',apiName:'ROR API',key,sender,target,type,state:4,stateLabel:'Logged on',typeLabel:type===1?'Client connection':'Router connection',name:`${sender} → ${target}`,isSessionTime:index!==4,isUsingSchedule:true,inSeqNum:2416,outSeqNum:8594,category:'Routers',status:index===4?'inactive':'connected',value:4,intervalSeconds:5,reminderSeconds:60,allDay:true,timeZone:'UTC',sound:false,notifications:false,sinceUtc:'2026-11-15T10:00:00Z',checkedAtUtc:'2026-11-15T10:00:00Z',history:[],error:null,incidentId:null,ack:null}));
+ await page.route('**/api/screens/service-monitoring',route=>route.fulfill({json:{services:sessions,events:[],categories:['Routers'],lastUpdatedUtc:'2026-11-15T10:00:00Z'}}));
+ await page.goto('/service-monitoring');
+ await expect(page.locator('.service-tile')).toHaveCount(5);
+ await expect(page.getByRole('heading',{name:'EFGEXE → ATRLON',exact:true})).toBeVisible();
+ await expect(page.locator('.service-tile').last()).toContainText('No');
+ await expect(page.locator('.service-tile').first()).toContainText('Client connection');
+ await expect(page.locator('.service-tile').first()).toContainText('2416 / 8594');
+ await expect(page.locator('.service-page').getByRole('button',{name:/^(Acknowledge|Add service|Save service)$/})).toHaveCount(0);
+ await expect(page.locator('.service-page').getByRole('link',{name:'Manage services',exact:true})).toHaveCount(0);
 });

@@ -1,6 +1,5 @@
 import { requestSignal } from "../lib/requestSignal";
 import {requestTimeoutMs} from '../lib/requestTimeout';
-import { describeChange, confirmChange } from '../lib/changeReview';
 // Thin typed fetch wrapper. All screen modules under api/screens/* funnel through
 // this so that swapping the API base URL, auth header, or error handling only
 // needs to change here.
@@ -81,18 +80,8 @@ export async function apiRequest<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const { method = "GET", params, body, signal } = options;
-  // Freeze exactly the data that is reviewed. Start the network timeout only
-  // after confirmation, so reading the review cannot time out the write.
+  // Serialize once; mutations run directly with existing abort/auth/server checks.
   const payload = body===undefined?undefined:JSON.stringify(body);
-  const originalToken=getStoredToken();
-  const originalLocation=typeof window==='undefined'?undefined:window.location.href;
-  const isCurrent=()=>originalToken===getStoredToken()&&(typeof window==='undefined'||originalLocation===window.location.href);
-  const review=describeChange(path,method,payload===undefined?undefined:JSON.parse(payload));
-  if(review&&options.reviewContext){
-    const context=describeChange(path,method,options.reviewContext);
-    if(context)review.fields.unshift(...context.fields);
-  }
-  if(review&&(!await confirmChange(review,signal,isCurrent)||!isCurrent()))throw new ApiError('Change cancelled. No request was sent.',0,null);
   const configuredTimeout = Number(import.meta.env.VITE_REQUEST_TIMEOUT_MS ?? 180000);
   const deadline = requestSignal(requestTimeoutMs(path,params,configuredTimeout,options.timeoutMs), signal);
   try {
