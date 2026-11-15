@@ -146,9 +146,21 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
       FROM DMA.ExecutedQuantities eq
       INNER JOIN FilteredOrders selectedOrder ON selectedOrder.OrderID=eq.OrderID
       GROUP BY eq.OrderID
+    ), RateInputs AS (
+      SELECT UPPER(LTRIM(RTRIM(CONVERT(nvarchar(32),shortnamee)))) COLLATE Arabic_CI_AI AS shortnamee,
+        TRY_CONVERT(decimal(28,12),DollarRate) AS DollarRate
+      FROM ${ratesView}
+    ), ValidatedRates AS (
+      SELECT shortnamee, COUNT(DISTINCT DollarRate) AS rateCount,
+        SUM(CASE WHEN DollarRate IS NULL OR DollarRate<=0 THEN CONVERT(bigint,1) ELSE CONVERT(bigint,0) END) AS invalidRateCount,
+        MIN(DollarRate) AS DollarRate
+      FROM RateInputs GROUP BY shortnamee
     ), Rates AS (
-      SELECT shortnamee, COUNT_BIG(*) AS rateCount, MIN(CONVERT(decimal(28,12),DollarRate)) AS DollarRate
-      FROM ${ratesView} GROUP BY shortnamee
+      SELECT shortnamee,rateCount,invalidRateCount,DollarRate FROM ValidatedRates
+      UNION ALL
+      -- USD/USD is exactly one; never invent a rate for another currency.
+      SELECT N'USD',1,0,CONVERT(decimal(28,12),1)
+      WHERE NOT EXISTS (SELECT 1 FROM ValidatedRates WHERE shortnamee=N'USD')
     )
     SELECT TOP (50001)
       o.RequestAccountCode AS accountCode,b.Code AS rawB2BrokerCode, etBroker.internationalBrokerId,etBroker.adviserId,etBroker.internationalBrokerName,etBroker.adviserName,etClient.clientName,
@@ -159,7 +171,7 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
       codes.bloomberg AS bloomberg,
       c.ISOCode AS currencyCode,
       cr.DollarRate AS dollarRate,
-      cr.rateCount AS rateCount,
+      cr.rateCount AS rateCount,cr.invalidRateCount AS invalidRateCount,
       SUM(CONVERT(decimal(38, 6), eq.CummulativeQuantity)) AS quantity,
       SUM(CONVERT(decimal(38, 6), eq.CummulativeAmount)) AS totalAmountLocalCurrency,
       SUM(CONVERT(decimal(38, 6), eq.CummulativeAmount) / NULLIF(cr.DollarRate, 0)) AS totalAmountUSD
@@ -171,7 +183,7 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
     INNER JOIN ${liveReferenceDb}.DMA.B2BBrokers b ON b.B2BBrokerID = o.B2BBrokerID
     INNER JOIN ${liveReferenceDb}.DMA._OrderSide side ON side._OrderSideID = o.OrderSideID
     INNER JOIN ${liveReferenceDb}.DMA.Currencies c ON c.CurrencyID = o.CurrencyID
-    LEFT JOIN Rates cr ON cr.shortnamee = c.ISOCode COLLATE Arabic_CI_AI
+    LEFT JOIN Rates cr ON cr.shortnamee = UPPER(LTRIM(RTRIM(c.ISOCode))) COLLATE Arabic_CI_AI
     OUTER APPLY (
       SELECT MAX(sc.Value) AS bloomberg
       FROM ${liveReferenceDb}.DMA.SecurityCodes sc
@@ -182,20 +194,30 @@ async function findTradeAnalysisChunk(filters: AnalysisSqlFilters): Promise<SqlA
     ${clientIdentityApply('o.RequestAccountCode','s.MarketID',liveReferenceDb)}
     WHERE ${predicates.join('\n      AND ')}
     GROUP BY
-      o.RequestAccountCode,etBroker.internationalBrokerId,etBroker.adviserId,etBroker.internationalBrokerName,etBroker.adviserName,etClient.clientName,b.Code, b.B2BBrokerID, s.SecurityID, s.MarketID, side.NameE, codes.bloomberg, c.ISOCode, cr.DollarRate, cr.rateCount
+      o.RequestAccountCode,etBroker.internationalBrokerId,etBroker.adviserId,etBroker.internationalBrokerName,etBroker.adviserName,etClient.clientName,b.Code, b.B2BBrokerID, s.SecurityID, s.MarketID, side.NameE, codes.bloomberg, c.ISOCode, cr.DollarRate, cr.rateCount,cr.invalidRateCount
     HAVING SUM(eq.CummulativeAmount) > 0
     OPTION (RECOMPILE)
   `);
 
   if(result.recordset.length>50000)throw new AppError(422,'More than 50,000 client/broker/security flow groups. Narrow the dates, market or broker before viewing/exporting. No partial totals were returned.');
+  const invalidRates=new Map<string,string>();
+  for(const row of result.recordset){
+    const count=numberValue(row.rateCount),rate=numberValue(row.dollarRate);
+    const currency=textValue(row.currencyCode).toUpperCase();
+    const label=/^[A-Z0-9_-]{1,12}$/.test(currency)?currency:'unknown currency';
+    if(count!==1||rate<=0||numberValue(row.invalidRateCount)>0||row.totalAmountUSD==null||!Number.isFinite(Number(row.totalAmountUSD))){
+      invalidRates.set(label,count>1?'conflicting rates':count===0?'missing rate':'invalid rate or conversion');
+    }
+  }
+  if(invalidRates.size){
+    const details=[...invalidRates].slice(0,8).map(([currency,reason])=>`${currency}: ${reason}`).join('; ');
+    throw new AppError(503,`Trade Analysis USD turnover cannot be calculated (${details}). Correct the currency rates reporting view; no substitute FX rates or partial totals were used.`);
+  }
   let rows = result.recordset.map((row): SqlAnalysisRow => {
     const marketId = numberValue(row.marketId);
     const market = markets.find((item) => item.marketId === marketId);
     const currencyCode = textValue(row.currencyCode);
     const dollarRate = numberValue(row.dollarRate);
-    if (numberValue(row.rateCount) !== 1 || dollarRate <= 0 || row.totalAmountUSD == null || !Number.isFinite(Number(row.totalAmountUSD))) {
-      throw new AppError(503, 'Trade Analysis SQL currency rates are missing, duplicated or invalid for the selected turnover.');
-    }
     const totalAmountLocalCurrency = numberValue(row.totalAmountLocalCurrency);
     const rawB2BrokerCode = textValue(row.rawB2BrokerCode, '—');
     return {
