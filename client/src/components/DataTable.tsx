@@ -14,6 +14,7 @@ export interface ColumnDef<T> {
   align?: "left" | "right";
   monospace?: boolean;
   filter?: ReactNode;
+  pin?: "right";
   exportAccessor?: (row:T)=>string|number|null|undefined;
 }
 
@@ -59,6 +60,24 @@ export function DataTable<T>({
   embedded=false,
   rowClassName,
 }: DataTableProps<T>) {
+  const panelRef=useRef<HTMLDivElement>(null);
+  const fullscreenButton=useRef<HTMLButtonElement>(null);
+  const restoreFullscreenFocus=useRef(true);
+  const [fullscreen,setFullscreen]=useState(false);
+  const [fullscreenError,setFullscreenError]=useState('');
+  const [tableSearch,setTableSearch]=useState('');
+  const [searchColumn,setSearchColumn]=useState('');
+  useEffect(()=>{
+    let wasActive=false;
+    const changed=()=>{const active=document.fullscreenElement===panelRef.current;setFullscreen(active);if(wasActive&&!active&&restoreFullscreenFocus.current)fullscreenButton.current?.focus();wasActive=active;};
+    document.addEventListener('fullscreenchange',changed);
+    return()=>document.removeEventListener('fullscreenchange',changed);
+  },[]);
+  async function toggleFullscreen(){
+    setFullscreenError('');restoreFullscreenFocus.current=true;
+    try{if(document.fullscreenElement===panelRef.current)await document.exitFullscreen();else await panelRef.current?.requestFullscreen();}
+    catch{setFullscreenError('Fullscreen is unavailable in this browser.');}
+  }
   const [localSortKey, setSortKey] = useState<string | null>(null);
   const [localSortDir, setSortDir] = useState<SortDir>("asc");
   const sortKey = sorting?.key ?? localSortKey;
@@ -134,7 +153,23 @@ export function DataTable<T>({
   const orderedColumns=useMemo(()=>{const rank=new Map(columnOrder.map((key,index)=>[key,index]));return [...columns].sort((a,b)=>(rank.get(a.key)??9999)-(rank.get(b.key)??9999));},[columns,columnOrder]);
   const visibleColumns=orderedColumns.filter(column=>!hiddenColumns.includes(column.key));
   function moveColumn(key:string,direction:-1|1){const order=orderedColumns.map(column=>column.key),index=order.indexOf(key),target=index+direction;if(target<0||target>=order.length)return;[order[index],order[target]]=[order[target],order[index]];savePreferences(hiddenColumns,order);}
-  function exportRows(scope:'loaded'|'selected'){const source=scope==='selected'?rows.filter(row=>selectedIds?.has(getRowId(row))):rows;const body=[visibleColumns.map(column=>escapeCsvCell(column.label)).join(','),...source.map(row=>visibleColumns.map(column=>{const value=column.exportAccessor?.(row)??column.sortAccessor?.(row);if(value!==undefined&&value!==null)return escapeCsvCell(value);const rendered=column.render(row);return escapeCsvCell(typeof rendered==='string'||typeof rendered==='number'?rendered:'');}).join(','))].join('\r\n');downloadCsv(`${(caption??'results').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${scope}-${Date.now()}.csv`,body);}
+  function searchableValue(column:ColumnDef<T>,row:T){
+    const value=column.exportAccessor?.(row)??column.sortAccessor?.(row)??column.render(row);
+    return typeof value==='string'||typeof value==='number'?String(value):'';
+  }
+  const searchedRows=useMemo(()=>{
+    const needle=tableSearch.trim().toLocaleLowerCase();if(!needle)return rows;
+    const targets=searchColumn?columns.filter(column=>column.key===searchColumn):columns;
+    return rows.filter(row=>targets.some(column=>searchableValue(column,row).toLocaleLowerCase().includes(needle)));
+  // Render functions may return React elements; only explicit accessors or plain values are searched.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[rows,columns,tableSearch,searchColumn]);
+  function pinClass(column:ColumnDef<T>,index:number){
+    if(column.pin==='right'||/^(actions?|manage|edit)$/i.test(column.key))return 'portal-cell-pinned-right';
+    if((pinned||fullscreen)&&index===0)return 'portal-cell-pinned-left';
+    return '';
+  }
+  function exportRows(scope:'loaded'|'selected'){const source=scope==='selected'?searchedRows.filter(row=>selectedIds?.has(getRowId(row))):searchedRows;const body=[visibleColumns.map(column=>escapeCsvCell(column.label)).join(','),...source.map(row=>visibleColumns.map(column=>{const value=column.exportAccessor?.(row)??column.sortAccessor?.(row);if(value!==undefined&&value!==null)return escapeCsvCell(value);const rendered=column.render(row);return escapeCsvCell(typeof rendered==='string'||typeof rendered==='number'?rendered:'');}).join(','))].join('\r\n');downloadCsv(`${(caption??'results').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${scope}-${Date.now()}.csv`,body);}
   const tableColumns=useMemo(()=>{
     const helper=createColumnHelper<T>();
     return columns.map(column=>helper.accessor((row:T)=>column.sortAccessor?.(row)??'',{id:column.key,header:column.label,enableSorting:Boolean(column.sortAccessor)}));
@@ -143,7 +178,7 @@ export function DataTable<T>({
   // TanStack returns mutable table helpers by design; state and rendering stay inside this component.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table=useReactTable({
-    data:rows,
+    data:searchedRows,
     columns:tableColumns,
     state:{sorting:onSortChange?[]:tableSorting},
     getCoreRowModel:getCoreRowModel(),
@@ -179,15 +214,24 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={`workspace-table-panel workspace-table-panel--${density}${pinned ? " workspace-table-panel--pinned" : ""}${embedded ? " workspace-table-panel--embedded" : ""}`}>
-      {!embedded&&<div className="workspace-table-toolbar"><strong>{caption??'Results'}</strong><div><span aria-live="polite">{rows.length.toLocaleString()} rows shown</span>{sortKey&&<span>Sorted by {columns.find(column=>column.key===sortKey)?.label??sortKey} · {sortDir==='asc'?'ascending':'descending'} · {onSortChange?'All matching results':'Loaded rows'}</span>}{selectable&&<span>{rows.filter(row=>selectedIds?.has(getRowId(row))).length} selected</span>}</div></div>}
-      {!embedded&&<div className="portal-table-tools">
-        {hasColumnFilters&&<button type="button" className="btn btn--ghost" aria-pressed={filtersVisible} onClick={()=>savePreferences(hiddenColumns,columnOrder,density,pinned,!filtersVisible)}>{filtersVisible?'Hide column filters':'Column filters'}</button>}
-        <button type="button" className="btn btn--ghost" aria-pressed={pinned} onClick={()=>savePreferences(hiddenColumns,columnOrder,density,!pinned,filtersVisible)}>Pin first column</button>
-        <details className="portal-column-widths portal-table-customize"><summary className="btn btn--ghost">Customize table</summary><div><label>Row density<select value={density} onChange={event=>savePreferences(hiddenColumns,columnOrder,event.target.value as typeof density)}><option value="compact">Compact</option><option value="standard">Standard</option><option value="comfortable">Comfortable</option></select></label><div className="portal-table-view-save"><input aria-label="Table view name" value={viewName} onChange={event=>setViewName(event.target.value)} placeholder="View name" maxLength={40}/><button type="button" disabled={!viewName.trim()} onClick={saveCurrentView}>Save view</button></div>{savedTableViews.length>0&&<div className="portal-table-views" aria-label="Saved table views">{savedTableViews.map(view=><span key={view.name}><button type="button" onClick={()=>applyView(view)}>{view.name}</button><button type="button" aria-label={`Delete ${view.name} view`} onClick={()=>persistViews(savedTableViews.filter(item=>item.name!==view.name))}>×</button></span>)}</div>}{orderedColumns.map((column,index)=><section key={column.key}><label><input type="checkbox" checked={!hiddenColumns.includes(column.key)} disabled={!hiddenColumns.includes(column.key)&&visibleColumns.length===1} onChange={event=>savePreferences(event.target.checked?hiddenColumns.filter(key=>key!==column.key):[...hiddenColumns,column.key],columnOrder)}/><span>{column.label}</span></label><button type="button" aria-label={`Move ${column.label} left`} disabled={!index} onClick={()=>moveColumn(column.key,-1)}>←</button><button type="button" aria-label={`Move ${column.label} right`} disabled={index===orderedColumns.length-1} onClick={()=>moveColumn(column.key,1)}>→</button><input type="range" aria-label={`${column.label} width`} min={100} max={600} step={10} value={widths[column.key]??180} onChange={event=>resize(column.key,Number(event.target.value))}/></section>)}<button type="button" className="btn btn--secondary" onClick={()=>{setLayouts(current=>({...current,[layoutKey]:{}}));savePreferences([],[],'standard',false,true);try{localStorage.removeItem(layoutKey);}catch{/* Reset session state. */}}}>Reset table</button></div></details>
-        <details className="portal-table-export"><summary className="btn btn--ghost">Export</summary><div><button type="button" onClick={()=>exportRows('loaded')}>Loaded rows · visible columns</button>{selectable&&<button type="button" disabled={!selectedIds?.size} onClick={()=>exportRows('selected')}>Selected rows · visible columns</button>}{onExportAll&&<button type="button" onClick={()=>void onExportAll(visibleColumns.map(column=>column.key))}>All filtered data · visible columns</button>}</div></details>
-        {selectable&&<button type="button" className="btn btn--ghost" onClick={()=>{const allSelected=rows.length>0&&rows.every(row=>selectedIds?.has(getRowId(row)));rows.forEach(row=>{const id=getRowId(row);if(allSelected?selectedIds?.has(id):!selectedIds?.has(id))onToggleSelect?.(id);});}}>{rows.length>0&&rows.every(row=>selectedIds?.has(getRowId(row)))?'Clear page selection':'Select page'}</button>}
-      </div>}
+    <div ref={panelRef} onClickCapture={event=>{
+      // Editors and confirmations belong to the surrounding screen. Leave the
+      // browser's fullscreen layer so existing action workflows remain visible.
+      if(fullscreen&&(event.target as HTMLElement).closest('td.portal-cell-pinned-right button,td.portal-cell-pinned-right a')){
+        restoreFullscreenFocus.current=false;void document.exitFullscreen().catch(()=>setFullscreenError('Exit fullscreen to continue this action.'));
+      }
+    }} data-table-fullscreen={fullscreen||undefined} style={{'--table-selection-offset':selectable?'44px':'0px'} as React.CSSProperties} className={`workspace-table-panel workspace-table-panel--${density}${pinned ? " workspace-table-panel--pinned" : ""}${embedded ? " workspace-table-panel--embedded" : ""}`}>
+      <div className="portal-table-toolbar" role="group" aria-label={`${caption??'Results'} table controls`}>
+        <strong className="portal-table-toolbar__title">{caption??'Results'}</strong>
+        <span className="portal-table-toolbar__count" aria-live="polite">{searchedRows.length.toLocaleString()} / {rows.length.toLocaleString()} loaded</span>
+        <input className="portal-table-search" type="search" aria-label={`Find in ${caption??'results'} loaded rows`} placeholder="Find in loaded rows…" value={tableSearch} onChange={event=>setTableSearch(event.target.value)}/>
+        <details className="portal-table-filter-menu"><summary className="btn btn--ghost">Filters{searchColumn?' · 1':''}</summary><div><label>Search column<select aria-label="Search loaded rows by column" value={searchColumn} onChange={event=>setSearchColumn(event.target.value)}><option value="">All columns</option>{columns.map(column=><option key={column.key} value={column.key}>{column.label}</option>)}</select></label>{hasColumnFilters&&<button type="button" className="btn btn--ghost" aria-pressed={filtersVisible} onClick={()=>savePreferences(hiddenColumns,columnOrder,density,pinned,!filtersVisible)}>{filtersVisible?'Hide column filters':'Show column filters'}</button>}<button type="button" className="btn btn--ghost" onClick={()=>{setSearchColumn('');setTableSearch('');}}>Clear table search</button><small>Searches loaded rows. Use screen filters to query all data.</small></div></details>
+        <details className="portal-column-widths portal-table-customize"><summary className="btn btn--ghost">Columns</summary><div><button type="button" className="btn btn--ghost" aria-pressed={pinned} onClick={()=>savePreferences(hiddenColumns,columnOrder,density,!pinned,filtersVisible)}>Pin first column</button><label>Row density<select value={density} onChange={event=>savePreferences(hiddenColumns,columnOrder,event.target.value as typeof density)}><option value="compact">Compact</option><option value="standard">Standard</option><option value="comfortable">Comfortable</option></select></label><div className="portal-table-view-save"><input aria-label="Table view name" value={viewName} onChange={event=>setViewName(event.target.value)} placeholder="View name" maxLength={40}/><button type="button" disabled={!viewName.trim()} onClick={saveCurrentView}>Save view</button></div>{savedTableViews.length>0&&<div className="portal-table-views" aria-label="Saved table views">{savedTableViews.map(view=><span key={view.name}><button type="button" onClick={()=>applyView(view)}>{view.name}</button><button type="button" aria-label={`Delete ${view.name} view`} onClick={()=>persistViews(savedTableViews.filter(item=>item.name!==view.name))}>×</button></span>)}</div>}{orderedColumns.map((column,index)=><section key={column.key}><label><input type="checkbox" checked={!hiddenColumns.includes(column.key)} disabled={!hiddenColumns.includes(column.key)&&visibleColumns.length===1} onChange={event=>savePreferences(event.target.checked?hiddenColumns.filter(key=>key!==column.key):[...hiddenColumns,column.key],columnOrder)}/><span>{column.label}</span></label><button type="button" aria-label={`Move ${column.label} left`} disabled={!index} onClick={()=>moveColumn(column.key,-1)}>←</button><button type="button" aria-label={`Move ${column.label} right`} disabled={index===orderedColumns.length-1} onClick={()=>moveColumn(column.key,1)}>→</button><input type="range" aria-label={`${column.label} width`} min={100} max={600} step={10} value={widths[column.key]??180} onChange={event=>resize(column.key,Number(event.target.value))}/></section>)}<button type="button" className="btn btn--secondary" onClick={()=>{setLayouts(current=>({...current,[layoutKey]:{}}));savePreferences([],[],'standard',false,true);try{localStorage.removeItem(layoutKey);}catch{/* Reset session state. */}}}>Reset table</button></div></details>
+        <details className="portal-table-export"><summary className="btn btn--ghost">Export</summary><div><button type="button" onClick={()=>exportRows('loaded')}>Loaded rows · visible columns</button>{selectable&&<button type="button" disabled={!selectedIds?.size} onClick={()=>exportRows('selected')}>Selected rows · visible columns</button>}{onExportAll&&<button type="button" onClick={()=>void onExportAll(visibleColumns.map(column=>column.key))}>All screen-filtered data · visible columns</button>}</div></details>
+        {selectable&&<button type="button" className="btn btn--ghost" onClick={()=>{const allSelected=searchedRows.length>0&&searchedRows.every(row=>selectedIds?.has(getRowId(row)));searchedRows.forEach(row=>{const id=getRowId(row);if(allSelected?selectedIds?.has(id):!selectedIds?.has(id))onToggleSelect?.(id);});}}>{searchedRows.length>0&&searchedRows.every(row=>selectedIds?.has(getRowId(row)))?'Clear page selection':'Select page'}</button>}
+        <button ref={fullscreenButton} type="button" className="btn btn--secondary" aria-pressed={fullscreen} onClick={()=>void toggleFullscreen()}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>
+      </div>
+      {(sortKey||selectedIds?.size||fullscreenError)&&<div className="portal-table-context">{sortKey&&<span>Sorted by {columns.find(column=>column.key===sortKey)?.label} · {sortDir==='asc'?'ascending':'descending'} · {onSortChange?'All matching results':'Loaded rows'}</span>}{Boolean(selectedIds?.size)&&<span>{selectedIds?.size} selected</span>}{fullscreenError&&<span role="status">{fullscreenError}</span>}</div>}
     <div ref={scrollRef} className="data-table-scroll" role="region" aria-label={caption??'Results table'} tabIndex={0} data-virtualized={virtualEnabled||undefined}>
       <table className="data-table" style={Object.keys(widths).length?{tableLayout:'fixed',width:visibleColumns.reduce((sum,column)=>sum+(widths[column.key]??180),selectable?44:0)}:undefined}>
         {caption && <caption className="sr-only">{caption}</caption>}
@@ -199,7 +243,7 @@ export function DataTable<T>({
                 <span className="sr-only">Select</span>
               </th>
             )}
-            {visibleColumns.map((col) => (
+            {visibleColumns.map((col,columnIndex) => (
               <th
                 key={col.key}
                 data-column-key={col.key}
@@ -207,8 +251,8 @@ export function DataTable<T>({
                 aria-sort={
                   sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"
                 }
-                className={col.align === "right" ? "data-table__th--right" : undefined}
-                style={{position:'relative',paddingRight:20}}
+                className={[col.align === "right" ? "data-table__th--right" : "",pinClass(col,columnIndex)].filter(Boolean).join(" ")}
+                style={{position:pinClass(col,columnIndex)?'sticky':'relative',paddingRight:20}}
               >
                 {col.sortAccessor ? (
                   <button
@@ -238,10 +282,10 @@ export function DataTable<T>({
           {hasColumnFilters && (
             <tr className="data-table__filter-row" hidden={!filtersVisible}>
               {selectable && <th className="data-table__select-col" scope="col" />}
-              {visibleColumns.map((col) => (
+              {visibleColumns.map((col,columnIndex) => (
                 <th
                   key={col.key}
-                  className={col.align === "right" ? "data-table__th--right" : undefined}
+                  className={[col.align === "right" ? "data-table__th--right" : "",pinClass(col,columnIndex)].filter(Boolean).join(" ")}
                 >
                   {col.filter}
                 </th>
@@ -250,7 +294,7 @@ export function DataTable<T>({
           )}
         </thead>
         <tbody>
-          {rows.length===0&&<tr><td colSpan={visibleColumns.length+(selectable?1:0)}><div className="portal-table-empty" role="status"><strong>No matching rows</strong><span>Adjust the search or clear a filter. Your controls remain available above.</span></div></td></tr>}
+          {searchedRows.length===0&&<tr><td colSpan={visibleColumns.length+(selectable?1:0)}><div className="portal-table-empty" role="status"><strong>No matching rows</strong><span>Adjust the search or clear a filter. Your controls remain available above.</span></div></td></tr>}
           {paddingTop>0&&<tr aria-hidden="true" className="data-table__virtual-space"><td colSpan={visibleColumns.length+(selectable?1:0)} style={{height:paddingTop}}/></tr>}
           {renderedRows.map(({row:tableRow}) => {
             const row=tableRow.original;
@@ -285,12 +329,13 @@ export function DataTable<T>({
                       />
                     </td>
                   )}
-                  {visibleColumns.map((col) => (
+                  {visibleColumns.map((col,columnIndex) => (
                     <td
                       key={col.key}
                       className={[
                         col.align === "right" ? "data-table__td--right" : "",
                         col.monospace ? "mono" : "",
+                        pinClass(col,columnIndex),
                       ]
                         .filter(Boolean)
                         .join(" ")}

@@ -7587,3 +7587,22 @@ button:focus-visible,a:focus-visible,summary:focus-visible {outline:3px solid #1
 .broker-connection-group>header span,.broker-connection-group>header small {font-size:12px;color:#526d61;}
 @media(max-width:1200px){.local-brokers-page .local-brokers-filters{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:650px){.local-brokers-page .local-brokers-filters{grid-template-columns:minmax(0,1fr);}}
+
+.portal-table-toolbar {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid #dce7e0;background:#fff;}
+.portal-table-toolbar__title {font-size:13px;max-width:240px;overflow-wrap:anywhere;}
+.portal-table-toolbar__count {color:#647d70;font-size:12px;white-space:nowrap;}
+.portal-table-search {flex:1 1 180px;min-width:120px;max-width:320px;min-height:34px;border:1px solid #bfd4c8;border-radius:7px;padding:6px 10px;font:inherit;font-size:13px;}
+.portal-table-toolbar>.btn,.portal-table-toolbar summary.btn {min-height:34px;padding:6px 9px;font-size:12px;}
+.portal-table-toolbar details {position:relative;}
+.portal-table-filter-menu>div {position:absolute;right:0;top:100%;z-index:20;display:grid;gap:10px;width:min(280px,80vw);padding:14px;border:1px solid #c9ddd2;border-radius:8px;background:#fff;box-shadow:0 8px 24px #173e3020;}
+.portal-table-filter-menu label {display:grid;gap:6px;font-size:13px;}
+.portal-table-filter-menu small {color:#526d61;font-size:12px;line-height:1.5;}
+.portal-table-context {display:flex;gap:16px;flex-wrap:wrap;padding:4px 10px;color:#526d61;font-size:12px;}
+.data-table .portal-cell-pinned-left {position:sticky;left:var(--table-selection-offset,0px);z-index:2;background:#fff;box-shadow:1px 0 #c9ddd2;}
+.data-table .portal-cell-pinned-right {position:sticky;right:0;z-index:2;background:#fff;box-shadow:-1px 0 #c9ddd2;}
+.data-table thead .portal-cell-pinned-left,.data-table thead .portal-cell-pinned-right {z-index:5;background:#f1f7f3;}
+.workspace-table-panel[data-table-fullscreen] {display:flex;flex-direction:column;box-sizing:border-box;width:100vw;height:100dvh;padding:12px;background:#f5f9f6;overflow:hidden;}
+.workspace-table-panel[data-table-fullscreen] .data-table-scroll {flex:1;min-height:0;max-height:none!important;height:auto!important;background:#fff;}
+.workspace-table-panel[data-table-fullscreen] .data-table__select-col {position:sticky;left:0;z-index:3;background:#fff;width:44px;min-width:44px;}
+.workspace-table-panel[data-table-fullscreen] thead .data-table__select-col {z-index:6;}
+@media(max-width:650px){.portal-table-toolbar__title{max-width:none;flex-basis:100%;}.portal-table-search{max-width:none;}.portal-table-toolbar details>div{position:fixed;top:100px;left:12px;right:12px;max-width:calc(100vw - 24px);max-height:65vh;overflow:auto;}}

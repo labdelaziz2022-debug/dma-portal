@@ -173,3 +173,36 @@ test('B2B connections share verified broker and fund-manager groups',async({page
  await expect(shared).toContainText('DEMO-BROKER-2');
  await expect(page.locator('.broker-connection-group').filter({has:page.getByText('Other fund',{exact:true})}).locator('.broker-directory__item')).toHaveCount(1);
 });
+
+
+test('shared table toolbar searches loaded rows and fullscreen preserves column settings',async({page})=>{
+ await page.route('**/api/screens/tasks',route=>route.fulfill({json:{data:['Alpha','Beta'].map((name,index)=>({id:`fixture-${index}`,title:`Toolbar ${name}`,description:'Synthetic task',assignee:'Fixture operator',priority:'normal',status:'todo',dueAtUtc:null,createdById:session.user.id,createdByName:'Fixture operator',createdByEmail:'fixture@invalid.test',createdAtUtc:'2026-11-15T08:00:00Z',updatedAtUtc:'2026-11-15T08:00:00Z',completedAtUtc:null})),warnings:[]}}));
+ await page.goto('/tasks');
+ const panel=page.locator('.workspace-table-panel').first();
+ await expect(panel.getByRole('button',{name:'Fullscreen',exact:true})).toBeVisible();
+ await panel.getByRole('button',{name:'Fullscreen',exact:true}).click();
+ await expect(panel).toHaveAttribute('data-table-fullscreen','true');
+ expect(await page.evaluate(()=>Boolean(document.fullscreenElement))).toBe(true);
+ await expect(panel.locator('th.portal-cell-pinned-left').first()).toBeVisible();
+ await expect(panel.locator('th.portal-cell-pinned-right').first()).toBeVisible();
+ const search=panel.getByRole('searchbox',{name:/Find in .* loaded rows/});
+ await search.fill('Toolbar Alpha');
+ await expect(panel.locator('tbody tr').filter({hasText:'Toolbar Alpha'})).toHaveCount(1);
+ await expect(panel.locator('tbody tr').filter({hasText:'Toolbar Beta'})).toHaveCount(0);
+ await search.fill('nonexistent-unique-task-xyz');
+ await expect(panel.getByText('No matching rows',{exact:true})).toBeVisible();
+ await search.fill('');
+ await panel.locator('.portal-table-customize>summary').click();
+ await expect(panel.getByRole('combobox',{name:'Row density'})).toBeVisible();
+ await panel.locator('.portal-table-customize>summary').click();
+ await panel.locator('.portal-table-export>summary').click();
+ await expect(panel.getByRole('button',{name:'Loaded rows · visible columns'})).toBeVisible();
+ await panel.locator('.portal-table-export>summary').click();
+ await panel.getByRole('button',{name:'Exit fullscreen'}).click();
+ await expect(panel).not.toHaveAttribute('data-table-fullscreen','true');
+ await expect(panel.getByRole('button',{name:'Fullscreen',exact:true})).toBeFocused();
+ await panel.getByRole('button',{name:'Fullscreen',exact:true}).click();
+ await panel.getByRole('button',{name:'Edit',exact:true}).first().click();
+ await expect(panel).not.toHaveAttribute('data-table-fullscreen','true');
+ await expect(page.getByRole('button',{name:'Save changes',exact:true})).toBeVisible();
+});
