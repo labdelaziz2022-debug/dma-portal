@@ -255,3 +255,28 @@ test('super administrator manages desks and user assignments use the live catalo
  await page.getByRole('button',{name:'Confirm delete',exact:true}).click();
  await expect(page.getByRole('button',{name:'Edit desk Execution desk',exact:true})).toHaveCount(0);
 });
+
+test('super administrator approves and tests an API directly in Manage Services',async({page})=>{
+ const url='https://session.internal/status';let approvals:{url:string;actorId:string;atUtc:string;revision:string}[]=[];let tested=false,saved=false;
+ await page.route('**/api/screens/service-management**',async route=>{
+  const request=route.request(),path=new URL(request.url()).pathname;
+  if(request.method()==='GET')return route.fulfill({json:{services:[],events:[],categories:[],approvedEndpoints:approvals,lastUpdatedUtc:'2026-11-15T10:00:00Z'}});
+  const body=request.postDataJSON();
+  if(path.endsWith('/endpoints/approve')){expect(body.url).toBe(url);approvals=[{url,actorId:'local-superadmin',atUtc:'2026-11-15T10:00:00Z',revision:'fixture'}];return route.fulfill({json:approvals[0]});}
+  if(path.endsWith('/test')){expect(approvals).toHaveLength(1);expect(body.url).toBe(url);expect(body.tokenEnv).toBe('');tested=true;return route.fulfill({json:{value:.5,status:'reconnecting'}});}
+  saved=true;return route.fulfill({json:{...body,id:'fixture',revision:1}});
+ });
+ await page.goto('/service-management');
+ await page.getByRole('button',{name:'+ Add service',exact:true}).click();
+ await page.getByRole('textbox',{name:'Service name',exact:true}).fill('ADX sessions');
+ await page.getByRole('textbox',{name:'Endpoint URL',exact:true}).fill(url);
+ await page.getByRole('button',{name:'Approve this endpoint',exact:true}).click();
+ await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
+ await expect(page.getByText('This exact endpoint is approved. You can test and save it now.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Test endpoint',exact:true}).click();
+ await expect(page.getByText('Endpoint checked · value 0.5 · Reconnecting',{exact:true})).toBeVisible();
+ expect(tested).toBe(true);
+ await page.getByRole('button',{name:'Save service',exact:true}).click();
+ await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
+ await expect.poll(()=>saved).toBe(true);
+});

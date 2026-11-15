@@ -12,8 +12,9 @@ export interface ServiceConfig {
 interface Ack {userId:string;displayName:string;atUtc:string}
 export interface ServiceRuntime {status:ServiceStatus;value:number|null;checkedAtUtc:string|null;successfulAtUtc:string|null;sinceUtc:string;incidentId:string|null;ack:Ack|null;error:string|null}
 export interface ServiceEvent {id:string;serviceId:string;serviceName:string;category:string;atUtc:string;status:ServiceStatus;previous:ServiceStatus;incidentId:string|null;ack:Ack|null}
-interface State {version:1;services:ServiceConfig[];runtime:Record<string,ServiceRuntime>;events:ServiceEvent[]}
-export function serviceConfig(raw:unknown, previous?:ServiceConfig, checkApproval = true):ServiceConfig {
+export interface EndpointApproval {url:string;actorId:string;atUtc:string;revision:string}
+interface State {approvedEndpoints?:EndpointApproval[];version:1;services:ServiceConfig[];runtime:Record<string,ServiceRuntime>;events:ServiceEvent[]}
+export function serviceConfig(raw:unknown, previous?:ServiceConfig, checkApproval = true,approvedEndpoints:readonly string[]=[]):ServiceConfig {
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw badRequest('Service configuration must be an object.');
   const r=raw as Record<string,unknown>;
   const text=(key:string,max:number)=>{if(typeof r[key]!=='string'||String(r[key]).length>max)throw badRequest(`Invalid ${key}.`);return String(r[key]).trim();};
@@ -22,7 +23,7 @@ export function serviceConfig(raw:unknown, previous?:ServiceConfig, checkApprova
   if(sourceType!=='prometheus'&&sourceType!=='session-json'&&sourceType!=='auto')throw badRequest('Choose a supported endpoint format.');
   if(!name)throw badRequest('Enter a service name.');
   if(sourceType==='prometheus'&&!/^[a-zA-Z_:][a-zA-Z0-9_:]*$/.test(metric))throw badRequest('Enter a valid Prometheus metric name, or choose Auto-detect / Session JSON API.');
-  approvedMetricsUrl(url,checkApproval);
+  approvedMetricsUrl(url,checkApproval,approvedEndpoints);
   if(tokenEnv&&!/^SERVICE_MONITOR_TOKEN_[A-Z0-9_]+$/.test(tokenEnv))throw badRequest('Credential reference must start SERVICE_MONITOR_TOKEN_ and contain uppercase letters, numbers or underscores.');
   if(tokenEnv&&new URL(url).protocol!=='https:')throw badRequest('Bearer credentials require HTTPS.');
   try{new Intl.DateTimeFormat('en-US',{timeZone}).format();}catch{throw badRequest('Choose a valid IANA time zone.');}
@@ -47,6 +48,9 @@ export function withinServiceHours(config:ServiceConfig, now:number):boolean {
 function parseState(raw:unknown):State {
   const state=raw as State;
   if(!state||state.version!==1||!Array.isArray(state.services)||state.services.length>100||!state.runtime||typeof state.runtime!=='object'||!Array.isArray(state.events))throw new Error('Invalid service monitoring state.');
+  if(state.approvedEndpoints!==undefined&&(!Array.isArray(state.approvedEndpoints)||state.approvedEndpoints.length>100||state.approvedEndpoints.some(item=>!item||typeof item.url!=='string'||typeof item.actorId!=='string'||typeof item.revision!=='string'||!Number.isFinite(Date.parse(item.atUtc)))))throw new Error('Invalid endpoint approvals.');
+  for(const item of state.approvedEndpoints??[])if(approvedMetricsUrl(item.url,false).href!==item.url)throw new Error('Invalid approved endpoint.');
+  if(new Set((state.approvedEndpoints??[]).map(item=>item.url)).size!==(state.approvedEndpoints??[]).length)throw new Error('Duplicate endpoint approvals.');
   for(const item of state.services){
     if(!/^[a-f0-9-]{36}$/i.test(item.id)||!Number.isInteger(item.revision)||item.revision<1)throw new Error('Invalid saved service configuration.');
     serviceConfig(item,item,false);
@@ -68,13 +72,35 @@ export class ServiceMonitor {
   private retryAt=new Map<string,number>();
   private store:JsonFileStore<State>;
   constructor(file:string,private readonly fetchMetric=fetchServiceMetric,private readonly now=Date.now, write?:(file:string,snapshot:string)=>Promise<void>){this.store=new JsonFileStore(file,empty,parseState,write);}
+  private approvedEndpoints(){return this.store.read(state=>(state.approvedEndpoints??[]).map(item=>item.url));}
+  async approveEndpoint(url:unknown,actorId:string):Promise<EndpointApproval>{
+    if(typeof url!=='string'||url.length>1000)throw badRequest('Provide an endpoint URL.');
+    const normalized=approvedMetricsUrl(url,false).href;
+    const approval=await this.store.update(state=>{
+      state.approvedEndpoints??=[];const existing=state.approvedEndpoints.find(item=>item.url===normalized);if(existing)return existing;
+      if(state.approvedEndpoints.length>=100)throw badRequest('A maximum of 100 portal endpoint approvals is supported.');
+      const next={url:normalized,actorId,atUtc:new Date(this.now()).toISOString(),revision:randomUUID()};state.approvedEndpoints.push(next);return next;
+    });
+    console.info(JSON.stringify({event:'service_endpoint_approved',actorId,host:new URL(normalized).host}));return approval;
+  }
+  async revokeEndpoint(url:unknown,revision:unknown,actorId:string):Promise<void>{
+    if(typeof url!=='string'||typeof revision!=='string')throw badRequest('Provide the endpoint and current approval revision.');
+    const normalized=approvedMetricsUrl(url,false).href;
+    await this.store.update(state=>{
+      const approval=state.approvedEndpoints?.find(item=>item.url===normalized);if(!approval)throw notFound('Endpoint approval no longer exists.');
+      if(approval.revision!==revision)throw new AppError(409,'Endpoint approval changed. Refresh before revoking.');
+      state.approvedEndpoints=state.approvedEndpoints!.filter(item=>item!==approval);
+      for(const service of state.services.filter(item=>new URL(item.url).href===normalized))state.runtime[service.id]={...this.initial(),status:'unavailable',error:'Endpoint approval was revoked.'};
+    });
+    console.info(JSON.stringify({event:'service_endpoint_revoked',actorId,host:new URL(normalized).host}));
+  }
   async save(raw:unknown,id?:string):Promise<ServiceConfig>{
     return this.store.update(state=>{
       const previous=id?state.services.find(item=>item.id===id):undefined;
       if(id&&!previous)throw notFound('Service no longer exists.');
       if(previous&&(raw as {revision?:unknown})?.revision!==previous.revision)throw new AppError(409,'Service changed. Reload it before saving.');
       if(!previous&&state.services.length>=100)throw badRequest('A maximum of 100 services is supported.');
-      const config=serviceConfig(raw,previous);
+      const config=serviceConfig(raw,previous,true,(state.approvedEndpoints??[]).map(item=>item.url));
       if(state.services.some(item=>item.id!==config.id&&item.name.toLowerCase()===config.name.toLowerCase()))throw badRequest('Choose a unique service name.');
       if(previous)state.services[state.services.findIndex(item=>item.id===id)]=config;else state.services.push(config);
       state.runtime[config.id]={status:config.enabled?'checking':'paused',value:null,checkedAtUtc:null,successfulAtUtc:null,sinceUtc:new Date(this.now()).toISOString(),incidentId:null,ack:null,error:null};
@@ -93,7 +119,7 @@ export class ServiceMonitor {
         const status=inactive??(overdue||saveFailed?'unavailable':runtime.status);
         return {...(manage?config:{id:config.id,name:config.name,category:config.category,intervalSeconds:config.intervalSeconds,reminderSeconds:config.reminderSeconds,enabled:config.enabled,allDay:config.allDay,from:config.from,to:config.to,timeZone:config.timeZone,days:config.days,sound:config.sound,notifications:config.notifications}),...runtime,status,error:saveFailed?'Monitoring state could not be saved. Contact support.':overdue?'Check overdue; displayed value is stale.':runtime.error,history:state.events.filter(e=>e.serviceId===config.id).slice(-10)};
       });
-      return {monitorError:this.saveErrors.size?'Some service checks could not save state. Contact application support.':null,services,events:state.events.slice(-200).reverse(),categories:[...new Set(state.services.map(s=>s.category))].sort(),lastUpdatedUtc:new Date(this.now()).toISOString()};
+      return {...(manage?{approvedEndpoints:state.approvedEndpoints??[]} : {}),monitorError:this.saveErrors.size?'Some service checks could not save state. Contact application support.':null,services,events:state.events.slice(-200).reverse(),categories:[...new Set(state.services.map(s=>s.category))].sort(),lastUpdatedUtc:new Date(this.now()).toISOString()};
     });
   }
   private initial():ServiceRuntime{return {status:'checking',value:null,checkedAtUtc:null,successfulAtUtc:null,sinceUtc:new Date(this.now()).toISOString(),incidentId:null,ack:null,error:null};}
@@ -104,20 +130,22 @@ export class ServiceMonitor {
     });
   }
   async test(raw:unknown){
-    const config=serviceConfig(raw);
+    const config=serviceConfig(raw,undefined,true,this.approvedEndpoints());
     if(this.testing>=2)throw new AppError(429,'Two endpoint tests are already running. Try again shortly.');
     this.testing++;
-    try{const value=await this.fetchMetric(config);return {value,status:value===null?'inactive':value===1?'connected':value===0?'disconnected':'reconnecting'};}
+    try{const value=await this.fetchMetric({...config,approvedEndpoints:this.approvedEndpoints()});return {value,status:value===null?'inactive':value===1?'connected':value===0?'disconnected':'reconnecting'};}
     catch(error){if(error instanceof AppError&&error.status===422)throw error;throw new AppError(422,'Endpoint check failed: verify approved host, connectivity, TLS, credential reference and endpoint format and session/metric selectors.');}
     finally{this.testing--;}
   }
   private async check(config:ServiceConfig):Promise<void>{
     const inactive=!config.enabled?'paused':!withinServiceHours(config,this.now())?'inactive':null;
     let value:number|null=null,status:ServiceStatus=inactive??'unavailable',error:string|null=null;
-    if(!inactive){try{value=await this.fetchMetric(config);status=value===null?'inactive':value===1?'connected':value===0?'disconnected':'reconnecting';}catch{error='Endpoint check failed or selected data is missing, ambiguous or invalid.';}}
+    if(!inactive){try{value=await this.fetchMetric({...config,approvedEndpoints:this.approvedEndpoints()});status=value===null?'inactive':value===1?'connected':value===0?'disconnected':'reconnecting';}catch{error='Endpoint check failed or selected data is missing, ambiguous or invalid.';}}
     await this.store.update(state=>{
       if(state.services.find(item=>item.id===config.id)?.revision!==config.revision)return;
       const previous=state.runtime[config.id]??this.initial(),at=new Date(this.now()).toISOString();
+      // Revocation must also win against a probe already in flight.
+      if(!inactive){try{approvedMetricsUrl(config.url,true,(state.approvedEndpoints??[]).map(item=>item.url));}catch{status='unavailable';value=null;error='Endpoint approval is required in Manage Services.';}}
       // A window may have ended while the HTTP request was in flight.
       if(!config.enabled||!withinServiceHours(config,this.now())){status=config.enabled?'inactive':'paused';value=null;error=null;}
       const changed=status!==previous.status;

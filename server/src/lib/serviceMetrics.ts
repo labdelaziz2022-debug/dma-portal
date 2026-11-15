@@ -4,13 +4,14 @@ import http from 'http';
 import https from 'https';
 import { AppError, badRequest } from './errors';
 
-export function approvedMetricsUrl(input: string, checkApproval = true): URL {
+export function approvedMetricsUrl(input: string, checkApproval = true, approvedEndpoints:readonly string[]=[]): URL {
   let url: URL;
   try { url = new URL(input); } catch { throw badRequest('Enter a valid HTTP(S) metrics URL.'); }
   if (!['http:','https:'].includes(url.protocol) || url.username || url.password || url.hash || url.search) throw badRequest('Use an HTTP(S) URL without credentials, query strings or fragments.');
   const host=url.hostname.replace(/^\[|\]$/g,'').toLowerCase();
+  if(host.includes('*'))throw badRequest('Approve an exact endpoint, not a wildcard host.');
   const approved=(process.env.SERVICE_MONITOR_ALLOWED_HOSTS??'').split(',').map(value=>value.trim().toLowerCase()).filter(Boolean);
-  if (checkApproval && !approved.includes(host)) throw badRequest('This endpoint host is not approved. Add its exact hostname to SERVICE_MONITOR_ALLOWED_HOSTS on the backend.');
+  if (checkApproval && !approved.includes(host) && !approvedEndpoints.includes(url.href)) throw badRequest('Endpoint is not approved. Ask the super administrator to approve this exact URL in Manage Services.');
   if (blockedAddress(host)) throw badRequest('Loopback, link-local, multicast and metadata endpoints are not allowed.');
   return url;
 }
@@ -74,8 +75,8 @@ export function sessionJsonValue(body:string,selectors:Record<string,string>):0|
 
 /** Resolve once, reject unsafe addresses, pin the IP and retain TLS hostname verification.
  * No redirects, cookie forwarding, proxy environment or arbitrary auth headers. */
-export async function fetchServiceMetric(config: {url:string;metric:string;selectors:Record<string,string>;tokenEnv:string;sourceType?:'prometheus'|'session-json'|'auto'}): Promise<0|0.5|1|null> {
-  const url=approvedMetricsUrl(config.url),host=url.hostname.replace(/^\[|\]$/g,'');
+export async function fetchServiceMetric(config: {url:string;metric:string;selectors:Record<string,string>;tokenEnv:string;sourceType?:'prometheus'|'session-json'|'auto';approvedEndpoints?:readonly string[]}): Promise<0|0.5|1|null> {
+  const url=approvedMetricsUrl(config.url,true,config.approvedEndpoints),host=url.hostname.replace(/^\[|\]$/g,'');
   let timeout:NodeJS.Timeout|undefined;
   const addresses=await Promise.race([
     lookup(host,{all:true}),

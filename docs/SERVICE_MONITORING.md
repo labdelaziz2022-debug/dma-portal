@@ -83,3 +83,11 @@ Missing matches, empty arrays, malformed flags, unsupported active states, trans
 New services default to **Auto-detect JSON / metrics**. JSON arrays are also detected for existing metric configurations, so returning the session array does not require changing a working endpoint URL. Explicit JSON mode remains available. Invalid session data and unmatched selectors now produce a specific Test endpoint error.
 
 For OpenShift, set `serviceMonitorAllowedHosts` in the deployment inventory to the endpoint's exact hostname/IP and add its destination IP/CIDR and port to `egress`. Re-render and roll out the deployment. The portal does not bypass host approval, TLS validation or network policy. Leave the credential reference blank for this unauthenticated API.
+
+## Approve an API directly in the portal
+
+The super administrator can paste the Endpoint URL in Manage Services and choose **Approve this endpoint**, review it, then **Test endpoint** and **Save service**. No environment-variable edit or backend restart is required to add an endpoint after this feature is deployed. Approvals are exact normalized URLs: scheme, hostname, port and path. Another path or port is not automatically approved.
+
+Portal approvals are stored atomically in the private service-monitor state file, with actor, time and revision. They survive restart. The collapsed **Approved API endpoints** list allows the super administrator to revoke an approval. Ordinary administrators may use an approved endpoint but cannot approve/revoke destinations. The server uses only stored approvals, never approval flags supplied with a test or save request.
+
+Existing deployment host approvals continue to work. Revoking a portal approval removes that approval; it does not override a separately approved environment host. DNS pinning, blocked loopback/link-local/metadata addresses, TLS checks, redirect rejection, credential restrictions, response limits and deadlines remain enforced. OpenShift egress/firewall reachability still applies and cannot be changed by the portal. Revocation is rechecked before publishing an in-flight probe result.

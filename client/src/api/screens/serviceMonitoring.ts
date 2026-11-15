@@ -4,7 +4,8 @@ export interface ServiceConfig {sourceType?:'prometheus'|'session-json'|'auto';i
 export interface ServiceAck {userId:string;displayName:string;atUtc:string}
 export interface ServiceEvent {id:string;serviceId:string;serviceName:string;category:string;atUtc:string;status:ServiceStatus;previous:ServiceStatus;incidentId:string|null;ack:ServiceAck|null}
 export interface MonitoredService extends ServiceConfig {status:ServiceStatus;value:number|null;checkedAtUtc:string|null;successfulAtUtc:string|null;sinceUtc:string;incidentId:string|null;ack:ServiceAck|null;error:string|null;history:ServiceEvent[]}
-export interface ServiceSnapshot {monitorError?:string|null;services:MonitoredService[];events:ServiceEvent[];categories:string[];lastUpdatedUtc:string}
+export interface ServiceEndpointApproval {url:string;actorId:string;atUtc:string;revision:string}
+export interface ServiceSnapshot {approvedEndpoints?:ServiceEndpointApproval[];monitorError?:string|null;services:MonitoredService[];events:ServiceEvent[];categories:string[];lastUpdatedUtc:string}
 function validSnapshot(value:ServiceSnapshot):ServiceSnapshot {
  if(!value||!Array.isArray(value.services)||!Array.isArray(value.events)||!Array.isArray(value.categories)||typeof value.lastUpdatedUtc!=='string'||value.services.some(item=>!item||typeof item.id!=='string'||typeof item.name!=='string'||typeof item.category!=='string'||!Array.isArray(item.history)||!['connected','reconnecting','disconnected','unavailable','inactive','paused','checking'].includes(item.status)))throw new ApiError('Service monitoring returned an invalid response.',503,null);
  return value;
@@ -16,3 +17,6 @@ export const deleteService=(config:ServiceConfig)=>apiRequest<void>(`/api/screen
 export const testService=(config:ServiceConfig)=>apiRequest<{value:number|null;status:ServiceStatus}>('/api/screens/service-management/test',{method:'POST',body:config,timeoutMs:15000});
 export const acknowledgeService=(id:string,incidentId:string)=>apiRequest<void>(`/api/screens/service-monitoring/${encodeURIComponent(id)}/acknowledge`,{method:'POST',body:{incidentId}});
 export const statusLabel=(status:ServiceStatus)=>({connected:'Connected',reconnecting:'Reconnecting',disconnected:'Disconnected',unavailable:'Monitoring unavailable',inactive:'Outside session / active hours',paused:'Paused',checking:'Waiting for check'})[status];
+
+export const approveServiceEndpoint=(url:string)=>apiRequest<ServiceEndpointApproval>('/api/screens/service-management/endpoints/approve',{method:'POST',body:{url}});
+export const revokeServiceEndpoint=(approval:ServiceEndpointApproval)=>apiRequest<void>('/api/screens/service-management/endpoints/revoke',{method:'POST',body:{url:approval.url,revision:approval.revision}});
