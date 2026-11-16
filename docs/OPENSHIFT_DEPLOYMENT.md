@@ -47,9 +47,9 @@ Record the resulting `@sha256:` digests, security scan results and commit. Tags 
 
 1. Create the application namespace and registry pull access. Use standard restricted SCC/admission settings; do not grant privileged/anyuid access.
 2. Provide corporate DNS forwarding and synchronized node clocks. Configure fixed KDC FQDNs and the AD realm. Have the AD team provision an AES-capable service-account keytab with rotation ownership. Do not enable weak Kerberos encryption to work around a bad keytab.
-3. Verify SQL listener FQDN/port SPNs (`MSSQLSvc/listener:port`) under the correct SQL service identities. The client keytab principal needs read-only access to reporting/live/archive/BS/PostTrade data and only documented configuration/audit permissions on the separate Portal database. It must not be sysadmin or have trading maintenance permissions.
-4. Apply the reviewed Portal schema and required reporting views through the DBA deployment process. Application startup never creates schema. Verify every configured view/object and archive database against the actual schema.
-5. Provision an RWO storage class, encrypted storage/backup policy and an off-pod restore procedure. The PVC holds monitoring state, tasks, API configuration and persisted permissions/groups. Namespace UID allocation must remain compatible with private file ownership when restoring volumes.
+3. Verify SQL listener FQDN/port SPNs (`MSSQLSvc/listener:port`) under the correct SQL service identities. The client keytab principal needs read-only access to reporting/live/archive/BS/PostTrade data. The selected JSON profile keeps portal configuration on the private PVC; optional legacy Portal SQL needs SELECT only for first-time import. It must not be sysadmin or have trading maintenance permissions.
+4. Apply required reporting views through the DBA deployment process. The Portal SQL schema is needed only for the optional legacy SQL-backed configuration profile. Application startup never creates schema. Verify every configured view/object and archive database against the actual schema.
+5. Provision an RWO storage class, encrypted storage/backup policy and an off-pod restore procedure. The PVC holds accounts/desks/sessions, user preferences, market configuration, monitoring state, tasks, API configuration, permissions/groups and the encrypted report cache. Namespace UID allocation must remain compatible with private file ownership when restoring volumes.
 6. Approve a network inventory for every SQL listener, KDC, LDAPS server, certificate revocation endpoint and configured private API/metrics endpoint. The manifest permits DNS plus only the supplied CIDRs/ports. `0.0.0.0/0`/`::/0` and unspecified ports are rejected. Hostnames in config do not automatically grant network access.
 
 ## Private resources
@@ -58,7 +58,7 @@ Provision secrets through the company's approved secret manager or protected loc
 
 | Resource | Required content |
 | --- | --- |
-| Secret `dma-portal-api-secrets` | `ConnectionStrings__Portal`, `ConnectionStrings__Reporting`, `Authentication__DemoSecret`, `Legacy__GatewaySecret`; optional one-time `Authentication__SuperAdmin__InitialPassword` |
+| Secret `dma-portal-api-secrets` | `ConnectionStrings__Reporting`; optional legacy-import `ConnectionStrings__Portal`, `Authentication__DemoSecret`, `Legacy__GatewaySecret`; optional one-time `Authentication__SuperAdmin__InitialPassword` |
 | Secret `dma-portal-registry` | `.dockerconfigjson` for the approved private image registry; optional alternate name through inventory `imagePullSecret` |
 | Secret `dma-portal-compat-secrets` | `SESSION_SIGNING_SECRET`, `GATEWAY_SIGNING_SECRET`; approved private API tokens as needed |
 | Secret `dma-portal-kerberos` | `principal` and binary `service.keytab` |
@@ -68,7 +68,7 @@ Provision secrets through the company's approved secret manager or protected loc
 
 `Authentication__DemoSecret` must match `SESSION_SIGNING_SECRET`. `Legacy__GatewaySecret` must match `GATEWAY_SIGNING_SECRET`. Each signing value must have at least 32 random characters; preferably use separate values for the two pairs. Despite its historical name, DemoSecret signs compatibility tokens; demo login stays disabled.
 
-Native connection strings use `Integrated Security=true;Encrypt=true;TrustServerCertificate=false`, with explicit listener FQDN/port and the correct database. Do not supply User ID/Password. Keep native Orders disabled during this migration so all existing Orders filters/contracts use the same compatibility adapter. Native Reporting is still used by readiness checks. The Portal connection points to the separate configuration database.
+Native connection strings use `Integrated Security=true;Encrypt=true;TrustServerCertificate=false`, with explicit listener FQDN/port and the correct database. Do not supply User ID/Password. Keep native Orders disabled during this migration so all existing Orders filters/contracts use the same compatibility adapter. Native Reporting is still used by readiness checks. Native JSON readiness also checks the private directory and initialized administrator. When supplied for legacy import, the Portal connection points to the separate configuration database. It is optional in the JSON profile.
 
 Examples of resource creation using protected files (no credential values on the command line):
 
@@ -81,7 +81,7 @@ oc -n NAMESPACE create configmap dma-portal-ad-ca --from-file=/protected/ad-ca/
 oc -n NAMESPACE create configmap dma-portal-ca-bundle --from-file=ca-bundle.crt=/protected/ca-bundle.crt
 ```
 
-The principal file must contain exactly the principal, without a trailing newline. Supply a 14–128-character bootstrap passphrase only for first-time super-admin provisioning, verify the account is persisted in Portal SQL, then remove that bootstrap value. Directory identities cannot become super-admin. Use managed rotation procedures for existing resources rather than recreating secrets blindly.
+The principal file must contain exactly the principal, without a trailing newline. Supply a 14–128-character bootstrap passphrase only for first-time super-admin provisioning, verify the account is persisted in private JSON, then remove that bootstrap value. Directory identities cannot become super-admin. Use managed rotation procedures for existing resources rather than recreating secrets blindly.
 
 ## Render, validate and deploy
 
@@ -120,3 +120,16 @@ Live corporate SQL/AD, SPNs, network policy behavior and the OpenShift admission
 ### Service-monitor endpoint access
 
 Populate `serviceMonitorAllowedHosts` with the exact API hostnames or IPs used by Manage Services, then include their explicit destination CIDR/port entries in `egress`. An empty list intentionally blocks new outbound service probes. Tokens, if needed, remain Secret references; this host list contains no credentials. See `SERVICE_MONITORING.md` for JSON array auto-detection, session selectors and alert rules.
+
+
+## Selected JSON-backed configuration profile
+
+Both application containers mount the private `/data` PVC. Native state uses `/data/native` (`Portal__StateDirectory`); Node uses `PORTAL_DATA_DIR=/data`. Accounts, desk catalog, hashed sessions, per-user preferences, readiness and schedules are atomic versioned JSON with checksums, prior-version backups, private permissions and serialized writes. Node configuration/task/monitoring stores retain their existing JSON persistence. No plaintext AD or local administrator password is stored.
+
+If a legacy `ConnectionStrings__Portal` is supplied, native stores import existing SQL state once when the matching JSON file does not exist. Failed imports block the operation; empty defaults do not replace an inaccessible registry. Stop old writers, back up the old state, verify the first import in Staging and preserve the imported administrator password. Later starts use JSON. Do not delete JSON and backups to reset access. The SQL-backed profile remains available when no JSON directory is configured.
+
+The administrator login is `admin` (also an alias for the existing single administrator during migration), through the same **Sign in with Active Directory** form. The administrator remains password-verified, rate-limited, locked out after failed attempts and audited. OpenShift must use a secret-managed bootstrap passphrase of 14–128 characters. `admin123` is an explicit Development-only test credential; it is rejected for Production provisioning and a JSON registry marked as a local test administrator cannot run in Production. There is no hidden password bypass.
+
+Local launchers read saved SQL/AD settings, choose a private per-user state directory and can initialize a fresh local `admin/admin123` profile. Such profiles remain loopback-only; set a strong passphrase explicitly before enabling LAN sharing. Existing administrator passwords are never overwritten by bootstrap defaults.
+
+Reporting cache snapshots are encrypted JSON under `/data/report-cache.json`, with a purpose-separated key derived from the configured session signing secret. Existing TTLs and scope keys remain authoritative. Cache encryption-key rotation or malformed/unavailable cache files causes source reload, not login/config loss. Dates/maps/sets survive valid restart round-trips. The ATDL reference cache remains versioned JSON. Back up configuration files and Secrets; the report cache is recomputable and not a durable record of orders.

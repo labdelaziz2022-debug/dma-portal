@@ -5,6 +5,7 @@ import { createApp } from './app';
 import { closeSqlPools, warmConfiguredSqlPools } from './db/sqlServer';
 import { startMonitoringScheduler, stopMonitoringScheduler } from './lib/monitoringService';
 import { startTaskFollowUpScheduler, stopTaskFollowUpScheduler, flushTaskState } from './lib/taskService';
+import {cache} from './lib/cache';
 import { flushUserSettings } from './lib/userSettingsService';
 
 const port = Number(process.env.PORT ?? 4000);
@@ -27,7 +28,7 @@ async function shutdown(): Promise<void> {
   try {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     await Promise.all([monitoringStopped, referencesStopped, servicesStopped]);
-    await Promise.all([flushTaskState(), flushUserSettings()]);
+    await Promise.all([flushTaskState(), flushUserSettings(), cache.flush()]);
     await closeSqlPools();
   } catch { console.error('Shutdown cleanup failed.'); process.exitCode = 1; }
   finally { clearTimeout(deadline); }

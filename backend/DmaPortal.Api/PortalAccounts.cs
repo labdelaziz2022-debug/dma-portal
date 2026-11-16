@@ -15,7 +15,10 @@ public sealed record DeskEdit(string Name,string[] Scopes,string Revision);
 public sealed record AdminLogin(string Username,string Password);
 public sealed record PasswordChange(string CurrentPassword,string NewPassword);
 public sealed record AccountSession(string Hash,DateTimeOffset Expires,string UserId="local-superadmin");
+public sealed record AccountAudit(string Actor,string Operation,string Entity,DateTimeOffset AtUtc);
 public sealed class AccountState {
+    public bool LocalTestAdmin {get;set;}
+    public List<AccountAudit> Audit {get;set;}=[];
     public string? AdminUsername {get;set;}
     public string? PasswordHash {get;set;}
     public int Failures {get;set;}
@@ -28,6 +31,7 @@ public sealed class AccountState {
 public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnvironment? environment=null) {
     private readonly SemaphoreSlim gate=new(1,1);
     private AccountState memory=new();
+    private readonly NativeJsonState<AccountState>? jsonState=NativeJsonState<AccountState>.Configured(config)?new(config,"accounts",()=>new()):null;
     private readonly PasswordHasher<string> hasher=new(Options.Create(new PasswordHasherOptions {IterationCount=210000}));
     private bool SqlEnabled=>!string.IsNullOrWhiteSpace(config.GetConnectionString("Portal"));
     public static readonly PortalUser SuperAdmin=new("local-superadmin","","admin",["egypt","saudi","gcc"],true,"Super administrator",true);
@@ -36,16 +40,20 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
     private async Task<T> Access<T>(bool write,Func<AccountState,T> action,string actor,string operation,CancellationToken ct,string entity="accounts") {
         await gate.WaitAsync(ct);
         try {
+            if(jsonState is not null){
+                if(SqlEnabled)await jsonState.ImportIfMissing(async()=>{var rows=await db.Query("Portal","SELECT Payload FROM portal.AccountRegistry WHERE Id=1",new Dictionary<string,object?>(),ct);return rows.Count==0?new AccountState():JsonSerializer.Deserialize<AccountState>((string)rows[0]["Payload"]!)??throw new InvalidOperationException("Invalid account registry.");},ct);
+                return await jsonState.Access(write,state=>{if(state.LocalTestAdmin&&environment?.IsDevelopment()!=true)throw new InvalidOperationException("A local test administrator cannot run in Production. Rotate its password in Development before deploying.");var result=action(state);if(write){state.Audit.Add(new(actor,operation,entity,DateTimeOffset.UtcNow));state.Audit=state.Audit.TakeLast(2000).ToList();}return result;},ct,actor,operation);
+            }
             if(!SqlEnabled) {
                 var copy=JsonSerializer.Deserialize<AccountState>(JsonSerializer.Serialize(memory))!;
-                var result=action(copy); if(write) memory=copy; return result;
+                if(copy.LocalTestAdmin&&environment?.IsDevelopment()!=true)throw new InvalidOperationException("Local test administrator is disabled in Production.");var result=action(copy); if(write) memory=copy; return result;
             }
             await using var connection=await db.Open("Portal",ct);
             using var tx=(SqlTransaction)await connection.BeginTransactionAsync(write?IsolationLevel.Serializable:IsolationLevel.ReadCommitted,ct);
             using var read=new SqlCommand("SELECT Payload FROM portal.AccountRegistry "+(write?"WITH (UPDLOCK,HOLDLOCK) ":"")+"WHERE Id=1",connection,tx);
             var json=await read.ExecuteScalarAsync(ct);
             var state=json is string payload?JsonSerializer.Deserialize<AccountState>(payload)!:new AccountState();
-            var resultSql=action(state);
+            if(state.LocalTestAdmin&&environment?.IsDevelopment()!=true)throw new InvalidOperationException("Local test administrator is disabled in Production.");var resultSql=action(state);
             if(write) {
                 using var save=new SqlCommand("UPDATE portal.AccountRegistry SET Payload=@Payload WHERE Id=1; IF @@ROWCOUNT=0 INSERT portal.AccountRegistry(Id,Payload) VALUES(1,@Payload); INSERT portal.AuditLog(ActorId,Action,EntityKey) VALUES(@Actor,@Action,@Entity);",connection,tx);
                 save.Parameters.Add("@Payload",SqlDbType.NVarChar,-1).Value=JsonSerializer.Serialize(state);
@@ -61,16 +69,18 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
         var password=config["Authentication:SuperAdmin:InitialPassword"];
         if(string.IsNullOrEmpty(password)) return;
         ValidateBootstrapPassword(password,environment?.IsDevelopment()==true,config.GetValue<bool>("Authentication:SuperAdmin:AllowLocalTestPassword"));
-        var username=config["Authentication:SuperAdmin:Username"]??"superadmin";
+        var username=config["Authentication:SuperAdmin:Username"]??"admin";
         if(username.Length is <3 or >100 || username.Any(char.IsWhiteSpace))throw new InvalidOperationException("Invalid super administrator username.");
-        await Access(true,state=>{if(state.PasswordHash is null){state.AdminUsername=username;state.PasswordHash=hasher.HashPassword(username,password);}return true;},"bootstrap","accounts.bootstrap",ct);
+        await Access(true,state=>{if(state.PasswordHash is null){state.AdminUsername=username;state.PasswordHash=hasher.HashPassword(username,password);state.LocalTestAdmin=environment?.IsDevelopment()==true&&config.GetValue<bool>("Authentication:SuperAdmin:AllowLocalTestPassword")&&(password is "admin123" or "superadmin12");}return true;},"bootstrap","accounts.bootstrap",ct);
     }
     public static void ValidateBootstrapPassword(string? value,bool development,bool allowLocalTestPassword) {
-        if(development && allowLocalTestPassword && value=="superadmin12")return;
+        if(development && allowLocalTestPassword && value is "superadmin12" or "admin123")return;
         ValidatePassword(value);
     }
     public static void ValidatePassword(string? value) { if(value is null || value.Length is <14 or >128)throw new ApiException(400,"Use a password or passphrase of 14–128 characters."); }
     private static string Hash(string token)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    public Task<bool> Ready(CancellationToken ct)=>Access(false,state=>state.PasswordHash is not null,"","",ct);
+    public Task<bool> IsAdministratorUsername(string username,CancellationToken ct)=>Access(false,state=>(string.Equals(username.Trim(),state.AdminUsername??config["Authentication:SuperAdmin:Username"]??"admin",StringComparison.OrdinalIgnoreCase)||string.Equals(username.Trim(),"admin",StringComparison.OrdinalIgnoreCase)),"","",ct);
     public async Task<string> Login(AdminLogin login,CancellationToken ct) {
         if(login.Username is null || login.Password is null || login.Username.Length>100 || login.Password.Length>128)throw new ApiException(401,"Invalid credentials or temporarily locked account.");
         var token="local_"+Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -78,7 +88,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
             if(state.PasswordHash is null)return false;
             if(state.LockedUntil>DateTimeOffset.UtcNow)return false;
             var valid=hasher.VerifyHashedPassword(state.AdminUsername!,state.PasswordHash,login.Password)!=PasswordVerificationResult.Failed;
-            if(!valid || !string.Equals(login.Username,state.AdminUsername,StringComparison.OrdinalIgnoreCase)) {
+            if(!valid || !string.Equals(login.Username,state.AdminUsername,StringComparison.OrdinalIgnoreCase)&&!string.Equals(login.Username,"admin",StringComparison.OrdinalIgnoreCase)) {
                 if(++state.Failures>=5){state.LockedUntil=DateTimeOffset.UtcNow.AddMinutes(15);state.Failures=0;}return false;
             }
             state.Failures=0;state.LockedUntil=null;
@@ -115,7 +125,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
         var ok=await Access(true,s=>{
             if(s.LockedUntil>DateTimeOffset.UtcNow)return false;
             if(s.PasswordHash is null || hasher.VerifyHashedPassword(s.AdminUsername!,s.PasswordHash,change.CurrentPassword)==PasswordVerificationResult.Failed){if(++s.Failures>=5){s.LockedUntil=DateTimeOffset.UtcNow.AddMinutes(15);s.Failures=0;}return false;}
-            s.PasswordHash=hasher.HashPassword(s.AdminUsername!,change.NewPassword);s.Sessions.RemoveAll(x=>x.UserId==SuperAdmin.Id);s.Failures=0;s.LockedUntil=null;return true;
+            s.PasswordHash=hasher.HashPassword(s.AdminUsername!,change.NewPassword);s.LocalTestAdmin=false;s.Sessions.RemoveAll(x=>x.UserId==SuperAdmin.Id);s.Failures=0;s.LockedUntil=null;return true;
         },user.Id,"accounts.password-change",ct);
         if(!ok)throw new ApiException(400,"Current password invalid or account temporarily locked.");
     }

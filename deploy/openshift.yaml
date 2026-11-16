@@ -73,6 +73,8 @@
         "SQL_CLIENTS_LOCAL_DATABASE": "BS",
         "SQL_ARCHIVE_REQUEST_TIMEOUT_MS": "180000",
         "PORTAL_DATA_DIR": "/data",
+        "Portal__StateDirectory": "/data/native",
+        "Authentication__SuperAdmin__Username": "admin",
         "MONITORING_PORTAL_URL": "https://portal.apps.example.invalid",
         "KRB5_CONFIG": "/etc/kerberos/krb5.conf",
         "KRB5CCNAME": "FILE:/var/run/krb5/ccache",
@@ -334,6 +336,10 @@
                     "name": "tls",
                     "mountPath": "/etc/portal-tls",
                     "readOnly": true
+                  },
+                  {
+                    "name": "data",
+                    "mountPath": "/data"
                   },
                   {
                     "name": "api-tmp",

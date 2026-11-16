@@ -6,7 +6,7 @@ assert.throws(()=>build(example),/real|reviewed/);
 const enabled=build({...config,serviceMonitorAllowedHosts:['session.corp.test']});assert.equal(enabled.items.find(item=>item.kind==='ConfigMap'&&item.metadata.name==='dma-portal-config').data.SERVICE_MONITOR_ALLOWED_HOSTS,'session.corp.test');assert.throws(()=>build({...config,serviceMonitorAllowedHosts:['*']}),/exact/);
 const manifest=build(config);assert.equal(inspect(manifest).host,config.host);
 const deployment=manifest.items.find(item=>item.kind==='Deployment'),pod=deployment.spec.template.spec;
-assert.equal(pod.containers.length,3);assert.equal(pod.initContainers.length,1);assert.equal(pod.containers.filter(container=>container.volumeMounts.some(volume=>volume.name==='keytab')).length,1);
+assert.equal(manifest.items.find(item=>item.kind==='ConfigMap'&&item.metadata.name==='dma-portal-config').data.Portal__StateDirectory,'/data/native');assert(pod.containers.find(item=>item.name==='portal').volumeMounts.some(item=>item.name==='data'&&item.mountPath==='/data'));assert.equal(pod.containers.length,3);assert.equal(pod.initContainers.length,1);assert.equal(pod.containers.filter(container=>container.volumeMounts.some(volume=>volume.name==='keytab')).length,1);
 assert(!JSON.stringify(manifest).includes('hostNetwork'));assert(!JSON.stringify(manifest).includes('runAsUser'));
 assert.throws(()=>build({...config,egress:[{cidr:'0.0.0.0/0',ports:[{protocol:'TCP',port:443}]}]}),/Egress/);
 assert.throws(()=>build({...config,reporting:{SQL_UPDATES_ENABLED:'true'}}),/Unsupported/);

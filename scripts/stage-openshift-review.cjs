@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawnSync}=require('node:child_process');
-const files=['Dockerfile','Dockerfile.compat','deploy/openshift.yaml','deploy/openshift.inventory.example.json','deploy/build-with-ca.sh','deploy/install-odbc.sh','deploy/kerberos-ticket.sh','scripts/render-openshift.cjs','scripts/openshift-preflight.cjs','scripts/security-report-gate.cjs','docs/OPENSHIFT_DEPLOYMENT.md','docs/SECURITY_REVIEW_HANDOFF.md','backend/DmaPortal.Api/Sql/PortalSchema.sql'];
+const files=['Dockerfile','Dockerfile.compat','deploy/openshift.yaml','deploy/openshift.inventory.example.json','deploy/build-with-ca.sh','deploy/install-odbc.sh','deploy/kerberos-ticket.sh','scripts/render-openshift.cjs','scripts/openshift-preflight.cjs','scripts/security-report-gate.cjs','docs/OPENSHIFT_DEPLOYMENT.md','docs/DEVOPS_DEPLOYMENT_REQUEST.md','docs/EFG-ET-Portal-Architecture.pdf','docs/SECURITY_REVIEW_HANDOFF.md','backend/DmaPortal.Api/Sql/PortalSchema.sql'];
 try{
  const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/openshift-review');
  if(fs.existsSync(out)&&fs.readdirSync(out).length)throw Error('OpenShift review staging directory must be empty.');

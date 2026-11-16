@@ -143,3 +143,10 @@ LDAPS certificates can be kept in an external folder using `Authentication__Ldap
 [Service Monitoring setup](docs/SERVICE_MONITORING.md) covers approved `/metrics` endpoints, categories, per-service schedules, immediate first-zero alerts, shared acknowledgement and browser/sound reminders. Configure the private backend host allowlist and persistent state path before adding real services in **Manage Services**.
 
 [JSON storage and recovery](docs/JSON_STORAGE.md) covers private data paths, automatic rotating backups, integrity-checked restores, Windows ACLs and daily off-host backup operations.
+
+
+### Current sign-in and persistent state
+
+Use the single **Sign in with Active Directory** form. The emergency administrator is `admin`; a fresh local Development launcher can use `admin123` and stays loopback-only. Existing passwords are preserved. Production/OpenShift requires the strong passphrase supplied through Secrets; no weak production backdoor is installed.
+
+Local launchers load saved SQL/AD settings and persist state under the private per-user DMA-Portal data folder. OpenShift uses `/data/native` for native configuration and `/data` for compatibility JSON/configuration plus encrypted, TTL-bound report cache. See `docs/OPENSHIFT_DEPLOYMENT.md` for one-time SQL-to-JSON import, permissions, backup and recovery.

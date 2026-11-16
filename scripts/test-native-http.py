@@ -86,9 +86,9 @@ try:
  print('Passed: schedule HTTP auth, shared edits, role permissions, invalid input, trusted actor stamping and revision conflicts.')
  assert request('/api/admin/users')[0]==401
  assert request('/api/admin/users',token=token)[0]==403
- assert request('/api/auth/admin-login','POST',{'username':'superadmin','password':'incorrect'},credential_headers=False)[0]==403
- assert request('/api/auth/admin-login','POST',{'username':'superadmin','password':'incorrect'})[0]==401
- status,super_login=request('/api/auth/admin-login','POST',{'username':'superadmin','password':'HTTP-test-only-long-password!'})
+ assert request('/api/auth/admin-login','POST',{'username':'admin','password':'incorrect'},credential_headers=False)[0]==403
+ assert request('/api/auth/admin-login','POST',{'username':'admin','password':'incorrect'})[0]==401
+ status,super_login=request('/api/auth/admin-login','POST',{'username':'admin','password':'HTTP-test-only-long-password!'})
  assert status==200 and super_login['user']['isSuperAdmin']
  super_token=super_login['token']
  assert request('/api/auth/me',token=super_token)[1]['user']['isSuperAdmin']
@@ -108,7 +108,7 @@ try:
  assert request('/api/admin/users/'+created['id'],'PUT',{**new_user,'revision':created['revision'],'enabled':False},super_token)[0]==200
  assert request('/api/auth/admin-password','POST',{'currentPassword':'HTTP-test-only-long-password!','newPassword':'HTTP-new-long-password!'},super_token)[0]==204
  assert request('/api/admin/users',token=super_token)[0]==401
- status,relogin=request('/api/auth/admin-login','POST',{'username':'superadmin','password':'HTTP-new-long-password!'})
+ status,relogin=request('/api/auth/admin-login','POST',{'username':'admin','password':'HTTP-new-long-password!'})
  assert status==200
  assert request('/api/auth/logout','POST',{},relogin['token'])[0]==204
  assert request('/api/auth/me',token=relogin['token'])[0]==401

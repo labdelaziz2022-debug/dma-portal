@@ -1,3 +1,5 @@
+import {JsonCache} from './jsonCache';
+import {privateDataFile} from './jsonBackup';
 /** Process-local, bounded TTL cache. Concurrent misses for the same key share
  * one computation; invalidation prevents older work from repopulating a key. */
 interface CacheEntry<T> { value: T; expiresAt: number; bytes: number }
@@ -10,12 +12,12 @@ export class TtlCache {
   private store = new Map<string, CacheEntry<unknown>>();
   private inFlight = new Map<string, Promise<unknown>>();
   private bytes = 0;
-  constructor(private readonly maxEntries = 128, private readonly maxBytes = 32 * 1024 * 1024, private readonly now = Date.now) {
+  constructor(private readonly maxEntries = 128, private readonly maxBytes = 32 * 1024 * 1024, private readonly now = Date.now,private readonly disk?:JsonCache) {
     if (!Number.isInteger(maxEntries) || maxEntries < 1 || maxBytes < 1) throw new Error('Cache limits must be positive.');
   }
   get<T>(key: string): T | undefined {
     const entry = this.store.get(key);
-    if (!entry) return undefined;
+    if (!entry){const saved=this.disk?.get<T>(key);if(saved){this.set(key,saved.value,saved.expiresAt-this.now(),false);return saved.value;}return undefined;}
     if (this.now() >= entry.expiresAt) { this.removeValue(key); return undefined; }
     // Touch the entry so capacity eviction removes the least recently read value.
     this.store.delete(key); this.store.set(key, entry);
@@ -26,7 +28,8 @@ export class TtlCache {
     if (existing) this.bytes -= existing.bytes;
     this.store.delete(key);
   }
-  set<T>(key: string, value: T, ttlMs: number): void {
+  set<T>(key: string, value: T, ttlMs: number,persist=true): void {
+    if(persist)this.disk?.delete(key);
     // Explicit refresh supersedes any older cache-miss computation.
     this.inFlight.delete(key);
     this.removeValue(key);
@@ -39,6 +42,7 @@ export class TtlCache {
     if (bytes > this.maxBytes) return;
     while (this.store.size >= this.maxEntries || this.bytes + bytes > this.maxBytes) this.removeValue(this.store.keys().next().value!);
     this.store.set(key, { value, expiresAt: now + ttlMs, bytes }); this.bytes += bytes;
+    if(persist)this.disk?.set(key,value,now+ttlMs);
   }
   async getOrSet<T>(key: string, ttlMs: number, compute: () => T | Promise<T>): Promise<T> {
     const cached = this.get<T>(key);
@@ -53,8 +57,9 @@ export class TtlCache {
       return value;
     } finally { if (this.inFlight.get(key) === work) this.inFlight.delete(key); }
   }
-  delete(key: string): void { this.removeValue(key); this.inFlight.delete(key); }
-  clear(): void { this.store.clear(); this.inFlight.clear(); this.bytes = 0; }
+  async flush():Promise<void>{await this.disk?.flush();}
+  delete(key: string): void { this.disk?.delete(key); this.removeValue(key); this.inFlight.delete(key); }
+  clear(): void { this.disk?.clear();this.store.clear(); this.inFlight.clear(); this.bytes = 0; }
   get stats(): { entries: number; estimatedBytes: number; inFlight: number } {
     return { entries: this.store.size, estimatedBytes: this.bytes, inFlight: this.inFlight.size };
   }
@@ -62,4 +67,5 @@ export class TtlCache {
     return Object.keys(filters).sort().map(key => `${key}=${JSON.stringify(filters[key])}`).join('&');
   }
 }
-export const cache = new TtlCache();
+const persisted=process.env.PORTAL_DATA_DIR&&(process.env.SESSION_SIGNING_SECRET?.length??0)>=32?new JsonCache(privateDataFile(process.env.PORTAL_CACHE_FILE,'report-cache.json'),process.env.SESSION_SIGNING_SECRET!):undefined;
+export const cache = new TtlCache(128,32*1024*1024,Date.now,persisted);

@@ -57,6 +57,7 @@ export interface RequestOptions {
   windowsLogin?: boolean;
   ldapLogin?: boolean;
   adminLogin?: boolean;
+  portalLogin?: boolean;
   method?: "GET" | "POST" | "PUT" | "DELETE";
   params?: ApiParams;
   body?: unknown;
@@ -93,6 +94,7 @@ export async function apiRequest<T>(
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (options.ldapLogin) headers["X-DMA-Ldap-Login"] = "1";
   if (options.windowsLogin) headers["X-DMA-Windows-Login"] = "1";
+  if (options.portalLogin) headers["X-DMA-Portal-Login"] = "1";
   if (options.adminLogin) headers["X-DMA-Admin-Login"] = "1";
   if (token) headers.Authorization = `Bearer ${token}`;
 

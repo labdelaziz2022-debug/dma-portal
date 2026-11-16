@@ -1,5 +1,5 @@
 # Initial bootstrap on the API host. Configure Portal SQL and OIDC through host settings first.
-param([Parameter(Mandatory=$true)][string]$ApiDll, [string]$Username = 'superadmin')
+param([Parameter(Mandatory=$true)][string]$ApiDll, [string]$Username = 'admin')
 $ErrorActionPreference = 'Stop'
 $resolvedApi = (Resolve-Path $ApiDll).Path
 $securePassword = Read-Host 'Initial super administrator passphrase (14-128 characters)' -AsSecureString

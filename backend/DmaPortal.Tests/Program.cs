@@ -64,11 +64,11 @@ await RejectAsync(()=>Task.Run(()=>CredentialTransport.Validate(true,false,"http
 LegacyBridge.ValidateProductionTarget("http://127.0.0.1:4001");
 LegacyBridge.ValidateProductionTarget("https://localhost:4001");
 try{LegacyBridge.ValidateProductionTarget("https://private-api.company.test");throw new Exception("Expected remote compatibility target rejection.");}catch(InvalidOperationException){}
-var authConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:SuperAdmin:InitialPassword"]="Test-only-long-passphrase!",["Authentication:SuperAdmin:Username"]="superadmin"}).Build();
+var authConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:SuperAdmin:InitialPassword"]="Test-only-long-passphrase!",["Authentication:SuperAdmin:Username"]="admin"}).Build();
 var accounts=new PortalAccounts(new SqlDatabase(authConfig),authConfig);var ct=CancellationToken.None;
 await accounts.Bootstrap(ct);
-await RejectAsync(async()=>await accounts.Login(new("superadmin","wrong-password"),ct),401);
-var localToken=await accounts.Login(new("superadmin","Test-only-long-passphrase!"),ct);
+await RejectAsync(async()=>await accounts.Login(new("admin","wrong-password"),ct),401);
+var localToken=await accounts.Login(new("admin","Test-only-long-passphrase!"),ct);
 Check((await accounts.Verify(localToken,ct))?.IsSuperAdmin==true,"local super admin session");
 Check(await accounts.Verify(localToken+"x",ct)==null,"malformed session");
 await RejectAsync(async()=>await accounts.List(PortalUser.DemoUsers[0],ct),403);
@@ -91,11 +91,11 @@ await RejectAsync(async()=>await accounts.ResolveDirectory(DirectoryIdentity("al
 await accounts.ChangePassword(new("Test-only-long-passphrase!","Changed-long-passphrase!"),PortalAccounts.SuperAdmin,ct);
 Check(await accounts.Verify(localToken,ct)==null,"password rotation revokes all sessions");
 await accounts.Bootstrap(ct);
-await RejectAsync(async()=>await accounts.Login(new("superadmin","Test-only-long-passphrase!"),ct),401);
-var changedToken=await accounts.Login(new("superadmin","Changed-long-passphrase!"),ct);
+await RejectAsync(async()=>await accounts.Login(new("admin","Test-only-long-passphrase!"),ct),401);
+var changedToken=await accounts.Login(new("admin","Changed-long-passphrase!"),ct);
 await accounts.Logout(changedToken,ct);Check(await accounts.Verify(changedToken,ct)==null,"logout revokes token");
-for(var i=0;i<5;i++)await RejectAsync(async()=>await accounts.Login(new("superadmin","wrong"),ct),401);
-await RejectAsync(async()=>await accounts.Login(new("superadmin","Changed-long-passphrase!"),ct),401);
+for(var i=0;i<5;i++)await RejectAsync(async()=>await accounts.Login(new("admin","wrong"),ct),401);
+await RejectAsync(async()=>await accounts.Login(new("admin","Changed-long-passphrase!"),ct),401);
 Console.WriteLine("Passed: super-admin login, lockout, password rotation, bootstrap idempotence, logout, management isolation, duplicate users, pending approval, immutable issuer/subject binding, privilege-claim rejection and immediate disable/remove enforcement.");
 
 var windowsConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Authentication:Windows:AllowedDomains:0"]="CORP"}).Build();
@@ -218,3 +218,23 @@ Console.WriteLine("Passed: LDAP username hint restricted to development loopback
 Check(OrdersService.SortSql("orderId","desc")=="o.OrderID DESC","unique default order sort");
 Check(OrdersService.SortSql("market","asc")=="[marketId] ASC, o.OrderID DESC","selected market sort alias");
 Console.WriteLine("Passed: unique Orders sort columns and selected market alias.");
+
+
+var stateFolder=Path.Combine(Path.GetTempPath(),"efg-native-json-"+Guid.NewGuid());
+try{
+ var jsonConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Portal:StateDirectory"]=stateFolder,["Authentication:SuperAdmin:InitialPassword"]="JSON-test-long-passphrase!"}).Build();
+ var jsonDb=new SqlDatabase(jsonConfig);var jsonAccounts=new PortalAccounts(jsonDb,jsonConfig);await jsonAccounts.Bootstrap(ct);
+ var jsonToken=await jsonAccounts.Login(new("admin","JSON-test-long-passphrase!"),ct);
+ var desk=await jsonAccounts.SaveDesk(null,new("Global operations",["egypt","gcc"],""),PortalAccounts.SuperAdmin,ct);
+ var restartedAccounts=new PortalAccounts(jsonDb,jsonConfig);Check((await restartedAccounts.Verify(jsonToken,ct))?.IsSuperAdmin==true,"JSON session survives restart");Check((await restartedAccounts.ListDesks(PortalAccounts.SuperAdmin,ct)).Any(item=>item.Id==desk.Id),"JSON desks survive restart");
+ Check(!File.ReadAllText(Path.Combine(stateFolder,"accounts.json")).Contains("JSON-test-long-passphrase!"),"JSON never stores plaintext administrator passwords");
+ var settings=new SettingsStore(jsonDb,jsonConfig);await settings.Update("user-one",new JsonObject{["monitoringView"]=new JsonObject{["search"]="saved broker"}},ct);Check((await new SettingsStore(jsonDb,jsonConfig).Read("user-one",ct))["monitoringView"]?["search"]?.GetValue<string>()=="saved broker","JSON user settings survive restart");Check((await settings.Read("user-two",ct))["monitoringView"]?["search"]?.GetValue<string>()!="saved broker","JSON preferences remain user isolated");
+ var readiness=new MarketReadiness(jsonDb,jsonConfig);var phase=await readiness.Update(1,new("open","pass","pass","pass","operator verified","0"),PortalAccounts.SuperAdmin,ct);Check((await new MarketReadiness(jsonDb,jsonConfig).Read(ct)).Single(item=>item.MarketId==1).Revision==phase.Revision,"JSON readiness survives restart");await RejectAsync(()=>readiness.Update(1,new("closed","pass","pass","pass","stale","0"),PortalAccounts.SuperAdmin,ct),409);
+ var jsonScheduleStore=new MarketSchedules(jsonDb,jsonConfig);var marketSchedule=await jsonScheduleStore.Update(1,MarketSchedules.Default(1) with {Notes="Persistent schedule"},PortalAccounts.SuperAdmin,ct);Check((await new MarketSchedules(jsonDb,jsonConfig).Read(ct)).Single(item=>item.MarketId==1).Revision==marketSchedule.Revision,"JSON schedules survive restart");
+ var counter1=new NativeJsonState<Dictionary<string,int>>(jsonConfig,"concurrency",()=>new());var counter2=new NativeJsonState<Dictionary<string,int>>(jsonConfig,"concurrency",()=>new());await Task.WhenAll(Enumerable.Range(0,10).Select(i=>(i%2==0?counter1:counter2).Access(true,state=>state["count"]=state.GetValueOrDefault("count")+1,ct)));Check(await counter1.Access(false,state=>state["count"],ct)==10,"JSON serializes independent instances");
+ var damaged=Path.Combine(stateFolder,"concurrency.json");File.WriteAllText(damaged,"{}");try{await counter1.Access(false,state=>state.Count,ct);throw new Exception("Corrupt JSON accepted");}catch(KeyNotFoundException){}catch(System.Text.Json.JsonException){}
+ Check(File.Exists(Path.Combine(stateFolder,"accounts.json.backup.json")),"JSON previous version backup retained");
+ if(!OperatingSystem.IsWindows())Check(File.GetUnixFileMode(Path.Combine(stateFolder,"accounts.json"))==(UnixFileMode.UserRead|UnixFileMode.UserWrite),"JSON state file remains private");
+}finally{if(Directory.Exists(stateFolder))Directory.Delete(stateFolder,true);}
+PortalAccounts.ValidateBootstrapPassword("admin123",true,true);Reject(()=>PortalAccounts.ValidateBootstrapPassword("admin123",false,true));Reject(()=>PortalAccounts.ValidateBootstrapPassword("admin123",true,false));
+Console.WriteLine("Passed: private JSON accounts/desks/sessions/settings/readiness/schedules survive restart, user isolation, concurrent writes, revisions, backups, corruption detection and development-only admin123 policy.");

@@ -24,3 +24,10 @@ const setup=fs.readFileSync('scripts/Setup-LocalPortal.ps1','utf8');
 assert(setup.includes('$settings.SqlServer = \'EFGDMADB-DAG.UAE.EFG-Hermes.local\''));
 assert(setup.indexOf('before-dag-migration.bak')<setup.indexOf("$settings.SqlServer = 'EFGDMADB-DAG.UAE.EFG-Hermes.local'"));
 console.log('Passed: approved reporting-server migration, saved-settings backup and existing custom-server/security settings retained.');
+
+const {localRuntimeEnvironment}=require('../scripts/localRuntime.cjs');
+const local=localRuntimeEnvironment({PORTAL_DATA_DIR:require('node:path').resolve('/tmp/portal-local-runtime-fixture'),SQL_SERVER:'Approved-Test-Server'});
+assert.equal(local.Authentication__SuperAdmin__Username,'admin');assert.equal(local.Authentication__SuperAdmin__InitialPassword,'admin123');assert.equal(local.Authentication__SuperAdmin__AllowLocalTestPassword,'true');assert.equal(localSqlEnvironment(local,'win32').SQL_SERVER,'Approved-Test-Server');
+const strong=localRuntimeEnvironment({Authentication__SuperAdmin__InitialPassword:'test-only-strong-passphrase!'});assert.equal(strong.Authentication__SuperAdmin__AllowLocalTestPassword,undefined);
+
+const os=require('node:os'),path=require('node:path'),localFs=require('node:fs');const localFolder=localFs.mkdtempSync(path.join(os.tmpdir(),'portal-saved-local-'));try{localFs.mkdirSync(path.join(localFolder,'DMA-Portal'));localFs.writeFileSync(path.join(localFolder,'DMA-Portal','local-config.json'),'\uFEFF'+JSON.stringify({SqlServer:'Saved-SQL-Server',SqlDatabase:'DMA',AdDomain:'CORP'}));const loaded=localRuntimeEnvironment({LOCALAPPDATA:localFolder});assert.equal(loaded.SQL_SERVER,'Saved-SQL-Server');assert.equal(loaded.Authentication__Ldap__Domain,'CORP');assert.equal(localSqlEnvironment(loaded,'win32').SQL_SERVER,'Saved-SQL-Server');assert.equal(localRuntimeEnvironment({LOCALAPPDATA:localFolder,SQL_SERVER:'Explicit-SQL'}).SQL_SERVER,'Explicit-SQL');}finally{localFs.rmSync(localFolder,{recursive:true,force:true});}

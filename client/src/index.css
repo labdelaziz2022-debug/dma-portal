@@ -7613,3 +7613,5 @@ button:focus-visible,a:focus-visible,summary:focus-visible {outline:3px solid #1
 .desk-directory article>div {flex:1;min-width:0;overflow-wrap:anywhere;}
 .desk-directory small {display:block;color:#526d61;margin-top:3px;}
 .desk-administration fieldset {display:flex;flex-wrap:wrap;gap:12px;}
+
+.portal-signin{max-width:440px;margin:clamp(24px,10vh,80px) auto;padding:24px;border:1px solid #d5e4db;border-radius:12px;background:white;box-shadow:0 8px 32px #153d2b0a;}.portal-signin form{display:grid;gap:16px;}.portal-signin h2{margin:0 0 8px;font-size:24px;color:#193d30;}.portal-signin label{display:grid;gap:7px;font-size:14px;}.portal-signin input{min-height:44px;width:100%;box-sizing:border-box;border:1px solid #bcd0c3;border-radius:7px;padding:10px;font:inherit;}

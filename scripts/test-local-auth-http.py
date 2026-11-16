@@ -23,7 +23,7 @@ try:
  assert request('/api/auth/dev-login',{'email':'admin@dma.local'})[0]==404
  assert request('/api/auth/users')[0]==404
  assert request('/api/admin/users')[0]==401
- status,login=request('/api/auth/admin-login',{'username':'superadmin','password':'Local-profile-test-password!'})
+ status,login=request('/api/auth/admin-login',{'username':'admin','password':'Local-profile-test-password!'})
  assert status==200 and login['user']['isSuperAdmin']
  assert request('/api/admin/users',token=login['token'])[0]==200
  print('Passed: local-only startup without OIDC, no demo-user login and authorized super-admin access.')

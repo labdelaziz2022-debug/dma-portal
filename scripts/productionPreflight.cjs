@@ -1,6 +1,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const fail=[];
-const required=['Authentication__Ldap__Server','Authentication__Ldap__Domain','Authentication__Ldap__BaseDn','ConnectionStrings__Portal','Authentication__DemoSecret','Legacy__GatewaySecret','SESSION_SIGNING_SECRET','GATEWAY_SIGNING_SECRET','SQL_SERVER','AllowedHosts','PORTAL_DATA_DIR'];
+if(!process.env.ConnectionStrings__Portal&&!process.env.Portal__StateDirectory)fail.push('Configure persistent native JSON state or Portal SQL storage');
+const required=['Authentication__Ldap__Server','Authentication__Ldap__Domain','Authentication__Ldap__BaseDn','Authentication__DemoSecret','Legacy__GatewaySecret','SESSION_SIGNING_SECRET','GATEWAY_SIGNING_SECRET','SQL_SERVER','AllowedHosts','PORTAL_DATA_DIR'];
 for(const name of required)if(!process.env[name]?.trim())fail.push(`${name} is required`);
 if(process.env.ASPNETCORE_ENVIRONMENT!=='Production')fail.push('ASPNETCORE_ENVIRONMENT must be Production');
 if(process.env.Authentication__Mode!=='Ldap')fail.push('Authentication__Mode must be Ldap');

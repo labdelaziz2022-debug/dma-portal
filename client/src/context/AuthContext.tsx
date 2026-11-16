@@ -39,6 +39,7 @@ function writeStoredUser(user: SessionUser | null): void {
 interface AuthContextValue {
   authMode: "loading" | "demo" | "oidc" | "windows" | "local" | "ldap";
   signIn: () => Promise<void>;
+  signInWithCredentials: (username:string,password:string)=>Promise<void>;
   signInAdmin: (username:string,password:string)=>Promise<void>;
   signOut: () => Promise<void>;
   user: SessionUser | null;
@@ -125,12 +126,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await queryClient.cancelQueries();setStoredToken(response.token);writeStoredUser(response.user);queryClient.clear();setToken(response.token);setUser(response.user);
   },[queryClient]);
 
+  const signInWithCredentials=useCallback(async(username:string,password:string)=>{
+    const response=await apiRequest<{token:string;user:SessionUser}>('/api/auth/portal-login',{method:'POST',portalLogin:true,body:{username,password}});
+    await queryClient.cancelQueries();setStoredToken(response.token);writeStoredUser(response.user);queryClient.clear();setToken(response.token);setUser(response.user);
+  },[queryClient]);
+
   const value = useMemo<AuthContextValue>(
     // Do not mount screen queries from cached identity before /auth/me restores
     // the session and clears the previous cache. Otherwise an active query can
     // lose its cache entry during restoration and remain in a pending state.
-    () => ({ authMode, signInAdmin, signIn, signOut: signOutCompany, user:authMode==='loading'?null:user, token:authMode==='loading'?null:token, isSwitchingRole, switchError, switchRole }),
-    [authMode, user, token, isSwitchingRole, switchError, switchRole, signInAdmin, signIn],
+    () => ({ authMode, signInWithCredentials, signInAdmin, signIn, signOut: signOutCompany, user:authMode==='loading'?null:user, token:authMode==='loading'?null:token, isSwitchingRole, switchError, switchRole }),
+    [authMode, user, token, isSwitchingRole, switchError, switchRole, signInWithCredentials, signInAdmin, signIn],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

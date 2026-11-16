@@ -13,6 +13,7 @@ public sealed record MarketSchedule(int MarketId,string Name,string TimeZone,int
 public sealed class MarketSchedules(SqlDatabase database, IConfiguration config)
 {
     public static readonly int[] MarketIds = [1, 3, 4, 9, 14, 7, 11, 10];
+    private readonly NativeJsonState<Dictionary<int,MarketSchedule>>? jsonState=NativeJsonState<Dictionary<int,MarketSchedule>>.Configured(config)?new(config,"market-schedules",()=>new()):null;
     private readonly Dictionary<int, MarketSchedule> memory = new();
     private readonly SemaphoreSlim gate = new(1, 1);
     private bool SqlEnabled => !string.IsNullOrWhiteSpace(config.GetConnectionString("Portal"));
@@ -26,8 +27,11 @@ public sealed class MarketSchedules(SqlDatabase database, IConfiguration config)
     public bool CanEdit(PortalUser user) => user.Role is "admin" or "et_member" ||
         (config.GetSection("MarketSchedules:EditorSubjects").Get<string[]>() ?? []).Contains(user.Id,StringComparer.Ordinal);
 
+    private async Task Import(CancellationToken ct){if(jsonState is not null&&SqlEnabled)await jsonState.ImportIfMissing(async()=>{var rows=await database.Query("Portal","SELECT MarketId,Payload FROM portal.MarketSchedules",new Dictionary<string,object?>(),ct);return rows.ToDictionary(row=>Convert.ToInt32(row["MarketId"]),row=>JsonSerializer.Deserialize<MarketSchedule>((string)row["Payload"]!)!);},ct);}
     public async Task<MarketSchedule[]> Read(CancellationToken ct)
     {
+        await Import(ct);
+        if(jsonState is not null)return await jsonState.Access(false,state=>MarketIds.Select(id=>state.GetValueOrDefault(id)??Default(id)).ToArray(),ct);
         if (!SqlEnabled) {
             await gate.WaitAsync(ct);
             try { return MarketIds.Select(id => memory.GetValueOrDefault(id) ?? Default(id)).ToArray(); }
@@ -73,6 +77,8 @@ public sealed class MarketSchedules(SqlDatabase database, IConfiguration config)
         Validate(id, update);
         var next = update with { Name=Default(id).Name, UpdatedAtUtc=DateTimeOffset.UtcNow.ToString("O"),
             UpdatedBy=string.IsNullOrWhiteSpace(user.DisplayName)?user.Id:user.DisplayName, Revision=Guid.NewGuid().ToString() };
+        await Import(ct);
+        if(jsonState is not null)return await jsonState.Access(true,state=>{var current=state.GetValueOrDefault(id)??Default(id);if(current.Revision!=update.Revision)throw new ApiException(409,"Configuration changed. Refresh before saving.");state[id]=next;return next;},ct,user.Id,"MarketSchedules.update");
         if (!SqlEnabled) {
             await gate.WaitAsync(ct);
             try {

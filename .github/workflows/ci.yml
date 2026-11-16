@@ -17,6 +17,7 @@ jobs:
       - run: npm run build
       - run: dotnet run --project backend/DmaPortal.Tests
       - run: python3 scripts/test-native-http.py
+      - run: python3 scripts/test-json-auth-http.py
       - run: python3 scripts/test-local-auth-http.py
       - run: npm run build --prefix server
       - run: python3 scripts/test-bridge-http.py

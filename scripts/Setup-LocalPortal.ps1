@@ -86,7 +86,7 @@ try {
         Run-Checked 'dotnet.exe' @('restore','backend/DmaPortal.Api/DmaPortal.Api.csproj')
         Run-Checked 'dotnet.exe' @('dev-certs','https','--trust')
         Write-Host "Installed. Copy your AD root and intermediate public .cer/.crt/.pem certificates into: $($settings.CertificateFolder)"
-        Write-Host 'Then run Start-DMA-Portal.bat. Local test administrator: superadmin / superadmin12.'
+        Write-Host 'Then run Start-DMA-Portal.bat. Local test administrator: admin / admin123.'
         Write-Host 'SQL requires Microsoft ODBC Driver 18 for SQL Server and SQL permission for your Windows account.'
     } else {
         if (-not (Test-Path -LiteralPath $configPath)) { throw 'Run Install-DMA-Portal.bat first.' }
@@ -145,13 +145,13 @@ try {
             $builder['Connect Timeout'] = 30
             $env:ConnectionStrings__Portal = $builder.ConnectionString
         } else {
-            Write-Host 'No portal settings database selected: administrator/users/settings are temporary unless ConnectionStrings__Portal is configured separately.'
+            Write-Host 'Portal administrator/users/settings will be saved to private JSON storage.'
         }
-        $env:Authentication__SuperAdmin__Username = 'superadmin'
-        $env:Authentication__SuperAdmin__InitialPassword = 'superadmin12'
+        $env:Authentication__SuperAdmin__Username = 'admin'
+        $env:Authentication__SuperAdmin__InitialPassword = 'admin123'
         $env:Authentication__SuperAdmin__AllowLocalTestPassword = 'true'
         Write-Host 'Starting. Open https://localhost:7443 when the API reports it is listening. Stop with Ctrl+C.'
-        Write-Host 'Local test login: superadmin / superadmin12. Existing persistent administrator passwords are not reset.'
+        Write-Host 'Local test login: admin / admin123. Existing persistent administrator passwords are not reset.'
         Run-Checked 'npm.cmd' @('run','dev:ldap')
     }
 } catch {

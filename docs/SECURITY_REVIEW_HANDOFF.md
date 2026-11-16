@@ -54,3 +54,12 @@ Local verification covers Linux ODBC module loading under restricted settings, n
 - Unknown Force Cancel outcomes must be investigated before resubmission. Per-order submission membership and historical FIX evidence are not reconstructed from incomplete source data.
 - The earlier Lighthouse run failed a network-dependency-tree performance assertion. This is tracked separately from security/code correctness; it has not been hidden by lowering thresholds. Load/performance approval still requires representative production data and report execution plans.
 - Private hostnames/configuration and signed scan/report artifacts must remain within approved access/retention controls. Security approval and production change authorization remain with the company teams; no cluster or database deployment was performed by this preparation.
+
+
+## JSON configuration and unified sign-in update
+
+The selected OpenShift profile now mounts the private PVC in the native container as well as Node. Native accounts/desks/hashed sessions, settings and market configuration use private versioned/checksummed JSON with atomic commits, previous-version backups and file locking. Optional Portal SQL is a one-time read-only migration source; reporting SQL remains read-only. Review the migration and backup/restore procedures before production.
+
+The common credential form dispatches the reserved administrator name to the existing password-verified local account; other credential logins use LDAPS only when configured. Failed administrator credentials do not fall through to AD. The `admin` alias does not skip hashing, lockout, transport validation, role/scope checks or audit. A Development-only `admin123` bootstrap is not a production credential: production bootstrap validation rejects it and a JSON registry marked local-test cannot be used in Production. Local weak-default launchers disable LAN sharing and keep API listeners loopback-only.
+
+The report-cache JSON contains authenticated AES-256-GCM ciphertext rather than plaintext filters, accounts or rows; entry scope-key hashes and expiry are authenticated as associated data. A domain-separated derived key uses the existing random session secret. TTLs are not extended on restart. Cache corruption, expired data and key rotation fail to a source reload. Native configuration corruption instead fails closed and requires backup recovery.

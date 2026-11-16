@@ -11,13 +11,17 @@ public sealed record MarketStateUpdate(string Phase, string Session, string Refe
 public sealed class MarketReadiness(SqlDatabase database, IConfiguration config)
 {
     public static readonly int[] MarketIds = [1, 3, 4, 9, 14, 7, 11, 10];
+    private readonly NativeJsonState<Dictionary<int,MarketState>>? jsonState=NativeJsonState<Dictionary<int,MarketState>>.Configured(config)?new(config,"market-readiness",()=>new()):null;
     private readonly Dictionary<int, MarketState> memory = new();
     private readonly SemaphoreSlim gate = new(1, 1);
     private bool SqlEnabled => !string.IsNullOrWhiteSpace(config.GetConnectionString("Portal"));
     public static MarketState Default(int id) => new(id, "unknown", "pending", "pending", "pending", "", null, null, "0");
 
+    private async Task Import(CancellationToken ct){if(jsonState is not null&&SqlEnabled)await jsonState.ImportIfMissing(async()=>{var rows=await database.Query("Portal","SELECT MarketId,Payload FROM portal.MarketReadiness",new Dictionary<string,object?>(),ct);return rows.ToDictionary(row=>Convert.ToInt32(row["MarketId"]),row=>JsonSerializer.Deserialize<MarketState>((string)row["Payload"]!)!);},ct);}
     public async Task<MarketState[]> Read(CancellationToken ct)
     {
+        await Import(ct);
+        if(jsonState is not null)return await jsonState.Access(false,state=>MarketIds.Select(id=>state.GetValueOrDefault(id)??Default(id)).ToArray(),ct);
         if (!SqlEnabled) {
             await gate.WaitAsync(ct);
             try { return MarketIds.Select(id => memory.GetValueOrDefault(id) ?? Default(id)).ToArray(); }
@@ -42,6 +46,8 @@ public sealed class MarketReadiness(SqlDatabase database, IConfiguration config)
         Validate(id, update);
         var next = new MarketState(id, update.Phase, update.Session, update.Reference, update.Routing, update.Notes.Trim(),
             DateTimeOffset.UtcNow.ToString("O"), (string.IsNullOrWhiteSpace(user.DisplayName) ? user.Id : user.DisplayName), Guid.NewGuid().ToString());
+        await Import(ct);
+        if(jsonState is not null)return await jsonState.Access(true,state=>{var current=state.GetValueOrDefault(id)??Default(id);if(current.Revision!=update.Revision)throw new ApiException(409,"Configuration changed. Refresh before saving.");state[id]=next;return next;},ct,user.Id,"MarketReadiness.update");
         if (!SqlEnabled) {
             await gate.WaitAsync(ct);
             try {

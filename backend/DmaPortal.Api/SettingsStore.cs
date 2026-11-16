@@ -5,17 +5,23 @@ using System.Data;
 namespace DmaPortal.Api;
 public sealed class SettingsStore(SqlDatabase database, IConfiguration config)
 {
+    private readonly NativeJsonState<Dictionary<string,JsonObject>>? jsonState=NativeJsonState<Dictionary<string,JsonObject>>.Configured(config)?new(config,"user-settings",()=>new()):null;
     private readonly ConcurrentDictionary<string, JsonObject> memory = new();
     private readonly SemaphoreSlim gate = new(1, 1);
     private bool SqlEnabled => !string.IsNullOrWhiteSpace(config.GetConnectionString("Portal"));
+    private async Task Import(CancellationToken ct){if(jsonState is not null&&SqlEnabled)await jsonState.ImportIfMissing(async()=>{var rows=await database.Query("Portal","SELECT UserId,Payload FROM portal.UserSettings",new Dictionary<string,object?>(),ct);return rows.ToDictionary(row=>(string)row["UserId"]!,row=>JsonNode.Parse((string)row["Payload"]!)!.AsObject());},ct);}
     public async Task<JsonObject> Read(string userId, CancellationToken ct)
     {
+        await Import(ct);
+        if(jsonState is not null)return await jsonState.Access(false,state=>state.TryGetValue(userId,out var saved)?(JsonObject)saved.DeepClone():Responses.SettingsDefaults(),ct);
         if (!SqlEnabled) return memory.TryGetValue(userId, out var value) ? (JsonObject)value.DeepClone() : Responses.SettingsDefaults();
         var rows = await database.Query("Portal", "SELECT Payload FROM portal.UserSettings WHERE UserId = @UserId", new Dictionary<string, object?> { ["UserId"] = userId }, ct);
         return rows.Count == 0 ? Responses.SettingsDefaults() : JsonNode.Parse((string)rows[0]["Payload"]!)!.AsObject();
     }
     public async Task<JsonObject> Update(string userId, JsonObject patch, CancellationToken ct)
     {
+        await Import(ct);
+        if(jsonState is not null)return await jsonState.Access(true,state=>{var value=Merge(state.TryGetValue(userId,out var saved)?(JsonObject)saved.DeepClone():Responses.SettingsDefaults(),patch);state[userId]=(JsonObject)value.DeepClone();return value;},ct,userId,"settings.update");
         if (!SqlEnabled) {
             await gate.WaitAsync(ct);
             try { var value = Merge(await Read(userId, ct), patch); memory[userId] = (JsonObject)value.DeepClone(); return value; } finally { gate.Release(); }

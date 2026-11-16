@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 var builder=WebApplication.CreateBuilder(args);
+if(!NativeJsonState<AccountState>.Configured(builder.Configuration)&&!string.IsNullOrWhiteSpace(builder.Configuration["PORTAL_DATA_DIR"]))builder.Configuration["Portal:StateDirectory"]=Path.Combine(builder.Configuration["PORTAL_DATA_DIR"]!,"native");
 var demo=builder.Configuration.GetValue<bool>("Authentication:DemoEnabled");
 var ldap=string.Equals(builder.Configuration["Authentication:Mode"],"Ldap",StringComparison.OrdinalIgnoreCase);
 var localOnly=string.Equals(builder.Configuration["Authentication:Mode"],"Local",StringComparison.OrdinalIgnoreCase);
@@ -16,7 +17,7 @@ var legacy=builder.Configuration.GetValue<bool>("Legacy:Enabled");
 if(demo&&!builder.Environment.IsDevelopment())throw new InvalidOperationException("Demo authentication is restricted to Development.");
 if(legacy&&(builder.Configuration["Authentication:DemoSecret"]?.Length??0)<32)throw new InvalidOperationException("Compatibility mode requires a shared DemoSecret of at least 32 characters.");
 if(legacy&&!builder.Environment.IsDevelopment())LegacyBridge.ValidateProductionTarget(builder.Configuration["Legacy:BaseUrl"]);
-if(!builder.Environment.IsDevelopment()&&string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal")))throw new InvalidOperationException("Production requires SQL-backed portal settings.");
+if(!builder.Environment.IsDevelopment()&&!NativeJsonState<AccountState>.Configured(builder.Configuration)&&string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal")))throw new InvalidOperationException("Production requires persistent portal JSON storage or SQL-backed settings.");
 if(!demo&&!windows&&!localOnly&&!ldap&&(string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Authority"])||string.IsNullOrWhiteSpace(builder.Configuration["Authentication:Audience"])))throw new InvalidOperationException("Configure company JWT Authority and Audience.");
 if(localOnly && (!builder.Environment.IsDevelopment()||demo))throw new InvalidOperationException("Local-only authentication requires Development with demo login disabled.");
 if(ldap) {
@@ -97,10 +98,11 @@ app.Use(async(context,next)=>{
 });
 app.MapGet("/api/health",()=>new {status="ok",service="dma-portal-aspnetcore",timeUtc=DateTimeOffset.UtcNow});
 app.MapGet("/health/live",()=>Results.Ok(new{status="ok"}));
-app.MapGet("/health/ready",async(SqlDatabase db,LegacyBridge bridge,CancellationToken ct)=>{
+app.MapGet("/health/ready",async(SqlDatabase db,LegacyBridge bridge,PortalAccounts accounts,CancellationToken ct)=>{
     try {
+        if(NativeJsonState<AccountState>.Configured(builder.Configuration)){NativeJsonState<AccountState>.CheckWritable(builder.Configuration);if(!await accounts.Ready(ct))return Results.StatusCode(503);}
         if(db.Enabled)await db.Query("Reporting","SELECT 1 AS Ready",new Dictionary<string,object?>(),ct);
-        if(!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal"))){await db.Query("Portal","SELECT TOP (1) UserId FROM portal.UserSettings",new Dictionary<string,object?>(),ct);await db.Query("Portal","SELECT TOP (1) Id FROM portal.AccountRegistry",new Dictionary<string,object?>(),ct);}
+        if(!NativeJsonState<AccountState>.Configured(builder.Configuration)&&!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal"))){await db.Query("Portal","SELECT TOP (1) UserId FROM portal.UserSettings",new Dictionary<string,object?>(),ct);await db.Query("Portal","SELECT TOP (1) Id FROM portal.AccountRegistry",new Dictionary<string,object?>(),ct);}
         return await bridge.Ready(ct)?Results.Ok(new{status="ready"}):Results.StatusCode(503);
     } catch(Exception e) {app.Logger.LogWarning("Readiness check failed: {Category}",ResponseProtection.ErrorCategory(e));return Results.StatusCode(503);}
 });
@@ -129,6 +131,16 @@ if(windows) app.MapPost("/api/auth/windows-login",async(HttpContext context,Port
 app.MapPost("/api/auth/logout",async(HttpContext context,PortalAccounts accounts)=>{
     var user=PortalUser.From(context.User);await accounts.Logout(context.Request.Headers.Authorization.ToString()[7..],context.RequestAborted,user.Id);return Results.NoContent();
 }).RequireAuthorization();
+app.MapPost("/api/auth/portal-login",async(HttpContext context,PortalAccounts accounts,LdapSignIn directory)=>{
+    CredentialTransport.Validate(context.Request.IsHttps,builder.Environment.IsDevelopment(),context.Request.Headers.Origin.ToString(),$"{context.Request.Scheme}://{context.Request.Host}",context.Request.Headers["X-DMA-Portal-Login"].ToString());
+    var body=await context.Request.ReadFromJsonAsync<AdminLogin>(context.RequestAborted)??throw new ApiException(400,"Credentials required.");
+    if(body.Username is null||body.Password is null||body.Username.Length>200||body.Password.Length>256)throw new ApiException(400,"Invalid credentials.");
+    body=body with {Username=body.Username.Trim()};
+    if(await accounts.IsAdministratorUsername(body.Username,context.RequestAborted))return Results.Ok(new{token=await accounts.Login(body,context.RequestAborted),user=PortalAccounts.SuperAdmin});
+    if(!ldap)throw new ApiException(400,"Corporate credential sign-in is not configured for this profile. Use company single sign-on or the portal administrator account.");
+    LdapSignIn.ValidateTransport(context.Request.IsHttps,context.Request.Headers.Origin,$"{context.Request.Scheme}://{context.Request.Host}","1");
+    var result=await directory.Login(new(body.Username,body.Password),context.RequestAborted);return Results.Ok(new{token=result.Token,user=result.User});
+}).RequireRateLimiting("ldap-login");
 app.MapPost("/api/auth/admin-login",async(HttpContext context,PortalAccounts accounts)=>{
     CredentialTransport.Validate(context.Request.IsHttps,builder.Environment.IsDevelopment(),context.Request.Headers.Origin.ToString(),$"{context.Request.Scheme}://{context.Request.Host}",context.Request.Headers["X-DMA-Admin-Login"].ToString());
     var body=await context.Request.ReadFromJsonAsync<AdminLogin>(context.RequestAborted)??throw new ApiException(400,"Credentials required.");
