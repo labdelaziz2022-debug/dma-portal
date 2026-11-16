@@ -26,12 +26,13 @@ export function cancelActionResults(body:string,payload:ForceCancelPayload[]):{r
 
 export function cancelActionOutcome(row:CancelActionResult):CancelOutcome {
   if(row.state!=='Reported')return'unknown';
-  const message=`${row.notificationMessage} ${row.failureReason}`.toLowerCase();
-  if(/\b(cancelled|canceled|success(?:ful(?:ly)?)?|completed|performed|accepted|done)\b/.test(message))return'succeeded';
-  if(/\b(fail(?:ed|ure)?|reject(?:ed|ion)?|error|unable|denied|invalid|not\s+(?:cancelled|canceled|found|allowed))\b/.test(message))return'failed';
-  const reason=row.failureReason.trim().toLowerCase();
-  if(reason&&!['0','none','null','not supplied',''].includes(reason))return'failed';
-  return'unknown';
+  // The API failure code is authoritative. Message wording must never turn
+  // a rejection (e.g. "OrderStatus is cancelled") into a reported success.
+  const reason=row.failureReason.trim();
+  if(!/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(reason))return'unknown';
+  const code=Number(reason);
+  if(!Number.isFinite(code))return'unknown';
+  return code===0?'succeeded':'failed';
 }
 
 /** One order is successful only when every requested action succeeded; any failed action fails the order. */

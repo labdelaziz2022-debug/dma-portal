@@ -130,8 +130,8 @@ UTF-8 body, including non-2xx responses. Redirects are displayed rather than fol
 An HTTP 200 response does **not** establish per-order success.
 
 For the supplied response contract, the table presents every submitted order/action
-with its returned `failureReason` and `notificationMessage`. It makes no assumptions
-about enum meanings (for example, reason 3 remains reason 3). Missing actions and
+with its returned `failureReason` and `notificationMessage`. Zero is success and
+nonzero is rejected; raw codes remain visible without inventing further enum descriptions. Missing actions and
 duplicate/ambiguous order results are marked explicitly; unmatched response entries
 and non-array/non-JSON bodies produce warnings. The full body stays available to
 inspect/download. HTML is displayed only as text, never executed. Search and sorting
@@ -205,3 +205,10 @@ Its complete two-panel visual redesign is not deployed by the functional changes
 Verification: 69 regression suites, client/server builds and lint (zero errors, 12
 existing warnings), protected-broker/single-order HTTP tests, actual UI fixture checks
 and design-only browser interaction tests. No production API cancellation was sent.
+
+
+### Cancellation response outcome rule
+
+For each submitted order/action, numeric `failureReason = 0` means succeeded; any finite nonzero code means rejected. `notificationMessage` is shown unchanged for investigation and never overrides the code. For example, failureReason 3 with “OrderStatus is cancelled” is rejected, not successful. Missing/null/malformed codes, missing action results, duplicate order entries or invalid JSON remain “Needs review”. HTTP 200 alone does not establish per-order success.
+
+An order succeeds only when every requested action succeeds. Any rejected action makes the order rejected; incomplete results otherwise need review. The supplied three-order/action-3 response with failureReason 0 and null messages yields three succeeded orders. Both market/client action selection and existing submission/replay safeguards remain unchanged.
