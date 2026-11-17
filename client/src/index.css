@@ -7615,3 +7615,25 @@ button:focus-visible,a:focus-visible,summary:focus-visible {outline:3px solid #1
 .desk-administration fieldset {display:flex;flex-wrap:wrap;gap:12px;}
 
 .portal-signin{max-width:440px;margin:clamp(24px,10vh,80px) auto;padding:24px;border:1px solid #d5e4db;border-radius:12px;background:white;box-shadow:0 8px 32px #153d2b0a;}.portal-signin form{display:grid;gap:16px;}.portal-signin h2{margin:0 0 8px;font-size:24px;color:#193d30;}.portal-signin label{display:grid;gap:7px;font-size:14px;}.portal-signin input{min-height:44px;width:100%;box-sizing:border-box;border:1px solid #bcd0c3;border-radius:7px;padding:10px;font:inherit;}
+
+/* B2Broker workspace: readable identities and keyboard-accessible parent groups. */
+.b2broker-workspace .broker-connection-group > summary { display:flex; align-items:center; gap:10px; padding:12px; border-radius:7px; color:#111; background:#edf5f0; cursor:pointer; list-style:none; }
+.b2broker-workspace .broker-connection-group > summary::-webkit-details-marker { display:none; }
+.b2broker-workspace .broker-connection-group > summary::before { content:"›"; flex:none; font-size:22px; line-height:1; }
+.b2broker-workspace .broker-connection-group[open] > summary::before { transform:rotate(90deg); }
+.b2broker-workspace .broker-connection-group > summary:focus-visible { outline:2px solid #087957; outline-offset:2px; }
+.b2broker-workspace .broker-connection-group__names { display:grid; gap:3px; flex:1; min-width:0; overflow-wrap:anywhere; }
+.b2broker-workspace .broker-connection-group > summary small { flex:none; color:#37463d; font-size:12px; }
+.b2broker-workspace .broker-connection-group__names strong { font-size:15px; font-weight:650; }
+.b2broker-workspace .broker-connection-group__names > span { color:#37463d; font-size:14px; }
+.b2broker-workspace .broker-hero { background:#f4f8f5; border-bottom:1px solid #dce7e0; color:#111; }
+.b2broker-workspace .broker-hero .broker-hero__identity { min-width:0; }
+.b2broker-workspace .broker-hero .broker-hero__identity > div { min-width:0; overflow-wrap:anywhere; }
+.b2broker-workspace .broker-hero .broker-hero__identity :is(h2,p,small) { color:#111; white-space:pre-wrap; overflow-wrap:anywhere; }
+.b2broker-workspace .broker-hero .broker-hero__identity h2 { font-size:22px; line-height:1.5; font-weight:650; }
+.b2broker-workspace .broker-hero .broker-hero__identity :is(p,small) { font-size:14px; line-height:1.6; }
+.b2broker-workspace .broker-hero .broker-hero__identity > span { color:#111; background:#e0eee5; border-color:#cadfd2; }
+.b2broker-workspace .broker-directory__identity :is(strong,small) { color:#111; white-space:normal; overflow-wrap:anywhere; text-overflow:clip; line-height:1.5; }
+.b2broker-workspace .broker-directory__identity strong { font-size:15px; font-weight:650; }
+.b2broker-workspace .broker-directory__identity small { font-size:14px; }
+.b2broker-workspace { font-family:var(--font-sans); font-size:15px; text-rendering:auto; -webkit-font-smoothing:auto; -moz-osx-font-smoothing:auto; }

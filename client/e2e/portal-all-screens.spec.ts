@@ -324,3 +324,32 @@ test('Service Monitoring shows every sender-target session and is read only',asy
  await expect(page.locator('.service-page').getByRole('button',{name:/^(Acknowledge|Add service|Save service)$/})).toHaveCount(0);
  await expect(page.locator('.service-page').getByRole('link',{name:'Manage services',exact:true})).toHaveCount(0);
 });
+
+test('B2Broker groups expand connections and preserve readable identity text',async({page})=>{
+ const connections=[{b2bBrokerId:'1092',code:'CAPINV\n==============Closed=============',internationalBrokerId:40,adviserId:8,internationalBrokerName:'Capital Investments',adviserName:'Capital Fund',hubId:'1',hub:'DMA',hubCode:'DMA',marketCodeType:'Bloomberg',fixProtocolVersion:'FIX 4.2',replyWithCurrencyIsoCode:true,suspended:false},{b2bBrokerId:'1093',code:'CAPINV2',internationalBrokerId:40,adviserId:8,internationalBrokerName:'Capital Investments',adviserName:'Capital Fund',hubId:'1',hub:'DMA',hubCode:'DMA',marketCodeType:'Bloomberg',fixProtocolVersion:'FIX 4.2',replyWithCurrencyIsoCode:true,suspended:false}];
+ await page.route('**/api/screens/b2broker/**',route=>{
+  const url=new URL(route.request().url());
+  const data=url.pathname.endsWith('/reference')?[{hubs:[],marketCodeTypes:[],total:2,active:2,suspended:0}]:url.pathname.endsWith('/search')?connections:[{profile:connections[0],configKeys:[],marketBehaviors:[],matchingCriteria:[],routingMappings:[],marketLimits:[],marketConfig:[],fixTemplates:[]}];
+  return route.fulfill({json:{data,lastUpdatedUtc:new Date().toISOString()}});
+ });
+ await page.goto('/b2broker');
+ const group=page.locator('.broker-connection-group');
+ await expect(group).toHaveCount(1);
+ await expect(group.locator('summary')).toContainText('Capital Investments');
+ await expect(group.locator('summary')).toContainText('Capital Fund');
+ await expect(group.getByRole('button').first()).not.toBeVisible();
+ await group.locator('summary').focus();await page.keyboard.press('Enter');
+ await expect(group.getByRole('button')).toHaveCount(2);
+ await group.getByRole('button').first().click();
+ await expect(page.locator('.broker-hero h2')).toHaveText(connections[0].code);
+ await expect(page.locator('.broker-hero h2')).toHaveCSS('color','rgb(17, 17, 17)');
+ await expect(page.locator('.broker-hero')).toContainText('B2Broker ID 1092');
+ await page.locator('.operations-filters > summary').click();
+ const search=page.getByRole('searchbox',{name:'Connection search'});
+ for(const term of ['1092','CAPINV','Capital Investments','40']){
+  await search.fill(term);
+  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/screens/b2broker/search'&&new URL(r.url()).searchParams.get('query')===term);
+  await page.getByRole('button',{name:'Apply filters',exact:true}).click();await response;
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});

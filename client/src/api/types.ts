@@ -830,6 +830,10 @@ export interface RouterReference {
 // ---------------------------------------------------------------------------
 
 export interface B2BrokerSearchResult {
+  internationalBrokerId?: number | null;
+  adviserId?: number | null;
+  internationalBrokerName?: string | null;
+  adviserName?: string | null;
   b2bBrokerId: string;
   code: string;
   hubId: string;

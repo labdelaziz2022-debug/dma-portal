@@ -315,7 +315,7 @@ export async function findB2Brokers(filters: B2BrokerFilters) {
 
   if (filters.query) {
     request.input('Query', sql.NVarChar(256), `%${filters.query}%`);
-    predicates.push(`(b.Code LIKE @Query OR CONVERT(varchar(20), b.B2BBrokerID) LIKE @Query OR ${brokerNameSearch('b.Code','@Query')})`);
+    predicates.push(`(b.Code LIKE @Query OR CONVERT(varchar(20), b.B2BBrokerID) LIKE @Query OR ${brokerNameSearch('b.Code','@Query',true)})`);
   }
   if (filters.hubId !== undefined) {
     request.input('HubID', sql.SmallInt, filters.hubId);
@@ -333,7 +333,7 @@ export async function findB2Brokers(filters: B2BrokerFilters) {
   const result = await request.query<UnknownRow>(`
     SELECT TOP (500)
       b.B2BBrokerID AS b2bBrokerId,
-      b.Code AS code,etBroker.internationalBrokerName,etBroker.adviserName,
+      b.Code AS code,etBroker.internationalBrokerId,etBroker.adviserId,etBroker.internationalBrokerName,etBroker.adviserName,
       b.IsSuspended AS suspended,
       b.B2BHubID AS hubId,
       h.Name AS hub,
@@ -352,7 +352,7 @@ export async function findB2Brokers(filters: B2BrokerFilters) {
 
   return result.recordset.map((row) => ({
     b2bBrokerId: textValue(row.b2bBrokerId),
-    code: textValue(row.code),internationalBrokerName:nullableText(row.internationalBrokerName),adviserName:nullableText(row.adviserName),
+    code: textValue(row.code),internationalBrokerId:row.internationalBrokerId==null?null:numberValue(row.internationalBrokerId),adviserId:row.adviserId==null?null:numberValue(row.adviserId),internationalBrokerName:nullableText(row.internationalBrokerName),adviserName:nullableText(row.adviserName),
     hubId: textValue(row.hubId),
     hub: textValue(row.hub, '—'),
     hubCode: textValue(row.hubCode, '—'),

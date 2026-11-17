@@ -258,7 +258,7 @@ export function B2BrokerPage() {
   const refreshing = referenceQuery.isRefreshing || searchQuery.isRefreshing || detailQuery.isRefreshing;
 
   return (
-    <div className="ops-screen operations-workspace">
+    <div className="ops-screen operations-workspace b2broker-workspace">
       <ScreenHeader
         title="B2Broker Workspace"
         error={searchQuery.isError||detailQuery.isError}
@@ -299,7 +299,7 @@ export function B2BrokerPage() {
           <div>
             <span className="ops-panel__eyebrow">Connection directory</span>
             <h2>Find a B2Broker profile</h2>
-            <p>Filter by live hub, state, protocol identity, or connection code.</p>
+            <p>Search connections by broker, fund manager or identity.</p>
           </div>
           <Badge tone="good">Production DMA</Badge>
         </div>
@@ -321,7 +321,7 @@ export function B2BrokerPage() {
           </div>
           <label className="field ops-filter--wide">
             <span className="field__label">Connection search</span>
-            <SearchField label="Connection search" value={draft.query??''} onChange={value=>setDraft(current=>({...current,query:value||undefined}))} placeholder="B2Broker ID or code / Tag 115"/>
+            <SearchField label="Connection search" value={draft.query??''} onChange={value=>setDraft(current=>({...current,query:value||undefined}))} placeholder="B2Broker ID, code, IB name or IB number"/>
           </label>
           <label className="field">
             <span className="field__label">Hub</span>
@@ -394,7 +394,7 @@ export function B2BrokerPage() {
               <EmptyState message="No B2Broker connections match these filters." />
             ) : (
               <div className="broker-directory__list">
-                {connectionGroups.map(group=><section className="broker-connection-group" key={group.key}><header><strong>{group.broker}</strong><span>{group.manager}</span><small>{group.connections.length} connection{group.connections.length===1?'':'s'}</small></header>{group.connections.map((broker) => (
+                {connectionGroups.map(group=><details className="broker-connection-group" key={group.key} name="broker-connections"><summary><span className="broker-connection-group__names"><strong>{group.broker}</strong><span>{group.manager}</span></span><small>{group.connections.length} connection{group.connections.length===1?'':'s'}</small></summary>{group.connections.map((broker) => (
                   <button
                     key={broker.b2bBrokerId}
                     type="button"
@@ -408,12 +408,12 @@ export function B2BrokerPage() {
                   >
                     <span className="broker-directory__avatar">{broker.code.slice(0, 2).toUpperCase()}</span>
                     <span className="broker-directory__identity">
-                      <strong className="mono">{broker.code}</strong><small>{brokerDirectory.label(broker.code)!==broker.code?brokerDirectory.label(broker.code).slice(broker.code.length+3):''}</small>
+                      <strong className="mono">{broker.code}</strong>
                       <small>{broker.hub} · ID {broker.b2bBrokerId}</small>
                     </span>
                     <Badge tone={broker.suspended ? "warn" : "good"}>{broker.suspended ? "Suspended" : "Active"}</Badge>
                   </button>
-                ))}</section>)}
+                ))}</details>)}
               </div>
             )}
           </aside>

@@ -8,3 +8,8 @@ assert(groups.some(item=>item.connections.length===1&&item.connections[0].code==
 assert(groups.some(item=>item.connections.length===1&&item.connections[0].code==='D'));
 assert(groups.some(item=>item.connections.length===1&&item.connections[0].code==='E'));
 console.log('Passed: verified broker/manager grouping, separate managers, ambiguous identities and unmatched connections.');
+const direct=group([{code:'CAPINV',b2bBrokerId:'1092',internationalBrokerId:40,adviserId:8,internationalBrokerName:'Capital',adviserName:'Fund'},{code:'CAPINV2',b2bBrokerId:'1093',internationalBrokerId:40,adviserId:8,internationalBrokerName:'Capital',adviserName:'Fund'}],[]);
+assert.equal(direct.length,1);assert.equal(direct[0].connections.length,2);assert.equal(direct[0].broker,'Capital');
+const ambiguous=group([{code:'A',b2bBrokerId:'1',internationalBrokerId:null,adviserId:null}], [identity('A',1,2)]);
+assert.equal(ambiguous[0].broker,'Unassigned international broker');
+console.log('Passed: search-result identities group without a separate directory and ambiguous source identities remain unassigned.');
