@@ -1,3 +1,4 @@
+import {useInstantFilters} from '../lib/useInstantFilters';
 import {orderJourneyPath} from '../lib/orderLifecycle';
 import {PortalSelect} from '../components/PortalSelect';
 import { exactOrderDay, validOrderPeriod } from '../lib/orderPeriod';
@@ -448,7 +449,7 @@ function OrderExecutionPanel({ order, source, forceCancelBasePath }: { order: Or
 
       <div className="order-execution-metrics">
         <div>
-          <span>Ordered</span>
+          <span>Qty</span>
           <strong>{formatNumber(order.quantity)}</strong>
         </div>
         <div className="order-execution-metrics__accent">
@@ -577,6 +578,11 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(()=>new Set());
+  useInstantFilters(draft,value=>{
+    if(JSON.stringify(value)===JSON.stringify(applied))return;
+    if(!validOrderPeriod(value.fromUtc,value.toUtc,value.source)){setDateError('Choose a valid date period.');return;}
+    setDateError('');setApplied(value);setPage(1);setExpandedRowId(null);setSelectedOrderIds(new Set());
+  });
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportWarnings, setExportWarnings] = useState<string[]>([]);
   const [exportColumns,setExportColumns] = useState<readonly (keyof OrderRow)[]>(ORDER_EXPORT_COLUMNS);
@@ -839,7 +845,7 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
       },
       {
         key: "quantity",
-        label: "Ordered",
+        label: "Qty",
         filter: (
           <OrderColumnFilter label="Ordered quantity" mode={draft.quantityMode} options={NUMBER_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, quantityMode: mode as OrderNumberFilterMode }))}><input
             className="order-column-filter order-column-filter--numeric"
@@ -1012,13 +1018,6 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
     setSelectedOrderIds(new Set());
   }
 
-  function applyTableFilters() {
-    setApplied((current) => ({ ...current, ...tableFilters(draft) }));
-    setPage(1);
-    setExpandedRowId(null);
-    setSelectedOrderIds(new Set());
-  }
-
   function clearTableFilters() {
     const clean = tableFilters(defaultFilters());
     setDraft((current) => ({ ...current, ...clean }));
@@ -1087,7 +1086,7 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
         </div>
 
         <div className="orders-filter-panel__main">
-          <SearchField label="Global order search" value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} placeholder="Order ID, broker, account or security…" hint="Press Search orders to apply across all results" />
+          <SearchField label="Global order search" value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} placeholder="Order ID, broker, account or security…" hint="Search updates automatically across all results" />
           {draft.source === "historical" && <label className="orders-filter-field"><span>Archive period</span><PortalSelect value={archiveDateMode} onChange={event => {
             const mode = event.target.value as "exact" | "range";
             setArchiveDateMode(mode);
@@ -1122,13 +1121,14 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
             <span>B2B broker code</span>
             <input
               aria-label="B2B broker code"
+              list="orders-broker-codes"
               value={draft.b2bBrokerSearch}
               onChange={(event) => setDraft((current) => ({ ...current, b2bBrokerSearch: event.target.value }))}
               placeholder="e.g. UX-908A4E7C"
               autoComplete="off"
             />
           </label>
-          <button type="submit" className="btn btn--primary orders-filter-panel__apply">Search orders</button>
+          <datalist id="orders-broker-codes">{brokerOptions.map(broker=><option key={broker.b2bBrokerId} value={broker.code}>{broker.hubName}</option>)}</datalist><span className="instant-search-hint">Updates as you type</span>
           <button
             type="button"
             className={`orders-filter-panel__toggle${advancedOpen ? " is-open" : ""}`}
@@ -1238,7 +1238,7 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
           <h2>Orders</h2>
           <p>One order per row. Select any order to inspect its executions.</p>
         </div>
-        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><button type="button" className="btn btn--secondary" onClick={applyTableFilters} disabled={tableFiltersMatch(draft,applied)}>{tableFiltersMatch(draft,applied)?"Filters applied":"Apply table filters"}</button><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details><button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={rows.length === 0 || !exportColumns.length}>Export page</button><button type="button" className="btn btn--primary" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length}>{isExporting ? "Exporting…" : "Export all"}</button></div>
+        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details><button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={rows.length === 0 || !exportColumns.length}>Export page</button><button type="button" className="btn btn--primary" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length}>{isExporting ? "Exporting…" : "Export all"}</button></div>
       </div>
 
       {applied.source === "today" && <div className="orders-bulk-actions" role="region" aria-label="Selected order actions">
@@ -1257,7 +1257,7 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
         />
       )}
       {listQuery.isPending && <LoadingSkeleton rows={10} />}
-      <div onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".data-table__filter-row")){event.preventDefault();applyTableFilters();}}}>
+      <div onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".data-table__filter-row")){event.preventDefault();applyFilters();}}}>
       {(
         <>
           <DataTable

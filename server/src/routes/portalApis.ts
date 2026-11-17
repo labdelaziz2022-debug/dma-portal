@@ -1,3 +1,4 @@
+import {createHash} from 'crypto';
 import {getApiMonitorCards,monitorEndpoint,monitorResponse} from '../lib/apiMonitorCards';
 import {loadClientNamesForOrders} from '../db/etClientNames';
 import {Router} from 'express';
@@ -7,7 +8,7 @@ import {AppError,badRequest,forbidden,notFound} from '../lib/errors';
 import {getPortalReadApis,readApiId} from '../lib/portalReadApis';
 import {requestPortalReadApi} from '../lib/portalReadTransport';
 import {fixMessages,rejectedOrders,rejectionCount} from '../lib/portalApiData';
-import {apiReportingDay,findCurrentApiOrders,findVisibleApiSecurities} from '../db/portalApiOrdersRepository';
+import {apiReportingDay,findCurrentApiOrders,findVisibleApiSecurities,findApiSecurityIdentities} from '../db/portalApiOrdersRepository';
 import {forceCancelId} from '../db/forceCancelRepository';
 import {cache} from '../lib/cache';
 export const portalApisRouter=Router();
@@ -41,7 +42,9 @@ portalApisRouter.get('/monitoring/api-rejected-orders',requireScreen('monitoring
   if(snapshot.countFailed)warnings.push('The count API is unavailable; the details count remains visible.');if(snapshot.reportedCount!==null&&snapshot.reportedCount!==rows.length)warnings.push('The API-reported count differs from the verified returned details. No missing details were inferred.');
   let names=new Map<number,string>();
   if(user.entitlements.canRevealNin){try{names=await loadClientNamesForOrders(rows.flatMap(row=>row.orderID===null?[]:[row.orderID]),!allScope);}catch{warnings.push('Client names are unavailable. Returned rejections remain visible.');}}
-  const data=rows.map(row=>{const account=resolve(row.accountCode).value;const reason=!user.entitlements.canRevealNin&&row.accountCode?row.rejectionReason.replace(new RegExp(row.accountCode.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),()=>account):row.rejectionReason;return{...row,clientName:names.get(row.orderID!)??null,accountCode:account,rejectionReason:reason,rejectionFIXMessage:user.entitlements.canRevealNin?row.rejectionFIXMessage:null};});
+  let identities=new Map<string,{securityId:number;marketId:number;bloombergCode:string|null}>();
+  try{const isins=[...new Set(rows.map(row=>row.isinCode).filter(Boolean))].sort();const identityKey=createHash('sha256').update(JSON.stringify(isins)).digest('hex');identities=await cache.getOrSet(`api-rejection-securities:${allScope}:${identityKey}`,60000,()=>findApiSecurityIdentities(isins,!allScope));}catch{warnings.push('Security lookup is unavailable. API identifiers remain visible.');}
+  const data=rows.map(row=>{const account=resolve(row.accountCode).value;const reason=!user.entitlements.canRevealNin&&row.accountCode?row.rejectionReason.replace(new RegExp(row.accountCode.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),()=>account):row.rejectionReason;const identity=identities.get(row.isinCode);return{...row,securityId:identity?.securityId??null,marketId:identity?.marketId??null,bloombergCode:identity?.bloombergCode||row.bloombergCode,senderSubId:user.entitlements.canRevealNin?row.senderSubId:null,clientName:names.get(row.orderID!)??null,accountCode:account,rejectionReason:reason,rejectionFIXMessage:user.entitlements.canRevealNin?row.rejectionFIXMessage:null};});
   res.setHeader('Cache-Control','no-store');res.json({configured:true,data,totalCount:data.length,reportedCount:snapshot.reportedCount,warnings,lastUpdatedUtc:snapshot.at});
  }catch(e){next(safeError(e));}
 });

@@ -1,3 +1,4 @@
+import {useInstantFilters} from '../lib/useInstantFilters';
 import {brokerConnectionGroups} from '../lib/brokerConnectionGroups';
 import {PortalSelect} from '../components/PortalSelect';
 import {useBrokerIdentities} from '../lib/useBrokerIdentities';
@@ -90,6 +91,7 @@ export function B2BrokerPage() {
   const [searchParams] = useSearchParams();
   const [draft, setDraft] = useState<B2BrokerSearchParams>(EMPTY_FILTERS);
   const [filters, setFilters] = useState<B2BrokerSearchParams>(EMPTY_FILTERS);
+  useInstantFilters(draft,value=>setFilters(current=>JSON.stringify(current)===JSON.stringify(value)?current:value));
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get("b2bBrokerId"));
   const [activeTab, setActiveTab] = useState("overview");
   const [configSearch, setConfigSearch] = useState("");
@@ -109,6 +111,7 @@ export function B2BrokerPage() {
     staleTime: STALE_TIME.reporting,
     enabled: referenceQuery.isSuccess,
     screenKey: "b2broker",
+    retainPreviousData:true,
   });
 
   const detailQuery = useScreenQuery({
@@ -304,7 +307,7 @@ export function B2BrokerPage() {
           <Badge tone="good">Production DMA</Badge>
         </div>
 
-<OperationsFilters count={results.length} active={describeActiveFilters(filters,{query:"Search",hubId:"Hub",status:"State",marketCodeType:"Code type"})} onReset={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);}}>
+<OperationsFilters defaultOpen count={results.length} active={describeActiveFilters(filters,{query:"Search",hubId:"Hub",status:"State",marketCodeType:"Code type"})} onReset={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);}}>
         <form
           className="ops-filter-panel ops-filter-panel--broker"
           onSubmit={(event) => {
@@ -365,7 +368,7 @@ export function B2BrokerPage() {
             >
               Clear
             </button>
-            <button type="submit" className="btn btn--primary">Apply filters</button>
+            <span className="instant-search-hint">Updates as you type</span>
           </div>
         </form>
 </OperationsFilters>

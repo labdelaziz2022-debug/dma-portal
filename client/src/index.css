@@ -7637,3 +7637,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible {outline:3px solid #1
 .b2broker-workspace .broker-directory__identity strong { font-size:15px; font-weight:650; }
 .b2broker-workspace .broker-directory__identity small { font-size:14px; }
 .b2broker-workspace { font-family:var(--font-sans); font-size:15px; text-rendering:auto; -webkit-font-smoothing:auto; -moz-osx-font-smoothing:auto; }
+.instant-search-hint { color:#425d4e; font-size:13px; align-self:center; }
+.b2broker-workspace .broker-workspace { grid-template-columns:minmax(360px,430px) minmax(0,1fr); }
+.b2broker-workspace .ops-filter-panel__title { display:none; }
+:is(.local-brokers-page,[data-ui="v2"] .v2-page .local-brokers-page) tr.local-broker-row--default > td { background:#e8f6ed; }
+:is(.local-brokers-page,[data-ui="v2"] .v2-page .local-brokers-page) tr.local-broker-row--default > td:first-child { box-shadow:inset 4px 0 #0a865b; }
+@media(max-width:1100px){.b2broker-workspace .broker-workspace{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}}
+@media(max-width:800px){.b2broker-workspace .broker-workspace{grid-template-columns:minmax(0,1fr)}}

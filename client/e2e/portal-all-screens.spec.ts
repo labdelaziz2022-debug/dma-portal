@@ -344,12 +344,58 @@ test('B2Broker groups expand connections and preserve readable identity text',as
  await expect(page.locator('.broker-hero h2')).toHaveText(connections[0].code);
  await expect(page.locator('.broker-hero h2')).toHaveCSS('color','rgb(17, 17, 17)');
  await expect(page.locator('.broker-hero')).toContainText('B2Broker ID 1092');
- await page.locator('.operations-filters > summary').click();
+ await expect(page.locator('.operations-filters')).toHaveAttribute('open','');
  const search=page.getByRole('searchbox',{name:'Connection search'});
  for(const term of ['1092','CAPINV','Capital Investments','40']){
-  await search.fill(term);
   const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/screens/b2broker/search'&&new URL(r.url()).searchParams.get('query')===term);
-  await page.getByRole('button',{name:'Apply filters',exact:true}).click();await response;
+  await search.fill(term);await response;
  }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('Securities filters stay visible and search the server without Apply',async({page})=>{
+ await page.goto('/securities');
+ await expect(page.locator('.operations-filters')).toHaveAttribute('open','');
+ await expect(page.getByLabel('Table market filter',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('Table currency filter',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('Table state filter',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('Table trading control filter',{exact:true})).toBeVisible();
+ const request=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/screens/securities'&&new URL(r.url()).searchParams.get('query')==='DEMO7');
+ await page.getByRole('searchbox',{name:'Identifier search',exact:true}).fill('DEMO7');await request;
+ const filtered=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/screens/securities'&&new URL(r.url()).searchParams.get('status')==='suspended');
+ await page.getByLabel('Table state filter',{exact:true}).selectOption('suspended');await filtered;
+ await page.getByRole('button',{name:'Search Table currency filter',exact:true}).click();
+ await expect(page.getByRole('searchbox',{name:'Find Table currency filter',exact:true})).toBeVisible();
+});
+
+test('Local Broker defaults are highlighted and market is immediately available',async({page})=>{
+ await page.route('**/api/screens/local-brokers',route=>route.fulfill({json:{data:[{localBrokerMarketId:'1',marketId:1,market:'EGX',marketName:'Egypt',localBrokerId:'7',localBrokerCode:'EFG',b2bBrokerId:null,b2bBroker:null,isDefault:true,localBrokerSuspended:false}],warnings:[],lastUpdatedUtc:new Date().toISOString()}}));
+ await page.goto('/local-brokers');
+ await expect(page.getByRole('combobox',{name:'Market',exact:true})).toBeVisible();
+ await expect(page.locator('tr.local-broker-row--default')).toHaveCount(1);
+ await expect(page.locator('tr.local-broker-row--default > td').first()).toHaveCSS('background-color','rgb(232, 246, 237)');
+});
+
+for(const [path,label,endpoint,param] of [
+ ['/analysis','Broker / client list','/api/screens/analysis','ibOrClientList'],
+ ['/broker-client-analysis','Broker','/api/screens/broker-client-analysis','broker'],
+ ['/atdl-analysis','Search ATDL results','/api/screens/atdl-analysis','search'],
+ ['/router','Search rules','/api/screens/router/mappings','query'],
+] as const)test(`Automatic screen search: ${path}`,async({page})=>{
+ await page.goto(path);
+ const request=page.waitForRequest(r=>new URL(r.url()).pathname===endpoint&&new URL(r.url()).searchParams.get(param)==='INSTANT-TEST');
+ await page.getByLabel(label,{exact:true}).fill('INSTANT-TEST');await request;
+});
+
+test('Client code search submits nonempty input automatically',async({page})=>{
+ await page.goto('/codes');
+ const request=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/screens/account-codes/search'&&r.method()==='POST'&&r.postDataJSON()?.codes?.includes('INSTANT-CODE'));
+ await page.getByPlaceholder('One code per line, or paste from Excel',{exact:true}).fill('INSTANT-CODE');await request;
+});
+
+test('Performance raw-message search submits without Apply',async({page})=>{
+ await page.goto('/performance');
+ await page.getByRole('tab',{name:'Raw messages',exact:true}).click();
+ const request=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/screens/performance/messages'&&new URL(r.url()).searchParams.get('search')==='INSTANT-PERF');
+ await page.getByLabel('Search (ClOrdID / order ID)',{exact:true}).fill('INSTANT-PERF');await request;
 });

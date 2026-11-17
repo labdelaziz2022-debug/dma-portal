@@ -1,3 +1,4 @@
+import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import { InboundRouterNav } from '../components/InboundRouterNav';
 import { SearchField } from "../components/SearchField";
@@ -38,6 +39,7 @@ export function RouterPage() {
   const [mappingDraft, setMappingDraft] = useState<RouterMappingsParams>(EMPTY_MAPPINGS);
   const [mappingParams, setMappingParams] = useState<RouterMappingsParams>(EMPTY_MAPPINGS);
 
+  useInstantFilters(mappingDraft,value=>setMappingParams(current=>JSON.stringify(current)===JSON.stringify(value)?current:value));
   const referenceQuery = useScreenQuery({
     queryKey: queryKeys.routerReference(),
     queryFn: fetchRouterReference,
@@ -130,7 +132,7 @@ export function RouterPage() {
           <span className="ops-readonly-chip">Read only</span>
         </div>
 
-<OperationsFilters count={mappings.length} active={describeActiveFilters(mappingParams,{query:"Search",router:"Router",b2bBrokerCode:"Broker",marketCodeType:"Code type",marketCode:"Market",targetSystem:"Target"})} onReset={()=>{setMappingDraft(EMPTY_MAPPINGS);setMappingParams(EMPTY_MAPPINGS);}}>
+<OperationsFilters defaultOpen count={mappings.length} active={describeActiveFilters(mappingParams,{query:"Search",router:"Router",b2bBrokerCode:"Broker",marketCodeType:"Code type",marketCode:"Market",targetSystem:"Target"})} onReset={()=>{setMappingDraft(EMPTY_MAPPINGS);setMappingParams(EMPTY_MAPPINGS);}}>
         <form
           className="ops-filter-panel ops-filter-panel--mapping"
           onSubmit={(event) => {
@@ -206,7 +208,7 @@ export function RouterPage() {
             >
               Clear
             </button>
-            <button type="submit" className="btn btn--primary">Apply filters</button>
+            <span className="instant-search-hint">Updates as you type</span>
           </div>
         </form>
 </OperationsFilters>

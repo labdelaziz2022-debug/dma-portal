@@ -6,7 +6,7 @@ export function rejectionValue(row: Record<string, unknown>, names: readonly str
   return '';
 }
 export const rejectionBroker = (row: Record<string, unknown>) => rejectionValue(row, ['b2bbrokercode', 'b2brokercode', 'b2bcode', 'b2b', 'brokercode', 'b2bbroker', 'b2broker', 'b2bbrokername', 'b2brokername', 'b2bname', 'clientbroker', 'broker', 'clientcode']);
-export const rejectionSecurity = (row: Record<string, unknown>) => rejectionValue(row, ['bbgcode', 'bbg', 'bloombergsymbol', 'bloombergcode', 'bloomberg', 'securitycodevalue', 'securitycode', 'security', 'symbol', 'stock', 'securityid']);
+export const rejectionSecurity = (row: Record<string, unknown>) => rejectionValue(row, ['bbgcode', 'bbg', 'bloombergsymbol', 'bloombergcode', 'bloomberg', 'securitycodevalue', 'securitycode', 'security', 'symbol', 'stock', 'securityid', 'isincode', 'isin']);
 export const rejectionSide = (row: Record<string, unknown>) => rejectionValue(row, ['bs', 'buyorsell', 'buysellflag', 'direction', 'tag54', 'orderside', 'side', 'buysell', 'ordersideid']);
 export function rejectionFixSide(message:string|null|undefined):string {
   if(!message)return '';

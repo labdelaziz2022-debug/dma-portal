@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useQuery, type QueryKey } from "@tanstack/react-query";
+import { useQuery, keepPreviousData, type QueryKey } from "@tanstack/react-query";
 import { dueOneTimeTimes, getScreenAutoRefreshConfig, isWithinActiveWindow, markOneTimeFired } from "./autoRefresh";
 import type { ScreenKey } from "../api/types";
 
@@ -15,6 +15,7 @@ interface UseScreenQueryOptions<T> {
   queryFn: (signal: AbortSignal) => Promise<T>;
   staleTime: number;
   enabled?: boolean;
+  retainPreviousData?:boolean;
   /** When given, this query is auto-refreshed per the admin-configured schedule for that screen
    * (Access Control → "Refresh schedules"), on top of the manual Refresh button. Omit for a
    * screen that shouldn't be silently refetched in the background (an in-progress edit, a
@@ -37,6 +38,7 @@ export function useScreenQuery<T>({
   queryFn,
   staleTime,
   enabled = true,
+  retainPreviousData=false,
   screenKey,
 }: UseScreenQueryOptions<T>) {
   const query = useQuery({
@@ -44,6 +46,7 @@ export function useScreenQuery<T>({
     queryFn: ({ signal }) => queryFn(signal),
     staleTime,
     enabled,
+    placeholderData:retainPreviousData?keepPreviousData:undefined,
   });
 
   const refresh = useCallback(() => {

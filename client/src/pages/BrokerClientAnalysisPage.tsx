@@ -1,3 +1,4 @@
+import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import {ActiveFilterSummary} from '../components/OperationsWorkspace';
 import {FilterDraftNotice} from '../components/FilterDraftNotice';
@@ -37,6 +38,14 @@ export function BrokerClientAnalysisPage({initialPeriod='today'}:{initialPeriod?
  const revealNin=true;
  const [page,setPage]=usePersistentState(`${stateKey}:page`,1),[clientKey,setClientKey]=useState(''),[selected,setSelected]=useState<Set<string>>(new Set());
  const [scope,setScope]=useState('summary'),[excluded,setExcluded]=useState<string[]>([]),[exporting,setExporting]=useState(false),[exportError,setExportError]=useState(''),[formError,setFormError]=useState('');
+ useInstantFilters(draft,value=>{
+  const next=period==='today'?{...value,fromDate:today,toDate:today}:value;
+  if(JSON.stringify(next)===JSON.stringify(applied))return;
+  const days=(Date.parse(next.toDate)-Date.parse(next.fromDate))/86400000+1;
+  if(!Number.isFinite(days)||days<1||days>366){setFormError('Choose an inclusive date range of 1–366 days.');return;}
+  if(period==='historical'&&next.toDate>=today){setFormError('Historical dates must be before today.');return;}
+  setFormError('');setApplied({...next,client:''});setPage(1);setSelected(new Set());setClientKey('');
+ },500);
  const params=useMemo(()=>({...applied,source:period,tab,page,clientKey:'',revealNin,refresh,sortKey,sortDirection}),[applied,period,tab,page,revealNin,refresh,sortKey,sortDirection]);
  const query=useQuery({queryKey:['broker-client-analysis',user?.id,params],queryFn:({signal})=>fetchClientAnalysis(params,signal),staleTime:20000});
  const profileQuery=useQuery({queryKey:['broker-client-profile',user?.id,params,clientKey],queryFn:({signal})=>fetchClientAnalysis({...params,clientKey},signal),enabled:Boolean(clientKey)&&query.isSuccess,staleTime:20000});
@@ -82,7 +91,7 @@ export function BrokerClientAnalysisPage({initialPeriod='today'}:{initialPeriod?
    <label>Market<input list="bca-markets" value={draft.market} onChange={e=>setFilter('market',e.target.value)} placeholder="All markets"/><datalist id="bca-markets">{report?.options.markets.map(value=><option key={value} value={value}/>)}</datalist></label>
    <label>Direction<PortalSelect value={draft.side} onChange={e=>setFilter('side',e.target.value)}><option value="">Buy + Sell</option><option>Buy</option><option>Sell</option></PortalSelect></label>
    <label>Bloomberg<input type="search" value={draft.security} onChange={e=>setFilter('security',e.target.value)} placeholder="Search security…"/></label>
-   <button className="btn btn--primary" type="submit" disabled={query.isFetching}>Apply filters</button>
+   <span className="instant-search-hint">Updates automatically</span>
    <button className="btn btn--ghost" type="button" onClick={()=>{const next=defaults(period);setDraft(next);setApplied(next);setClientKey('');setSelected(new Set());setPage(1);setFormError('');}}>Reset</button>
    <details className="bca-more-filters"><summary>More filters</summary><div>
     <label>NIN · exact match<input disabled={!(report?.canRevealNin??user?.canRevealNin)} value={draft.nin} onChange={e=>setFilter('nin',e.target.value)} placeholder={(report?.canRevealNin??user?.canRevealNin)?'Enter NIN':'NIN permission required'}/></label>

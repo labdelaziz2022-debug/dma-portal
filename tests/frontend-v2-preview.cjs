@@ -39,7 +39,7 @@ assert.match(styles,/\[data-ui=["']v2["']\]/,'V2 component rules must be scoped 
 assert(!/(?:^|\n)\s*(?:html|body|\.app-shell)\s*\{/m.test(styles),'V2 preview styles must not leak into the current portal');
 
 assert.match(orders,/OrdersPage\b/,'V2 Orders must adapt the proven Orders workflow during parallel migration');
-assert.match(orders,/initialFiltersOpen=\{false\}/,'V2 Orders must open with the result table ahead of the optional filter workspace');
+assert.match(orders,/initialFiltersOpen=\{true\}/,'V2 Orders must open with visible instant search filters');
 assert(!/\b(?:mockOrders|sampleOrders|fakeOrders)\b/i.test(orders),'V2 Orders must not ship placeholder order data');
 
 const previewIndex=app.indexOf('/preview/orders');

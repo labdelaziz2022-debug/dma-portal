@@ -23,3 +23,24 @@ export async function findCurrentApiOrders(ids:number[],excludeSaudi:boolean){
  }
  return result;
 }
+
+/** Resolve only unambiguous DMA securities; never infer a market from an ISIN prefix. */
+export async function findApiSecurityIdentities(isins:string[],excludeSaudi:boolean){
+ const result=new Map<string,{securityId:number;marketId:number;bloombergCode:string|null}>();
+ if(!isins.length||!ordersUseSqlServer())return result;
+ const pool=await getSqlPool(ordersDatabase());
+ for(let offset=0;offset<isins.length;offset+=1000){
+  const chunk=isins.slice(offset,offset+1000),request=pool.request();chunk.forEach((isin,i)=>request.input(`Isin${i}`,sql.NVarChar(100),isin));
+  const response=await request.query<{isin:string;securityId:number;marketId:number;bloombergCode:string|null}>(`
+   SELECT sc.Value AS isin,MIN(s.SecurityID) AS securityId,MIN(s.MarketID) AS marketId,
+    CASE WHEN COUNT(DISTINCT NULLIF(LTRIM(RTRIM(bb.Value)),''))=1 THEN MIN(NULLIF(LTRIM(RTRIM(bb.Value)),'')) END AS bloombergCode
+   FROM DMA.SecurityCodes sc JOIN DMA.Securities s ON s.SecurityID=sc.SecurityID
+   JOIN DMA.Markets m ON m.MarketID=s.MarketID
+   LEFT JOIN DMA.SecurityCodes bb ON bb.SecurityID=s.SecurityID AND bb.SecurityCodeTypeID=10
+   WHERE sc.SecurityCodeTypeID=4 AND sc.Value IN (${chunk.map((_isin,i)=>`@Isin${i}`).join(',')})
+   GROUP BY sc.Value HAVING COUNT(DISTINCT s.SecurityID)=1
+    AND MIN(CASE WHEN m.IsDMAEnabled=1 ${excludeSaudi?'AND s.MarketID<>14':''} THEN 1 ELSE 0 END)=1`);
+  for(const row of response.recordset)result.set(row.isin,{securityId:Number(row.securityId),marketId:Number(row.marketId),bloombergCode:row.bloombergCode});
+ }
+ return result;
+}

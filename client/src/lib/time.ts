@@ -1,7 +1,17 @@
-const CAIRO_TZ = "Africa/Cairo";
+// Timestamps follow the viewer's OS/browser timezone. Reporting-day boundaries
+// remain explicitly Africa/Cairo in the reporting/date-filter modules.
+const DISPLAY_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+export function timestampMilliseconds(value:string):number {
+ const raw=value.trim();return Date.parse(/^\d{4}-\d{2}-\d{2}T/.test(raw)&&!/(Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw+'Z':raw);
+}
+const localDateTimeFormatter=new Intl.DateTimeFormat('en-GB',{year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZoneName:'shortOffset'});
+export function formatLocalDateTime(value:string|null|undefined):string {
+ if(!value)return '—';const time=timestampMilliseconds(value);if(!Number.isFinite(time))return '—';
+ return localDateTimeFormatter.format(new Date(time));
+}
 
 const lastUpdatedFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: CAIRO_TZ,
+  timeZone: DISPLAY_TZ,
   year: "numeric",
   month: "short",
   day: "2-digit",
@@ -12,31 +22,31 @@ const lastUpdatedFormatter = new Intl.DateTimeFormat("en-GB", {
 });
 
 const timeOnlyFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: CAIRO_TZ,
+  timeZone: DISPLAY_TZ,
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
   hour12: false,
 });
 
-/** Formats an ISO UTC timestamp as "last updated" text in Africa/Cairo time. */
+/** Formats an ISO UTC timestamp as "last updated" text in the viewer’s local time. */
 export function formatLastUpdated(isoUtc: string | null | undefined): string {
   if (!isoUtc) return "—";
-  const date = new Date(isoUtc);
+  const date = new Date(timestampMilliseconds(isoUtc));
   if (Number.isNaN(date.getTime())) return "—";
-  return `${lastUpdatedFormatter.format(date)} EET/EEST`;
+  return formatLocalDateTime(isoUtc);
 }
 
-/** Formats an ISO UTC timestamp as a time-of-day string in Africa/Cairo time. */
+/** Formats an ISO UTC timestamp as a time-of-day string in the viewer’s local time. */
 export function formatCairoTime(isoUtc: string | null | undefined): string {
   if (!isoUtc) return "—";
-  const date = new Date(isoUtc);
+  const date = new Date(timestampMilliseconds(isoUtc));
   if (Number.isNaN(date.getTime())) return "—";
   return timeOnlyFormatter.format(date);
 }
 
 const dateOnlyFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: CAIRO_TZ,
+  timeZone: DISPLAY_TZ,
   year: "numeric",
   month: "short",
   day: "2-digit",
@@ -44,14 +54,14 @@ const dateOnlyFormatter = new Intl.DateTimeFormat("en-GB", {
 
 export function formatCairoDate(isoUtc: string | null | undefined): string {
   if (!isoUtc) return "—";
-  const date = new Date(isoUtc);
+  const date = new Date(timestampMilliseconds(isoUtc));
   if (Number.isNaN(date.getTime())) return "—";
   return dateOnlyFormatter.format(date);
 }
 
 export function formatCairoDateTime(isoUtc: string | null | undefined): string {
   if (!isoUtc) return "—";
-  const date = new Date(isoUtc);
+  const date = new Date(timestampMilliseconds(isoUtc));
   if (Number.isNaN(date.getTime())) return "—";
   return lastUpdatedFormatter.format(date);
 }

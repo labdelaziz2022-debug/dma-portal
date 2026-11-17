@@ -1,3 +1,4 @@
+import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import { DataFreshness } from "../components/DataFreshness";
 import { ActiveFilterSummary } from "../components/OperationsWorkspace";
@@ -273,7 +274,8 @@ export function PerformancePage() {
   const [refreshFailure, setRefreshFailure] = useState(false);
   const [refreshStatus, setRefreshStatus] = useState(() => getScreenAutoRefreshConfig("performance"));
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [searchDraft, setSearchDraft] = useState("");
+  const [searchDraft, setSearchDraft] = useState(()=>filters.search);
+  useInstantFilters(searchDraft,value=>{if(value!==filters.search)patchFilters({search:value});});
   const [activeTab, setActiveTab] = usePersistentState('efg-et:performance:tab',"overview");
   const { alerts, reportEvaluated } = useAlertsStore();
   const [exportError, setExportError] = useState<string | null>(null);
@@ -955,7 +957,7 @@ export function PerformancePage() {
                       onBlur={() => patchFilters({ search: searchDraft })}
                     />
                   </div>
-                  <button type="submit" className="btn btn--primary">Apply</button>
+                  <span className="instant-search-hint">Updates as you type</span>
                   <button type="button" className="btn" onClick={() => void handleExport()} disabled={isExporting}>
                     {isExporting ? "Exporting…" : "Export CSV"}
                   </button>

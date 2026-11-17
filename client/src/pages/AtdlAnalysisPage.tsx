@@ -1,3 +1,4 @@
+import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import {FilterDraftNotice} from '../components/FilterDraftNotice';
 import {AnalysisSourceLinks} from '../components/AnalysisSourceLinks';
@@ -53,6 +54,12 @@ export function AtdlAnalysisPage() {
   const [refresh,setRefresh]=useState(0),[selected,setSelected]=useState<Set<string>>(new Set());
   const [hidden,setHidden]=useState<string[]>([]),[excluded,setExcluded]=useState<string[]>([]),[scope,setScope]=useState('current');
   const [formError,setFormError]=useState(''),[exportError,setExportError]=useState(''),[exporting,setExporting]=useState(false);
+  useInstantFilters(draft,value=>{
+   if(JSON.stringify(value)===JSON.stringify(applied))return;
+   const days=(Date.parse(value.toDate)-Date.parse(value.fromDate))/86400000+1;
+   if(!Number.isFinite(days)||days<1||days>366){setFormError('Choose an inclusive range of 1–366 days.');return;}
+   setFormError('');setApplied(value);setPage(1);setSelected(new Set());setExportError('');
+  },500);
   const params=useMemo<AtdlParams>(()=>({...applied,tab,page,sortKey,sortDirection,revealAccounts,refresh}),[applied,tab,page,sortKey,sortDirection,revealAccounts,refresh]);
   const query=useQuery({queryKey:['atdl-analysis',user?.id,user?.role,user?.desks,params],queryFn:({signal})=>fetchAtdlReport(params,signal),staleTime:20000});
   const report=query.data;
@@ -96,7 +103,7 @@ export function AtdlAnalysisPage() {
         <label className="atdl-search">Search matching results<SearchField label="Search ATDL results" value={draft.search} onChange={search=>setDraft({...draft,search})} placeholder="Broker, Bloomberg, ISIN, market…"/></label>
         <label>Direction<PortalSelect aria-label="ATDL direction" disabled={!report?.directionConfigured} value={draft.side} onChange={e=>setDraft({...draft,side:e.target.value})}><option value="">All directions</option><option>Buy</option><option>Sell</option><option>Short sell</option></PortalSelect></label>
         <BrokerGroupSelect value={draft.brokerGroup??''} onChange={brokerGroup=>setDraft({...draft,brokerGroup,broker:brokerGroup?'':draft.broker})}/>
-        <button className="btn btn--primary" type="submit">Apply filters</button>
+        <span className="instant-search-hint">Updates automatically</span>
         <button className="btn btn--secondary" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setFormError('');resetPage();}}>Clear filters</button>
       </div>
       <details className="atdl-more-filters"><summary>Refine execution analysis</summary><div>

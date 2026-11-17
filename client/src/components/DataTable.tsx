@@ -1,3 +1,4 @@
+import {tableSearchText} from '../lib/tableSearchText';
 import {BrokerParentCaption} from './BrokerParentCaption';
 import { Fragment, useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import { createColumnHelper, getCoreRowModel, getSortedRowModel, useReactTable, type SortingState } from "@tanstack/react-table";
@@ -34,6 +35,7 @@ interface DataTableProps<T> {
   onSortChange?: (key: string, direction: SortDir) => void;
   onExportAll?: (columnKeys:string[])=>void|Promise<void>;
   embedded?: boolean;
+  defaultFiltersVisible?:boolean;
   rowClassName?: (row:T)=>string|undefined;
 }
 
@@ -58,6 +60,7 @@ export function DataTable<T>({
   onSortChange,
   onExportAll,
   embedded=false,
+  defaultFiltersVisible=false,
   rowClassName,
 }: DataTableProps<T>) {
   const panelRef=useRef<HTMLDivElement>(null);
@@ -87,7 +90,7 @@ export function DataTable<T>({
   const layoutKey = `dma.ui.table:${caption ?? columns.map(c=>c.key).join(',')}`;
   const [layouts,setLayouts]=useState<Record<string,Record<string,number>>>({});
   const [pinned,setPinned]=useState(false);
-  const [filtersVisible,setFiltersVisible]=useState(false);
+  const [filtersVisible,setFiltersVisible]=useState(defaultFiltersVisible);
   const [hiddenColumns,setHiddenColumns]=useState<string[]>([]);
   const [columnOrder,setColumnOrder]=useState<string[]>([]);
   const [density,setDensity]=useState<'compact'|'standard'|'comfortable'>('standard');
@@ -155,13 +158,13 @@ export function DataTable<T>({
   function moveColumn(key:string,direction:-1|1){const order=orderedColumns.map(column=>column.key),index=order.indexOf(key),target=index+direction;if(target<0||target>=order.length)return;[order[index],order[target]]=[order[target],order[index]];savePreferences(hiddenColumns,order);}
   function searchableValue(column:ColumnDef<T>,row:T){
     const value=column.exportAccessor?.(row)??column.sortAccessor?.(row)??column.render(row);
-    return typeof value==='string'||typeof value==='number'?String(value):'';
+    return tableSearchText(value);
   }
   const searchedRows=useMemo(()=>{
     const needle=tableSearch.trim().toLocaleLowerCase();if(!needle)return rows;
     const targets=searchColumn?columns.filter(column=>column.key===searchColumn):columns;
     return rows.filter(row=>targets.some(column=>searchableValue(column,row).toLocaleLowerCase().includes(needle)));
-  // Render functions may return React elements; only explicit accessors or plain values are searched.
+  // Search rendered children as well as explicit accessors, without invoking components.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[rows,columns,tableSearch,searchColumn]);
   function pinClass(column:ColumnDef<T>,index:number){

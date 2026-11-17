@@ -91,7 +91,6 @@ test('B2BBrokerCode filters reach Today and Historical DMA Orders queries',async
   const url=new URL(request.url());
   return url.pathname==='/api/screens/orders'&&url.searchParams.get('source')==='today'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C';
  });
- await page.getByRole('button',{name:'Search orders'}).click();
  await todayRequest;
 
  await page.getByRole('tab',{name:/Historical/}).click();
@@ -101,7 +100,6 @@ test('B2BBrokerCode filters reach Today and Historical DMA Orders queries',async
   const url=new URL(request.url());
   return url.pathname==='/api/screens/orders'&&url.searchParams.get('source')==='historical'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C'&&Boolean(url.searchParams.get('fromUtc'))&&Boolean(url.searchParams.get('toUtc'));
  });
- await page.getByRole('button',{name:'Search orders'}).click();
  await historicalRequest;
 });
 
@@ -111,7 +109,7 @@ test('V2 Orders preview keeps the table first and sends broker filters through t
  await page.goto('/preview/orders');
  await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
  await expect(page.getByRole('heading',{name:'DMA Orders'})).toBeVisible();
- await expect(page.getByRole('button',{name:'Search & filters'})).toHaveAttribute('aria-expanded','false');
+ await expect(page.getByRole('button',{name:'Hide filters'})).toHaveAttribute('aria-expanded','true');
  await expect(page.getByRole('region',{name:'DMA orders'})).toBeVisible();
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
  expect(overflow).toBeLessThanOrEqual(1);
@@ -122,7 +120,6 @@ test('V2 Orders preview keeps the table first and sends broker filters through t
   const url=new URL(candidate.url());
   return url.pathname==='/api/screens/orders'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C';
  });
- await page.getByRole('button',{name:'Search orders'}).click();
  await request;
  await expect(page.getByRole('button',{name:/B2B broker: UX-908A4E7C/})).toBeVisible();
 
@@ -360,4 +357,37 @@ test('table columns resize directly and preserve widths after reload',async({pag
  await expect.poll(()=>header.evaluate(element=>Math.round(element.getBoundingClientRect().width))).toBe(220);
  await handle.dblclick();
  await expect.poll(()=>header.evaluate(element=>Math.round(element.getBoundingClientRect().width))).toBeLessThan(220);
+});
+
+for(const zone of ['Etc/GMT-2','Etc/GMT-3'])test.describe(`UTC rejection display in ${zone}`,()=>{
+ test.use({timezoneId:zone});
+ test('Rejection details fit viewport, show Tag 50 and expand in bounded steps',async({page})=>{
+  await mockIncidentWorkspace(page);
+  let requests=0;
+  const data=Array.from({length:80},(_,index)=>({...apiRejections.data[0],dmaServiceMessageID:1000+index,orderID:null,senderSubId:'TRADER50',securityId:1001,marketId:7,rejectionReason:`Reason ${index}`,orderDateTime:'2026-11-13T06:01:19Z'}));
+  await page.route('**/api/screens/monitoring/api-rejected-orders',route=>{requests++;return route.fulfill({json:{...apiRejections,data,totalCount:data.length,reportedCount:data.length}});});
+  await page.goto('/monitoring');
+  const card=page.getByRole('article',{name:'Rejected Orders API monitoring card'});
+  await expect(card.locator('tbody tr')).toHaveCount(25);
+  await expect(card).not.toContainText('Check subsequent orders');
+  const firstTime=card.locator('time').first();
+  await expect(firstTime).toHaveText(zone==='Etc/GMT-2'?'13 Nov 2026, 08:01:19 GMT+2':'13 Nov 2026, 09:01:19 GMT+3');
+  await card.getByRole('button',{name:/Show 25 more/}).click();
+  await expect(card.locator('tbody tr')).toHaveCount(50);
+  await expect(card.getByRole('button',{name:/Show 25 more/})).toBeVisible();
+  await card.getByRole('button',{name:'Show fewer rejections'}).click();
+  await expect(card.locator('tbody tr')).toHaveCount(25);
+  await card.getByRole('button',{name:'Filters and full details'}).click();
+  const dialog=page.getByRole('dialog',{name:'API rejected-order details'});
+  await expect(dialog).toBeVisible();
+  const box=await dialog.boundingBox(),viewport=page.viewportSize()!;
+  expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x+box!.width).toBeLessThanOrEqual(viewport.width+1);expect(box!.y+box!.height).toBeLessThanOrEqual(viewport.height+1);
+  await expect(dialog.getByRole('columnheader',{name:/Tag 50/})).toBeVisible();
+  await dialog.getByRole('searchbox',{name:'Search',exact:true}).fill('TRADER50');
+  await expect(dialog.locator('nav')).toContainText('80 matching details');
+  await dialog.getByRole('button',{name:'Close details'}).click();
+  await expect(dialog).not.toBeVisible();
+  expect(requests).toBeGreaterThan(0);
+ });
 });

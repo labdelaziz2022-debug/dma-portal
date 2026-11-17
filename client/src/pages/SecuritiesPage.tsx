@@ -1,3 +1,4 @@
+import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import { SearchField } from "../components/SearchField";
 import { describeActiveFilters } from "../lib/filterSummary";
@@ -38,6 +39,7 @@ export function SecuritiesPage() {
   const initialFilters: SecuritiesQueryParams = { ...EMPTY_FILTERS, query: querySeed };
   const [draft, setDraft] = usePersistentState<SecuritiesQueryParams>('efg-et:securities:draft',initialFilters);
   const [filters, setFilters] = usePersistentState<SecuritiesQueryParams>('efg-et:securities:applied',initialFilters);
+  useInstantFilters(draft,value=>{const next={...value,page:1,pageSize:PAGE_SIZE};setFilters(current=>JSON.stringify({...current,page:1})===JSON.stringify(next)?current:next);});
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const referenceQuery = useScreenQuery({
@@ -52,6 +54,7 @@ export function SecuritiesPage() {
     staleTime: STALE_TIME.reporting,
     enabled: referenceQuery.isSuccess,
     screenKey: "securities",
+    retainPreviousData:true,
   });
 
   const reference = referenceQuery.data?.data[0];
@@ -63,6 +66,10 @@ export function SecuritiesPage() {
     ? Math.round((rows.filter((row) => row.bloombergCode).length / rows.length) * 100)
     : 0;
 
+  const marketFilter=<PortalSelect searchable aria-label="Table market filter" value={draft.marketId??''} onChange={e=>setDraft(current=>({...current,marketId:e.target.value||undefined}))}><option value="">All markets</option>{reference?.markets.map(m=><option key={m.id} value={m.id}>{m.code}</option>)}</PortalSelect>;
+  const currencyFilter=<PortalSelect searchable aria-label="Table currency filter" value={draft.currency??''} onChange={e=>setDraft(current=>({...current,currency:e.target.value||undefined}))}><option value="">All currencies</option>{reference?.currencies.map(c=><option key={c}>{c}</option>)}</PortalSelect>;
+  const stateFilter=<PortalSelect searchable aria-label="Table state filter" value={draft.status??''} onChange={e=>setDraft(current=>({...current,status:(e.target.value||undefined) as SecuritiesQueryParams['status']}))}><option value="">All states</option><option value="active">Active</option><option value="suspended">Suspended</option></PortalSelect>;
+  const controlFilter=<PortalSelect searchable aria-label="Table trading control filter" value={draft.sellMode??''} onChange={e=>setDraft(current=>({...current,sellMode:(e.target.value||undefined) as SecuritiesQueryParams['sellMode']}))}><option value="">All controls</option><option value="standard">Standard</option><option value="sell-only">Sell only</option><option value="short-enabled">Short enabled</option></PortalSelect>;
   const columns: ColumnDef<SecurityRow>[] = [
     {
       key: "bloomberg",
@@ -76,11 +83,12 @@ export function SecuritiesPage() {
       ),
       sortAccessor: (row) => row.bloombergCode ?? "",
     },
-    { key: "market", label: "Market", monospace: true, render: (row) => row.market, sortAccessor: (row) => row.market },
-    { key: "currency", label: "Currency", monospace: true, render: (row) => row.currency, sortAccessor: (row) => row.currency },
+    { key: "market", label: "Market", filter:marketFilter, monospace: true, render: (row) => row.market, sortAccessor: (row) => row.market },
+    { key: "currency", label: "Currency", filter:currencyFilter, monospace: true, render: (row) => row.currency, sortAccessor: (row) => row.currency },
     {
       key: "status",
       label: "State",
+      filter:stateFilter,
       render: (row) => <Badge tone={row.suspended ? "warn" : "good"}>{row.suspended ? "Suspended" : "Active"}</Badge>,
       sortAccessor: (row) => Number(row.suspended),
     },
@@ -109,6 +117,7 @@ export function SecuritiesPage() {
     {
       key: "permissions",
       label: "Trading controls",
+      filter:controlFilter,
       render: (row) => (
         <div className="security-flags">
           {row.allowSellOnly && <Badge tone="warn">Sell only</Badge>}
@@ -178,7 +187,7 @@ export function SecuritiesPage() {
           </div>
         </div>
 
-<OperationsFilters count={totalCount} active={describeActiveFilters(filters,{query:"Identifier",marketId:"Market",currency:"Currency",status:"State",sellMode:"Trading control"})} onReset={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);setExpandedId(null);}}>
+<OperationsFilters defaultOpen count={totalCount} active={describeActiveFilters(filters,{query:"Identifier",marketId:"Market",currency:"Currency",status:"State",sellMode:"Trading control"})} onReset={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);setExpandedId(null);}}>
         <form
           className="ops-filter-panel ops-filter-panel--securities"
           onSubmit={(event) => {
@@ -200,7 +209,7 @@ export function SecuritiesPage() {
           </label>
           <label className="field">
             <span className="field__label">Market</span>
-            <PortalSelect
+            <PortalSelect searchable
               value={draft.marketId ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, marketId: event.target.value || undefined }))}
             >
@@ -210,7 +219,7 @@ export function SecuritiesPage() {
           </label>
           <label className="field">
             <span className="field__label">Currency</span>
-            <PortalSelect
+            <PortalSelect searchable
               value={draft.currency ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, currency: event.target.value || undefined }))}
             >
@@ -220,7 +229,7 @@ export function SecuritiesPage() {
           </label>
           <label className="field">
             <span className="field__label">Security state</span>
-            <PortalSelect
+            <PortalSelect searchable
               value={draft.status ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, status: (event.target.value || undefined) as SecuritiesQueryParams["status"] }))}
             >
@@ -231,7 +240,7 @@ export function SecuritiesPage() {
           </label>
           <label className="field">
             <span className="field__label">Trading control</span>
-            <PortalSelect
+            <PortalSelect searchable
               value={draft.sellMode ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, sellMode: (event.target.value || undefined) as SecuritiesQueryParams["sellMode"] }))}
             >
@@ -253,7 +262,7 @@ export function SecuritiesPage() {
             >
               Clear
             </button>
-            <button type="submit" className="btn btn--primary">Apply filters</button>
+            <span className="instant-search-hint">Updates as you type</span>
           </div>
         </form>
 </OperationsFilters>
@@ -277,7 +286,7 @@ export function SecuritiesPage() {
         {searchQuery.data && rows.length === 0 && <EmptyState title="No matching securities" message="Try another identifier or clear the filters. Your search is still available above." actionLabel="Clear filters" onAction={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);setExpandedId(null);}} />}
         {rows.length > 0 && (
           <>
-            <DataTable
+            <DataTable defaultFiltersVisible
               columns={columns}
               rows={rows}
               getRowId={(row) => row.securityId}

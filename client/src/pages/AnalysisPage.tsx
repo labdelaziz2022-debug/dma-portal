@@ -1,3 +1,4 @@
+import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import {TradeAnalysisLenses,TradeAnalysisQuality} from '../components/TradeAnalysisLenses';
 import {ordersRangeSupported,type FlowLens} from '../lib/tradeAnalysisLenses';
@@ -40,6 +41,7 @@ export function AnalysisPage(){
  const [draft,setDraft]=usePersistentState<Filters>('efg-et:trade-analysis:draft',defaults),[applied,setApplied]=usePersistentState<Filters>('efg-et:trade-analysis:applied',defaults);
  const [filtersOpen,setFiltersOpen]=useState(false),[activeTab,setActiveTab]=usePersistentState('efg-et:trade-analysis:tab','broker-flow'),[usdRequested,setUsdRequested]=usePersistentState('efg-et:trade-analysis:usd',true);
  const [selection,setSelection]=useState<{broker:string;market:string}|null>(null);
+ useInstantFilters(draft,value=>{if(JSON.stringify(value)===JSON.stringify(applied))return;const days=(Date.parse(value.toDate)-Date.parse(value.fromDate))/86400000+1;if(value.source==='historical'&&(!Number.isFinite(days)||days<1||days>366))return;setApplied(value);setSelection(null);},500);
  const filterChips=([{key:'marketId',label:`Market: ${MARKETS.find(m=>String(m.id)===applied.marketId)?.name??applied.marketId}`},{key:'broker',label:`Broker: ${applied.broker}`},{key:'brokerGroup',label:`Broker group: ${applied.brokerGroup}`},{key:'side',label:`Side: ${applied.side}`},{key:'security',label:`Bloomberg: ${applied.security}`} ] as const).filter(item=>Boolean(applied[item.key]));
  const params=useMemo(()=>paramsFor(applied),[applied]);
  const query=useScreenQuery({queryKey:queryKeys.analysis(params),queryFn:signal=>fetchAnalysis(params,signal),staleTime:STALE_TIME.reporting,screenKey:'analysis'});
@@ -97,7 +99,7 @@ export function AnalysisPage(){
     <label>Broker / client list<input value={draft.broker} onChange={e=>setDraft({...draft,broker:e.target.value,brokerGroup:''})} placeholder="Code, international broker or adviser"/></label>
     <BrokerGroupSelect value={draft.brokerGroup??''} onChange={brokerGroup=>setDraft({...draft,brokerGroup,broker:brokerGroup?'':draft.broker})}/>
     <button type="button" className="btn btn--secondary" aria-expanded={filtersOpen} aria-controls="ta-filter-fields" onClick={()=>setFiltersOpen(open=>!open)}><ActionIcon name="filter"/>More filters{(applied.side||applied.security)?' · Active':''}</button>
-    <button className="btn btn--primary" type="submit">Apply</button><button className="btn btn--ghost" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setSelection(null);}}>Reset</button>
+    <span className="instant-search-hint">Updates automatically</span><button className="btn btn--ghost" type="button" onClick={()=>{const next=defaults();setDraft(next);setApplied(next);setSelection(null);}}>Reset</button>
    </div>
    <div className="et-advanced-filters" id="ta-filter-fields" hidden={!filtersOpen}>
     <label>Side<PortalSelect value={draft.side} onChange={e=>setDraft({...draft,side:e.target.value as Filters['side']})}><option value="">Both</option><option value="buy">Buy</option><option value="sell">Sell</option></PortalSelect></label>

@@ -1,3 +1,4 @@
+import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import { DataFreshness } from "../components/DataFreshness";
 import { ActiveFilterSummary } from "../components/OperationsWorkspace";
@@ -59,6 +60,13 @@ export function AccountCodesPage() {
  const [coverageMarket, setCoverageMarket] = useState('');
  const [coveragePage, setCoveragePage] = useState(1);
  const [coverageFilters, setCoverageFilters] = useState({clientSearch:'',marketId:undefined as number | undefined});
+ useInstantFilters({searchKind,clientQuery,codes:parsedCodes,matchMode,status,market,accountCodeTypeId,resultSearch},()=>{
+  if(isReadingFile||!(searchKind==='client'?clientQuery.trim():parsedCodes.length)){setSubmitted(null);return;}
+  const next=buildRequest();if(!next||JSON.stringify(next)===JSON.stringify(submitted))return;
+  setActionError(null);setPage(1);setSubmitted(next);submittedClientId.current=searchKind==='client'?clientQuery.trim():null;
+  setParams(searchKind==='client'?{clientId:clientQuery.trim()}:{searchKind:'codes'},{replace:true});
+ },500);
+ useInstantFilters({clientSearch:coverageClient,marketId:Number(coverageMarket)||undefined},value=>{if(JSON.stringify(value)===JSON.stringify(coverageFilters))return;setCoveragePage(1);setCoverageFilters(value);});
  const coverageRequest = { ...coverageFilters, issue: 'duplicate' as const, page: coveragePage, pageSize: PAGE_SIZE };
  const coverageQuery = useQuery({ queryKey: queryKeys.accountCodeCoverage(coverageRequest), queryFn: ({signal}) => fetchAccountCodeCoverage(coverageRequest, signal), enabled: tab === 'coverage' });
  const clientLink = (id: string | null) => id ? <Link to={`/codes?clientId=${encodeURIComponent(id)}`} onClick={()=>{submittedClientId.current=id;setTab('reconcile');setSearchKind('client');setClientQuery(id);setMatchMode('exact');setStatus('all');setMarket('all');setAccountCodeTypeId('');setResultSearch('');setPage(1);setSubmitted({searchKind:'client',clientQuery:id,codes:[],matchMode:'exact',status:'all',market:'all',clientState:'all',resultSearch:'',page:1,pageSize:PAGE_SIZE});}}>Client {id}</Link> : '—';
@@ -143,7 +151,7 @@ export function AccountCodesPage() {
      <label className="field"><span className="field__label">Result contains</span><input value={resultSearch} onChange={e=>setResultSearch(e.target.value)} /></label>
     </div>
     </div>
-    <div className="portal-action-row"><button type="submit" className="btn btn--primary" disabled={resultQuery.isFetching}>Search</button>{searchKind==='codes' && <><input type="file" hidden ref={fileInputRef} accept=".csv,.xlsx" onChange={e=>void readUpload(e)} /><button type="button" className="btn btn--secondary" disabled={isReadingFile} onClick={()=>fileInputRef.current?.click()}>Upload CSV / Excel</button></>}</div>
+    <div className="portal-action-row"><span className="instant-search-hint">Updates as you type</span>{searchKind==='codes' && <><input type="file" hidden ref={fileInputRef} accept=".csv,.xlsx" onChange={e=>void readUpload(e)} /><button type="button" className="btn btn--secondary" disabled={isReadingFile} onClick={()=>fileInputRef.current?.click()}>Upload CSV / Excel</button></>}</div>
    </form>
    {submitted && <ActiveFilterSummary filters={describeActiveFilters({...submitted,matchMode:submitted.matchMode==='exact'?'':submitted.matchMode},{market:'Market',accountCodeTypeId:'Code type',status:'Match status',resultSearch:'Result search',matchMode:'Matching'})} onReset={()=>{setMarket('all');setAccountCodeTypeId('');setStatus('all');setResultSearch('');setMatchMode('exact');setPage(1);setSubmitted({...submitted,market:'all',accountCodeTypeId:undefined,status:'all',resultSearch:'',matchMode:'exact',page:1});}}/>}
    {submitted && resultQuery.data && <section className="codes-reconciliation-summary" aria-label="Search summary" aria-busy={resultQuery.isFetching}>
@@ -161,7 +169,7 @@ export function AccountCodesPage() {
   {tab==='reconcile' && <aside className="codes-coverage-rules"><strong>Coverage rules</strong><p>One MarketCode per client and market. Different CPA values are allowed; identical repeated CPA rows are flagged.</p></aside>}
   {tab==='coverage' && <>
    <section className="coverage-intro"><div><h2>Client code coverage</h2><p>One MarketCode per client and market. Multiple different CPA values are allowed; repeated identical CPA rows are flagged.</p></div></section>
-   <form className="portal-action-row" onSubmit={e=>{e.preventDefault();setCoveragePage(1);setCoverageFilters({clientSearch:coverageClient,marketId:Number(coverageMarket)||undefined});}}><label className="field"><span className="field__label">Client ID contains</span><input value={coverageClient} onChange={e=>setCoverageClient(e.target.value)} /></label><label className="field"><span className="field__label">Market</span><PortalSelect value={coverageMarket} onChange={e=>setCoverageMarket(e.target.value)}><option value="">All</option>{reference?.markets.map(item=><option key={item.id} value={item.id}>{item.code}</option>)}</PortalSelect></label><button className="btn btn--primary" type="submit">Filter</button></form>
+   <form className="portal-action-row" onSubmit={e=>{e.preventDefault();setCoveragePage(1);setCoverageFilters({clientSearch:coverageClient,marketId:Number(coverageMarket)||undefined});}}><label className="field"><span className="field__label">Client ID contains</span><input value={coverageClient} onChange={e=>setCoverageClient(e.target.value)} /></label><label className="field"><span className="field__label">Market</span><PortalSelect value={coverageMarket} onChange={e=>setCoverageMarket(e.target.value)}><option value="">All</option>{reference?.markets.map(item=><option key={item.id} value={item.id}>{item.code}</option>)}</PortalSelect></label><span className="instant-search-hint">Updates as you type</span></form>
    {coverageQuery.isError && <ErrorBanner message={coverageQuery.error.message} />}{coverageQuery.isFetching && <LoadingSkeleton rows={4} />}
    {coverageQuery.data && <><p>{coverageQuery.data.summary.duplicateGroups} duplicate groups · {coverageQuery.data.summary.duplicateExtraRows} extra rows</p><DataTable columns={coverageColumns} rows={coverageQuery.data.data} getRowId={row=>row.rowId} />{!coverageQuery.data.data.length && <EmptyState message="No duplicate MarketCode or identical CPA rows found." />}<nav className="codes-pagination"><button type="button" disabled={coveragePage<=1} onClick={()=>setCoveragePage(coveragePage-1)}>Previous</button><span>Page {coveragePage}</span><button type="button" disabled={coveragePage*PAGE_SIZE>=(coverageQuery.data.totalCount??0)} onClick={()=>setCoveragePage(coveragePage+1)}>Next</button></nav></>}
   </>}
