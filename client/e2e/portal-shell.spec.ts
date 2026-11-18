@@ -391,3 +391,21 @@ for(const zone of ['Etc/GMT-2','Etc/GMT-3'])test.describe(`UTC rejection display
   expect(requests).toBeGreaterThan(0);
  });
 });
+
+test('Monitoring compact layout is a concise preview and expanded restores every API column',async({page})=>{
+ await mockIncidentWorkspace(page);
+ const data=Array.from({length:40},(_,index)=>({...apiRejections.data[0],dmaServiceMessageID:2000+index,senderSubId:'TRADER50'}));
+ await page.route('**/api/screens/monitoring/api-rejected-orders',route=>route.fulfill({json:{...apiRejections,data,totalCount:data.length,reportedCount:data.length}}));
+ await page.goto('/monitoring');
+ const card=page.getByRole('article',{name:'Rejected Orders API monitoring card'}),layout=page.getByRole('group',{name:'Card layout',exact:true});
+ await layout.getByRole('button',{name:'Expanded',exact:true}).click();
+ await expect(card.locator('tbody tr')).toHaveCount(25);
+ const allColumns=await card.locator('thead tr').first().locator('th').count();
+ await layout.getByRole('button',{name:'Compact',exact:true}).click();
+ await expect(card.locator('tbody tr')).toHaveCount(8);
+ expect(await card.locator('thead tr').first().locator('th').count()).toBeLessThan(allColumns);
+ await layout.getByRole('button',{name:'Expanded',exact:true}).click();
+ await expect(card.locator('tbody tr')).toHaveCount(25);
+ await expect(card.locator('thead tr').first().locator('th')).toHaveCount(allColumns);
+ await expect(card.getByRole('columnheader',{name:/Tag 50/})).toBeVisible();
+});

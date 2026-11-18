@@ -6,7 +6,8 @@ const React=require('../client/node_modules/react'),{renderToStaticMarkup:render
  const empty=render(React.createElement(DataTable,{columns,rows:[],getRowId:row=>row.id}));
  assert(empty.includes('Filter values'));assert(empty.includes('no-match'));assert(empty.includes('No matching rows'));assert(empty.includes('<table'));
  const long='<script>unsafe()</script>\n'+'Long readable value '.repeat(20);
- const detail=render(React.createElement(DataTable,{columns:columns.map(c=>({...c,filter:undefined})),rows:[{id:'x',value:long}],getRowId:row=>row.id}));
+ const detail=render(React.createElement(DataTable,{defaultDensity:'compact',columns:columns.map(c=>({...c,filter:undefined})),rows:[{id:'x',value:long}],getRowId:row=>row.id}));
+ const expanded=render(React.createElement(DataTable,{columns:columns.map(c=>({...c,filter:undefined})),rows:[{id:'x',value:long}],getRowId:row=>row.id}));assert(!expanded.includes('Show full value'));assert(expanded.includes('&lt;script&gt;'));
  assert(detail.includes('Show full value'));assert(detail.includes('&lt;script&gt;'));assert(!detail.includes('<script>unsafe'));
  const {SearchField}=load('client/src/components/SearchField.tsx');
  const search=render(React.createElement(SearchField,{label:'Search evidence',value:'no-match',onChange(){},hint:'Search all evidence'}));assert(search.includes('Clear search evidence'));assert(search.includes('no-match'));assert(search.includes('aria-describedby'));

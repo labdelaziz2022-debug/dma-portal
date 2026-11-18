@@ -209,7 +209,7 @@ export function MonitoringPage({detailBasePath='/monitoring',ordersBasePath='/or
 <button className="btn btn--secondary" aria-pressed={arranging} onClick={()=>setArranging(value=>!value)}>{arranging?"Done arranging":"Arrange cards"}</button>{arranging&&<><small>Drag cards or use arrows to reorder</small><button className="btn btn--ghost" onClick={()=>persistOrder([])}>Reset order</button></>}<div className="monitor-layout-switch" role="group" aria-label="Card layout"><button type="button" aria-pressed={compact} onClick={() => changeLayout(true)}>Compact</button><button type="button" aria-pressed={!compact} onClick={() => changeLayout(false)}>Expanded</button></div></div>
       <section className="monitor-primary-filters" aria-label="Rejection search filters"><div><span>REJECTION SEARCH</span><strong>Broker, security and side</strong></div><MonitoringRejectionFilters rows={allRows} filters={rejectionFilters} onChange={setRejectionFilters} embedded /></section>
       <section className={`monitor-alert-grid${compact ? " monitor-alert-grid--compact" : ""}`} aria-label="Monitoring cards">
-        <ApiRejectedOrdersCard ordersBasePath={ordersBasePath}/>
+        <ApiRejectedOrdersCard ordersBasePath={ordersBasePath} compact={compact}/>
         {filteredCards.map((card) => {
           const cardEvents = eventsByCard.get(card.id) ?? [];
           const event = newestEvent(cardEvents);

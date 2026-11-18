@@ -192,9 +192,11 @@ test('shared table toolbar searches loaded rows and fullscreen preserves column 
  await search.fill('nonexistent-unique-task-xyz');
  await expect(panel.getByText('No matching rows',{exact:true})).toBeVisible();
  await search.fill('');
- await panel.locator('.portal-table-customize>summary').click();
- await expect(panel.getByRole('combobox',{name:'Row density'})).toBeVisible();
- await panel.locator('.portal-table-customize>summary').click();
+ await panel.getByRole('button',{name:'Columns',exact:true}).click();
+ const columnDialog=page.getByRole('dialog',{name:'Arrange table columns'});
+ await expect(columnDialog.getByRole('searchbox',{name:'Find a column'})).toBeVisible();
+ await expect(columnDialog.getByRole('button',{name:'Pin first column'})).toBeVisible();
+ await columnDialog.getByRole('button',{name:'Done',exact:true}).click();
  await panel.locator('.portal-table-export>summary').click();
  await expect(panel.getByRole('button',{name:'Loaded rows · visible columns'})).toBeVisible();
  await panel.locator('.portal-table-export>summary').click();
@@ -398,4 +400,77 @@ test('Performance raw-message search submits without Apply',async({page})=>{
  await page.getByRole('tab',{name:'Raw messages',exact:true}).click();
  const request=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/screens/performance/messages'&&new URL(r.url()).searchParams.get('search')==='INSTANT-PERF');
  await page.getByLabel('Search (ClOrdID / order ID)',{exact:true}).fill('INSTANT-PERF');await request;
+});
+
+test('Table headers wrap safely and column positions are easy to change',async({page},testInfo)=>{
+ await page.goto('/access-control?section=permissions');
+ const panel=page.locator('.workspace-table-panel').filter({has:page.getByRole('region',{name:'Screen permissions',exact:true})});
+ const brokerage=panel.locator('th[data-column-key="brokerage_support"]');
+ await expect(brokerage).toBeVisible();
+ if(process.env.CAPTURE_TABLE_SCREENSHOTS==='1'&&testInfo.project.name==='chromium')await panel.screenshot({path:'/tmp/efg-table-headers.png'});
+ await brokerage.getByRole('button',{name:'Resize Brokerage support column'}).focus();await page.keyboard.press('Home');
+ const label=brokerage.locator('.data-table__header-label');
+ await expect(label).toHaveCSS('text-transform','none');
+ const headerBox=(await brokerage.boundingBox())!,labelBox=(await label.boundingBox())!;
+ expect(labelBox.x).toBeGreaterThanOrEqual(headerBox.x);expect(labelBox.x+labelBox.width).toBeLessThanOrEqual(headerBox.x+headerBox.width-12);
+ expect(await label.evaluate(element=>element.scrollWidth-element.clientWidth)).toBeLessThanOrEqual(1);
+ await panel.getByRole('button',{name:'Columns',exact:true}).click();
+ const manager=page.getByRole('dialog',{name:'Arrange table columns'});
+ if(process.env.CAPTURE_TABLE_SCREENSHOTS==='1'&&testInfo.project.name==='chromium')await manager.screenshot({path:'/tmp/efg-table-columns.png'});
+ await manager.getByRole('searchbox',{name:'Find a column'}).fill('Brokerage');
+ await expect(manager.getByRole('listitem')).toHaveCount(1);
+ await manager.getByRole('combobox',{name:'Position of Brokerage support'}).selectOption('0');
+ await manager.getByRole('spinbutton',{name:'Brokerage support width',exact:true}).fill('200');
+ await manager.getByRole('spinbutton',{name:'Brokerage support width',exact:true}).press('Enter');
+ await manager.getByRole('button',{name:'Done',exact:true}).click();
+ await expect(panel.locator('thead tr').first().locator('th').first()).toHaveAttribute('data-column-key','brokerage_support');
+ await page.reload();
+ await expect(panel.locator('thead tr').first().locator('th').first()).toHaveAttribute('data-column-key','brokerage_support');
+ await expect.poll(()=>brokerage.evaluate(element=>Math.round(element.getBoundingClientRect().width))).toBe(200);
+ if(testInfo.project.name==='chromium'){
+  await panel.getByRole('button',{name:'Columns',exact:true}).click();
+  const source=manager.locator('[data-column-key="admin"] .table-column-manager__drag');
+  const target=manager.locator('[data-column-key="brokerage_support"]');
+  await source.dragTo(target);
+  await manager.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(panel.locator('thead tr').first().locator('th').first()).toHaveAttribute('data-column-key','admin');
+  await panel.locator('th[data-column-key="screen"]').dragTo(panel.locator('th[data-column-key="brokerage_support"]'));
+  await expect(panel.locator('thead tr').first().locator('th').nth(1)).toHaveAttribute('data-column-key','screen');
+ }
+ const scroll=panel.locator('.data-table-scroll');
+ const headerTop=(await panel.locator('thead').boundingBox())!.y;
+ await scroll.evaluate(element=>{element.scrollTop=200;});
+ await expect.poll(async()=>Math.abs((await panel.locator('thead').boundingBox())!.y-headerTop)).toBeLessThanOrEqual(1);
+ const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test('Compact and expanded table layouts have different readable row spacing',async({page})=>{
+ await page.goto('/securities');
+ const panel=page.locator('.workspace-table-panel').first(),layout=panel.getByRole('group',{name:'Table layout',exact:true});
+ await layout.getByRole('button',{name:'Expanded',exact:true}).click();
+ const row=panel.locator('tbody tr').first();
+ const expanded=(await row.boundingBox())!.height;
+ await layout.getByRole('button',{name:'Compact',exact:true}).click();
+ await expect(panel).toHaveClass(/workspace-table-panel--compact/);
+ const compact=(await row.boundingBox())!.height;
+ expect(expanded).toBeGreaterThan(compact+10);
+ await page.reload();
+ await expect(panel).toHaveClass(/workspace-table-panel--compact/);
+ await expect(layout.getByRole('button',{name:'Compact',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByLabel('Workspace tools',{exact:true}).click();
+ const globalDensity=page.getByRole('button',{name:'Compact table density',exact:true});
+ await globalDensity.click();await expect(panel).toHaveClass(/workspace-table-panel--compact/);
+ await globalDensity.click();await expect(panel).toHaveClass(/workspace-table-panel--comfortable/);
+});
+
+test('Large expanded tables keep variable-height rows reachable',async({page})=>{
+ await page.route('**/api/screens/tasks',route=>route.fulfill({json:{data:Array.from({length:240},(_,index)=>({id:`virtual-${index}`,title:`Virtual task ${index} · ${'Operational detail with a long identifier '.repeat(index%3+1)}`,description:'Trading operations',assignee:'Fixture operator',priority:'normal',status:'todo',dueAtUtc:null,createdById:session.user.id,createdByName:'Fixture operator',createdByEmail:'fixture@invalid.test',createdAtUtc:'2026-11-15T08:00:00Z',updatedAtUtc:'2026-11-15T08:00:00Z',completedAtUtc:null})),warnings:[]}}));
+ await page.goto('/tasks');
+ const panel=page.locator('.workspace-table-panel').first(),scroll=panel.locator('.data-table-scroll');
+ await expect(scroll).toHaveAttribute('data-virtualized','true');
+ await panel.getByRole('group',{name:'Table layout',exact:true}).getByRole('button',{name:'Expanded',exact:true}).click();
+ await expect.poll(async()=>{await scroll.evaluate(element=>{element.scrollTop=element.scrollHeight;});return panel.locator('tr[data-index="239"]').count();}).toBe(1);
+ await expect(panel.locator('tr[data-index="239"]')).toContainText('Virtual task 239');
+ await panel.getByRole('group',{name:'Table layout',exact:true}).getByRole('button',{name:'Compact',exact:true}).click();
+ await expect.poll(async()=>{await scroll.evaluate(element=>{element.scrollTop=element.scrollHeight;});return panel.locator('tr[data-index="239"]').count();}).toBe(1);
 });
