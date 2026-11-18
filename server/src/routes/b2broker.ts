@@ -1,3 +1,4 @@
+import {brokerSearchTerms} from '../lib/brokerWorkspaceSearch';
 import { cache, REFERENCE_TTL_MS } from '../lib/cache';
 import { Router } from 'express';
 import { requireScreen } from '../middleware/requireScreen';
@@ -60,17 +61,24 @@ b2brokerRouter.get('/b2broker/search', requireScreen('b2broker'), async (req, re
     const hubIdRaw = stringQuery(req.query.hubId);
     const hubId = hubIdRaw === undefined ? undefined : Number(hubIdRaw);
     const status = stringQuery(req.query.status);
+    if(hubIdRaw!==undefined&&(!Number.isInteger(hubId)||Number(hubId)<0||Number(hubId)>32767))throw badRequest('Choose a valid hub ID.');
+    for(const key of ['query','brokerId','brokerCode','internationalBrokerName','internationalBrokerId','fundManager','marketCodeType']){if(req.query[key]!==undefined&&typeof req.query[key]!=='string')throw badRequest(`${key} must be text.`);const value=stringQuery(req.query[key]);if(value&&value.length>200)throw badRequest(`${key} is limited to 200 characters.`);}
     if (status && status !== 'active' && status !== 'suspended') {
       throw badRequest('status must be active or suspended.');
     }
+    const warnings:string[]=[];
+    const fields=['brokerId','brokerCode','internationalBrokerName','internationalBrokerId','fundManager'] as const;
+    const extra=Object.fromEntries(fields.map(key=>[key,stringQuery(req.query[key])]));
+    for(const key of ['brokerId','internationalBrokerId'])if(extra[key]&&brokerSearchTerms(extra[key]).some(value=>!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value))||Number(value)>2147483647))throw badRequest(`${key} must contain numeric IDs separated by commas.`);
     const results = await findB2Brokers({
+      ...extra,
       query: stringQuery(req.query.query),
       hubId: hubId !== undefined && Number.isFinite(hubId) ? hubId : undefined,
       status: status as 'active' | 'suspended' | undefined,
       marketCodeType: stringQuery(req.query.marketCodeType)
-    });
+    },warnings);
     res.json(buildEnvelope({
-      data: results,
+      data: results,warnings,
       appliedScope: { ...describeScope(user), database: 'DMA', access: 'read-only' }
     }));
   } catch (error) {

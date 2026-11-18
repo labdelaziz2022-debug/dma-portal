@@ -474,3 +474,28 @@ test('Large expanded tables keep variable-height rows reachable',async({page})=>
  await panel.getByRole('group',{name:'Table layout',exact:true}).getByRole('button',{name:'Compact',exact:true}).click();
  await expect.poll(async()=>{await scroll.evaluate(element=>{element.scrollTop=element.scrollHeight;});return panel.locator('tr[data-index="239"]').count();}).toBe(1);
 });
+
+test('Broker reference search combines visible fields and uses the full results width',async({page})=>{
+ const connections=[{b2bBrokerId:'1092',code:'CAPINV',internationalBrokerId:40,adviserId:8,internationalBrokerName:'Capital Investments',adviserName:'Growth Fund',hubId:'1',hub:'DMA',hubCode:'DMA',marketCodeType:'Bloomberg',fixProtocolVersion:'FIX 4.2',replyWithCurrencyIsoCode:true,suspended:false}];
+ await page.route('**/api/screens/b2broker/**',route=>{const url=new URL(route.request().url());const data=url.pathname.endsWith('/reference')?[{hubs:[],marketCodeTypes:[],total:1,active:1,suspended:0}]:url.pathname.endsWith('/search')?connections:[{profile:connections[0],configKeys:[],marketBehaviors:[],matchingCriteria:[],routingMappings:[],marketLimits:[],marketConfig:[],fixTemplates:[]}];return route.fulfill({json:{data,warnings:[],lastUpdatedUtc:new Date().toISOString()}});});
+ await page.goto('/b2broker');
+ for(const label of ['B2Broker ID','Connection code','IB name','IB number','Fund manager'])await expect(page.getByRole('searchbox',{name:label,exact:true})).toBeVisible();
+ const request=page.waitForRequest(r=>{const url=new URL(r.url());return url.pathname.endsWith('/b2broker/search')&&url.searchParams.get('brokerId')==='1092,1093'&&url.searchParams.get('internationalBrokerName')==='Capital'&&url.searchParams.get('fundManager')==='Growth';});
+ await page.getByRole('searchbox',{name:'B2Broker ID',exact:true}).fill('1092,1093');await page.getByRole('searchbox',{name:'IB name',exact:true}).fill('Capital');await page.getByRole('searchbox',{name:'Fund manager',exact:true}).fill('Growth');await request;
+ const directory=page.getByRole('complementary',{name:'B2Broker results'}),workspace=page.locator('.broker-workspace');
+ expect((await directory.boundingBox())!.width).toBeGreaterThan((await workspace.boundingBox())!.width*.95);
+ await page.locator('.broker-connection-group > summary').click();
+ if(process.env.CAPTURE_BROKER_REFERENCE==='1'&&test.info().project.name==='chromium')await page.screenshot({path:'/tmp/efg-broker-reference.png',fullPage:true});
+ await directory.getByRole('button').first().click();
+ await expect(page.locator('.broker-hero')).toContainText('CAPINV');await expect(directory).not.toBeVisible();
+ await page.getByRole('button',{name:'← Back to connections',exact:true}).click();await expect(directory).toBeVisible();
+});
+
+test('Broker query failure is not shown as an empty successful search',async({page})=>{
+ await page.route('**/api/screens/b2broker/search**',route=>route.fulfill({status:503,json:{error:'Fixture reporting source unavailable'}}));
+ await page.goto('/b2broker');
+ await expect(page.getByRole('alert').filter({hasText:'Fixture reporting source unavailable'})).toBeVisible();
+ await expect(page.getByText('Connections could not be loaded.',{exact:false})).toBeVisible();
+ await expect(page.getByText('No B2Broker connections match these filters.',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('searchbox',{name:'Connection code',exact:true})).toBeVisible();
+});

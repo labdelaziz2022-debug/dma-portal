@@ -47,15 +47,6 @@ const TABS = [
   { key: "limits", label: "Market limits" },
 ];
 
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-4-4" />
-    </svg>
-  );
-}
-
 interface FixTemplateGroup {
   key: string;
   category: string;
@@ -91,8 +82,9 @@ export function B2BrokerPage() {
   const [searchParams] = useSearchParams();
   const [draft, setDraft] = useState<B2BrokerSearchParams>(EMPTY_FILTERS);
   const [filters, setFilters] = useState<B2BrokerSearchParams>(EMPTY_FILTERS);
-  useInstantFilters(draft,value=>setFilters(current=>JSON.stringify(current)===JSON.stringify(value)?current:value));
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get("b2bBrokerId"));
+  const [pane,setPane]=useState<'connections'|'details'>(()=>selectedId?'details':'connections');
+  useInstantFilters(draft,value=>{if(JSON.stringify(filters)===JSON.stringify(value))return;setFilters(value);setPane('connections');});
   const [activeTab, setActiveTab] = useState("overview");
   const [configSearch, setConfigSearch] = useState("");
   const [templateSearch, setTemplateSearch] = useState("");
@@ -125,6 +117,7 @@ export function B2BrokerPage() {
   const results = searchQuery.data?.data ?? [];
   const detail = detailQuery.data?.data[0];
   const connectionGroups=brokerConnectionGroups(results,brokerDirectory.rows);
+
 
   const filteredConfig = useMemo(() => {
     if (!detail) return [];
@@ -274,58 +267,21 @@ export function B2BrokerPage() {
         }}
       />
 
-      <section className="ops-kpi-grid" aria-label="B2Broker connection summary">
-        <article className="ops-kpi ops-kpi--accent">
-          <span>Total connections</span>
-          <strong>{formatNumber(reference?.total)}</strong>
-          <small>production DMA profiles</small>
-        </article>
-        <article className="ops-kpi">
-          <span>Active</span>
-          <strong>{formatNumber(reference?.active)}</strong>
-          <small>enabled connections</small>
-        </article>
-        <article className="ops-kpi">
-          <span>Suspended</span>
-          <strong>{formatNumber(reference?.suspended)}</strong>
-          <small>held connections</small>
-        </article>
-        <article className="ops-kpi">
-          <span>Filtered result</span>
-          <strong>{formatNumber(results.length)}</strong>
-          <small>connections in view</small>
-        </article>
-      </section>
-
-      <section className="ops-panel">
-        <div className="ops-panel__heading">
-          <div>
-            <span className="ops-panel__eyebrow">Connection directory</span>
-            <h2>Find a B2Broker profile</h2>
-            <p>Search connections by broker, fund manager or identity.</p>
-          </div>
-          <Badge tone="good">Production DMA</Badge>
-        </div>
-
-<OperationsFilters defaultOpen count={results.length} active={describeActiveFilters(filters,{query:"Search",hubId:"Hub",status:"State",marketCodeType:"Code type"})} onReset={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);}}>
+      <section className="broker-summary" aria-label="B2Broker connection summary"><span>Total connections <strong>{formatNumber(reference?.total)}</strong></span><span>Active <strong>{formatNumber(reference?.active)}</strong></span><span>Suspended <strong>{formatNumber(reference?.suspended)}</strong></span><span>Matching <strong>{searchQuery.isError?'Unavailable':formatNumber(results.length)}</strong></span></section>
+      <section className="ops-panel broker-search-panel">
+<OperationsFilters defaultOpen count={searchQuery.isError?undefined:results.length} active={describeActiveFilters(filters,{query:"Search",hubId:"Hub",status:"State",marketCodeType:"Code type",brokerId:"Broker ID",brokerCode:"Code",internationalBrokerName:"IB name",internationalBrokerId:"IB number",fundManager:"Fund manager"})} onReset={()=>{setDraft(EMPTY_FILTERS);setFilters(EMPTY_FILTERS);setPane('connections');}}>
         <form
           className="ops-filter-panel ops-filter-panel--broker"
           onSubmit={(event) => {
             event.preventDefault();
-            setFilters(draft);
+            setFilters(draft);setPane('connections');
           }}
         >
-          <div className="ops-filter-panel__title">
-            <span><SearchIcon /></span>
-            <div>
-              <strong>Advanced search</strong>
-              <small>All dropdown values are loaded from DMA</small>
-            </div>
-          </div>
           <label className="field ops-filter--wide">
             <span className="field__label">Connection search</span>
-            <SearchField label="Connection search" value={draft.query??''} onChange={value=>setDraft(current=>({...current,query:value||undefined}))} placeholder="B2Broker ID, code, IB name or IB number"/>
+            <SearchField label="Connection search" value={draft.query??''} onChange={value=>setDraft(current=>({...current,query:value||undefined}))} placeholder="Search across connection and parent identities"/>
           </label>
+          {([{key:'brokerId',label:'B2Broker ID',placeholder:'1092, 1093'},{key:'brokerCode',label:'Connection code',placeholder:'CAPINV, UBS'},{key:'internationalBrokerName',label:'IB name',placeholder:'International broker name'},{key:'internationalBrokerId',label:'IB number',placeholder:'40, 41'},{key:'fundManager',label:'Fund manager',placeholder:'Fund manager name'}] as const).map(field=><label className="field" key={field.key}><span className="field__label">{field.label}</span><SearchField label={field.label} value={draft[field.key]??''} onChange={value=>setDraft(current=>({...current,[field.key]:value||undefined}))} placeholder={field.placeholder}/></label>)}
           <label className="field">
             <span className="field__label">Hub</span>
             <PortalSelect
@@ -363,7 +319,7 @@ export function B2BrokerPage() {
               className="btn"
               onClick={() => {
                 setDraft(EMPTY_FILTERS);
-                setFilters(EMPTY_FILTERS);
+                setFilters(EMPTY_FILTERS);setPane('connections');
               }}
             >
               Clear
@@ -381,11 +337,13 @@ export function B2BrokerPage() {
         />
       )}
       {referenceQuery.isError && <ErrorBanner message="Broker reference data is unavailable. Retry to reload the available hubs and brokers." onRetry={referenceQuery.refresh} />}
+      {searchQuery.data?.warnings?.map(warning=><p className="warnings-note" role="status" key={warning}>{warning}</p>)}
       {searchQuery.isPending && !referenceQuery.isError && <LoadingSkeleton rows={6} />}
 
       {!searchQuery.isPending && (
-        <div className="broker-workspace">
-          <aside className="broker-directory" aria-label="B2Broker results">
+        <div className={`broker-workspace broker-workspace--${pane}`}>
+          <div className="broker-pane-switch" role="group" aria-label="Broker workspace view"><button type="button" className="btn btn--secondary" aria-pressed={pane==='connections'} onClick={()=>setPane('connections')}>Connections · {results.length}</button><button type="button" className="btn btn--secondary" aria-pressed={pane==='details'} disabled={!selectedId} onClick={()=>setPane('details')}>Selected connection</button>{pane==='details'&&<button type="button" className="btn btn--ghost" onClick={()=>setPane('connections')}>← Back to connections</button>}</div>
+          <aside className="broker-directory" aria-label="B2Broker results" hidden={pane!=='connections'}>
             <div className="broker-directory__heading">
               <div>
                 <span>Connections</span>
@@ -393,8 +351,8 @@ export function B2BrokerPage() {
               </div>
               <small>Select one to inspect</small>
             </div>
-            {results.length === 0 ? (
-              <EmptyState message="No B2Broker connections match these filters." />
+            {searchQuery.isError||referenceQuery.isError ? <p className="broker-directory__error" role="status">Connections could not be loaded. Your search fields remain available above; retry the failed request.</p> : results.length === 0 ? (
+              <EmptyState message={searchQuery.data?.warnings?.length?"No connection ID/code matches in the available data. Review the source warning above or change the filters.":"No B2Broker connections match these filters."} />
             ) : (
               <div className="broker-directory__list">
                 {connectionGroups.map(group=><details className="broker-connection-group" key={group.key} name="broker-connections"><summary><span className="broker-connection-group__names"><strong>{group.broker}</strong><span>{group.manager}</span></span><small>{group.connections.length} connection{group.connections.length===1?'':'s'}</small></summary>{group.connections.map((broker) => (
@@ -403,7 +361,7 @@ export function B2BrokerPage() {
                     type="button"
                     className={`broker-directory__item${selectedId === broker.b2bBrokerId ? " broker-directory__item--active" : ""}`}
                     onClick={() => {
-                      setSelectedId(broker.b2bBrokerId);
+                      setSelectedId(broker.b2bBrokerId);setPane('details');
                       setActiveTab("overview");
                       setTemplateSearch("");
                       setTemplateCategory("all");
@@ -421,7 +379,7 @@ export function B2BrokerPage() {
             )}
           </aside>
 
-          <section className="broker-detail">
+          <section className="broker-detail" hidden={pane!=='details'}>
             {!selectedId && <EmptyState message="Select a connection to inspect its production configuration." />}
             {detailQuery.isError && (
               <ErrorBanner

@@ -23,8 +23,8 @@ export async function loadEtBrokerIdentities():Promise<EtBrokerIdentity[]>{
  CASE WHEN COUNT(*)=1 THEN MAX(ib.name) END AS internationalBrokerName,
  CASE WHEN COUNT(*)=1 THEN MAX(adv.name) END AS adviserName
  FROM (SELECT DISTINCT Code,B2BBrokerID,AccountsBrokerID,AccountsAdviserID FROM ${bs}.dbo.ETB2bbrokers) eb
- OUTER APPLY(SELECT CASE WHEN COUNT(DISTINCT NameE)=1 THEN MIN(NameE) END name FROM ${bs}.dbo.ETAccountsBrokers WHERE AccountsBrokerID=eb.AccountsBrokerID) ib
- OUTER APPLY(SELECT CASE WHEN COUNT(DISTINCT NameE)=1 THEN MIN(NameE) END name FROM ${bs}.dbo.ETAccountsAdvisers WHERE AccountsAdviserID=eb.AccountsAdviserID) adv
+ OUTER APPLY(SELECT CASE WHEN COUNT(DISTINCT CONVERT(nvarchar(300),NameE) COLLATE DATABASE_DEFAULT)=1 THEN MIN(CONVERT(nvarchar(300),NameE) COLLATE DATABASE_DEFAULT) END name FROM ${bs}.dbo.ETAccountsBrokers WHERE AccountsBrokerID=eb.AccountsBrokerID) ib
+ OUTER APPLY(SELECT CASE WHEN COUNT(DISTINCT CONVERT(nvarchar(300),NameE) COLLATE DATABASE_DEFAULT)=1 THEN MIN(CONVERT(nvarchar(300),NameE) COLLATE DATABASE_DEFAULT) END name FROM ${bs}.dbo.ETAccountsAdvisers WHERE AccountsAdviserID=eb.AccountsAdviserID) adv
  GROUP BY eb.Code;`);if(result.recordset.length>50000)throw new AppError(422,'Too many broker identity mappings. No partial directory or automatic groups were returned.');return result.recordset.map(row=>({...row,code:String(row.code??'').trim(),internationalBrokerName:row.internationalBrokerName?.trim()||null,adviserName:row.adviserName?.trim()||null})).filter(row=>row.code);
  });
 }

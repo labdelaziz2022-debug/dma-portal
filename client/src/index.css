@@ -7644,3 +7644,27 @@ button:focus-visible,a:focus-visible,summary:focus-visible {outline:3px solid #1
 :is(.local-brokers-page,[data-ui="v2"] .v2-page .local-brokers-page) tr.local-broker-row--default > td:first-child { box-shadow:inset 4px 0 #0a865b; }
 @media(max-width:1100px){.b2broker-workspace .broker-workspace{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}}
 @media(max-width:800px){.b2broker-workspace .broker-workspace{grid-template-columns:minmax(0,1fr)}}
+/* The directory and profile each use the full results area. */
+:is(.b2broker-workspace,[data-ui="v2"] .v2-page .b2broker-workspace) .broker-workspace { display:block; min-width:0; }
+.b2broker-workspace .broker-pane-switch { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.b2broker-workspace .broker-pane-switch [aria-pressed="true"] { color:#075b3c; border-color:#6cac8b; background:#e7f4ec; }
+.b2broker-workspace .broker-directory { position:static; width:100%; }
+.b2broker-workspace .broker-directory__list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); align-items:start; gap:12px; max-height:65vh; overflow:auto; padding:12px; }
+.b2broker-workspace .broker-connection-group { margin:0; padding:0; border:1px solid #d6e5db; border-radius:9px; overflow:hidden; }
+.b2broker-workspace .broker-directory__item { padding:12px; border-radius:0; }
+.b2broker-workspace .broker-directory__error { padding:18px; color:#84452c; }
+.b2broker-workspace .broker-workspace > [hidden] { display:none!important; }
+:is(.b2broker-workspace,[data-ui="v2"] .v2-page .b2broker-workspace) .ops-filter-panel--broker:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:10px; padding:10px; }
+.b2broker-workspace .portal-search-field__scope,.b2broker-workspace .portal-search-field__control kbd { display:none; }
+.b2broker-workspace .ops-filter-panel--broker .ops-filter--wide { grid-column:1/-1; }
+.b2broker-workspace .ops-filter-panel--broker .ops-filter-panel__actions { align-self:end; }
+@media(min-width:700px){.b2broker-workspace .ops-filter-panel--broker .ops-filter--wide{grid-column:span 2;}}
+.b2broker-workspace .broker-summary { display:flex; flex-wrap:wrap; gap:10px 24px; padding:10px 12px; margin:8px 0; border:1px solid #d8e5de; border-radius:8px; background:#f5faf7; }
+.b2broker-workspace .broker-summary > span { display:flex; align-items:center; gap:8px; color:#4c6658; font-size:13px; }
+.b2broker-workspace .broker-summary strong { color:#123b27; font-size:16px; }
+.b2broker-workspace .broker-search-panel { padding:0; margin:0; border:0; box-shadow:none; background:transparent; }
+.b2broker-workspace .broker-search-panel .operations-filters { padding:0; margin:0; }
+.b2broker-workspace .broker-search-panel .operations-filters > summary { padding:8px 10px; }
+.b2broker-workspace .broker-search-panel .workspace-filter-body { padding:0 8px 8px; }
+.b2broker-workspace .broker-search-panel .ops-filter-panel--broker { margin:0; }
+.b2broker-workspace .broker-search-panel .portal-active-filters { margin-block:6px; }

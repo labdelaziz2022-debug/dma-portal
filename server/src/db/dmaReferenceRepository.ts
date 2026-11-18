@@ -1,4 +1,6 @@
-import {brokerNameSearch,brokerIdentityApply} from './etIdentitySql';
+import {loadEtBrokerIdentities,type EtBrokerIdentity} from './etBrokerGroups';
+import {brokerSearchTerms,brokerIdentityMatches,brokerIdentityQuery,brokerLikeValue} from '../lib/brokerWorkspaceSearch';
+import {brokerNameSearch} from './etIdentitySql';
 import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError,badRequest } from '../lib/errors';
@@ -302,21 +304,32 @@ export async function loadRouterReference() {
 }
 
 export interface B2BrokerFilters {
+  brokerId?:string;brokerCode?:string;internationalBrokerName?:string;internationalBrokerId?:string;fundManager?:string;
   query?: string;
   hubId?: number;
   status?: 'active' | 'suspended';
   marketCodeType?: string;
 }
 
-export async function findB2Brokers(filters: B2BrokerFilters) {
-  const pool = await getSqlPool(ordersDatabase());
-  const request = pool.request();
-  const predicates: string[] = [];
-
-  if (filters.query) {
-    request.input('Query', sql.NVarChar(256), `%${filters.query}%`);
-    predicates.push(`(b.Code LIKE @Query OR CONVERT(varchar(20), b.B2BBrokerID) LIKE @Query OR ${brokerNameSearch('b.Code','@Query',true)})`);
+export async function findB2Brokers(filters: B2BrokerFilters,warnings:string[] = []) {
+  // Parent names are optional enrichment; a failed BS lookup must not block DMA ID/code searches.
+  let identities:EtBrokerIdentity[]=[];
+  try{identities=await loadEtBrokerIdentities();}catch(error){
+    logOperationalError('B2Broker parent identity lookup failed:',error);
+    if(filters.internationalBrokerName||filters.internationalBrokerId||filters.fundManager)throw new AppError(503,'IB / fund-manager search is unavailable. Check read access to the configured broker identity database. Connection ID and code search remain available.');
+    warnings.push('IB and fund-manager names are unavailable. Results match connection IDs/codes only; verify the identity database read access.');
   }
+  const pool = await getSqlPool(ordersDatabase()),request=pool.request(),predicates:string[]=[];
+  const textPredicate=(column:string,value:string,prefix:string)=>brokerSearchTerms(value).map((term,index)=>{const key=`${prefix}${index}`;request.input(key,sql.NVarChar(512),brokerLikeValue(term));return `${column} COLLATE DATABASE_DEFAULT LIKE @${key} COLLATE DATABASE_DEFAULT ESCAPE '~'`;}).join(' OR ');
+  if(filters.query){
+    const terms=brokerSearchTerms(filters.query);
+    const direct=terms.map((term,index)=>{request.input(`Query${index}`,sql.NVarChar(512),brokerLikeValue(term));return `(b.Code COLLATE DATABASE_DEFAULT LIKE @Query${index} COLLATE DATABASE_DEFAULT ESCAPE '~' OR CONVERT(varchar(20),b.B2BBrokerID) LIKE @Query${index} ESCAPE '~')`;});
+    request.input('QueryCodes',sql.NVarChar(sql.MAX),JSON.stringify(identities.filter(row=>brokerIdentityQuery(row,filters.query!)).map(row=>row.code)));
+    predicates.push(`(${direct.join(' OR ')} OR b.Code COLLATE DATABASE_DEFAULT IN (SELECT value COLLATE DATABASE_DEFAULT FROM OPENJSON(@QueryCodes)))`);
+  }
+  if(filters.brokerCode)predicates.push(`(${textPredicate('b.Code',filters.brokerCode,'BrokerCode')})`);
+  if(filters.brokerId){request.input('BrokerIds',sql.NVarChar(sql.MAX),JSON.stringify(brokerSearchTerms(filters.brokerId)));predicates.push('b.B2BBrokerID IN (SELECT TRY_CONVERT(int,value) FROM OPENJSON(@BrokerIds))');}
+  if(filters.internationalBrokerName||filters.internationalBrokerId||filters.fundManager){request.input('ParentCodes',sql.NVarChar(sql.MAX),JSON.stringify(identities.filter(row=>brokerIdentityMatches(row,filters)).map(row=>row.code)));predicates.push('b.Code COLLATE DATABASE_DEFAULT IN (SELECT value COLLATE DATABASE_DEFAULT FROM OPENJSON(@ParentCodes))');}
   if (filters.hubId !== undefined) {
     request.input('HubID', sql.SmallInt, filters.hubId);
     predicates.push('b.B2BHubID = @HubID');
@@ -333,7 +346,7 @@ export async function findB2Brokers(filters: B2BrokerFilters) {
   const result = await request.query<UnknownRow>(`
     SELECT TOP (500)
       b.B2BBrokerID AS b2bBrokerId,
-      b.Code AS code,etBroker.internationalBrokerId,etBroker.adviserId,etBroker.internationalBrokerName,etBroker.adviserName,
+      b.Code AS code,
       b.IsSuspended AS suspended,
       b.B2BHubID AS hubId,
       h.Name AS hub,
@@ -345,14 +358,15 @@ export async function findB2Brokers(filters: B2BrokerFilters) {
     LEFT JOIN DMA.B2BHubs h ON h.B2BHubID = b.B2BHubID
     LEFT JOIN DMA._MarketCodeTypes mct ON mct.MarketCodeTypeID = b.MarketCodeTypeID
     LEFT JOIN DMA._ProtocolVersions pv ON pv.FIXProtocolVersionID = b.FIXProtocolVersionID
-    ${brokerIdentityApply('b.Code')}
     ${predicates.length ? `WHERE ${predicates.join('\n      AND ')}` : ''}
     ORDER BY b.Code, b.B2BBrokerID
   `);
 
-  return result.recordset.map((row) => ({
+  if(result.recordset.length===500)warnings.push('The directory displays up to 500 connections. Narrow the search for additional connections.');
+  const directory=new Map<string,EtBrokerIdentity[]>();for(const identity of identities){const key=identity.code.trim().toLocaleLowerCase();directory.set(key,[...(directory.get(key)??[]),identity]);}
+  return result.recordset.map((row) => {const matches=directory.get(textValue(row.code).toLocaleLowerCase())??[];const identity=matches.length===1?matches[0]:null;return ({
     b2bBrokerId: textValue(row.b2bBrokerId),
-    code: textValue(row.code),internationalBrokerId:row.internationalBrokerId==null?null:numberValue(row.internationalBrokerId),adviserId:row.adviserId==null?null:numberValue(row.adviserId),internationalBrokerName:nullableText(row.internationalBrokerName),adviserName:nullableText(row.adviserName),
+    code: textValue(row.code),internationalBrokerId:identity?.internationalBrokerId??null,adviserId:identity?.adviserId??null,internationalBrokerName:identity?.internationalBrokerName??null,adviserName:identity?.adviserName??null,
     hubId: textValue(row.hubId),
     hub: textValue(row.hub, '—'),
     hubCode: textValue(row.hubCode, '—'),
@@ -360,7 +374,7 @@ export async function findB2Brokers(filters: B2BrokerFilters) {
     fixProtocolVersion: textValue(row.fixProtocolVersion, '—'),
     replyWithCurrencyIsoCode: booleanValue(row.replyWithCurrencyIsoCode),
     suspended: booleanValue(row.suspended)
-  }));
+  });});
 }
 
 export async function loadB2BrokerReference() {
@@ -763,5 +777,10 @@ export async function loadSecuritiesReference() {
 
 export function asDmaReferenceDatabaseError(error: unknown): AppError {
   logOperationalError('DMA reference-data query failed:', error);
-  return new AppError(503, 'The production DMA reference database is temporarily unavailable.');
+  if(error instanceof AppError)return error;
+  const number=(error as {number?:number}|null)?.number;
+  if(number===208||number===207)return new AppError(503,'A required reference-data view, table or column is unavailable. Ask the DBA to verify the deployed reporting schema.');
+  if(number===229)return new AppError(503,'The portal SQL identity does not have permission to read the required reference data.');
+  if(number===468||number===4191)return new AppError(503,'Reference-data search encountered incompatible SQL collations. Ask the DBA to verify the reporting source collation.');
+  return new AppError(503, 'Reference data could not be loaded. Verify the reporting database connection and read permissions.');
 }

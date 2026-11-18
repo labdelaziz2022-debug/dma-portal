@@ -2,6 +2,7 @@ import { apiRequest, toApiParams } from "../client";
 import type { ApiResponse, B2BrokerDetail, B2BrokerReference, B2BrokerSearchResult } from "../types";
 
 export interface B2BrokerSearchParams {
+  brokerId?:string;brokerCode?:string;internationalBrokerName?:string;internationalBrokerId?:string;fundManager?:string;
   query?: string;
   hubId?: string;
   status?: "active" | "suspended";
