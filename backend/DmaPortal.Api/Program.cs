@@ -215,6 +215,7 @@ app.MapGet("/api/screens/orders/export.csv",async(HttpContext context,OrdersServ
 }).RequireAuthorization();
 app.MapMethods("/api/screens/{**path}",["GET","POST","PUT","DELETE"],async(HttpContext context,LegacyBridge bridge)=>await bridge.Forward(context)).RequireAuthorization();
 app.MapMethods("/api/{**path}",["GET","POST","PUT","DELETE"],()=>Results.NotFound(new{error="API endpoint not found."}));
-app.UseDefaultFiles();app.UseStaticFiles();app.MapFallbackToFile("index.html");
+if(builder.Configuration.GetValue<bool?>("Portal:ServeFrontend")??true){app.UseDefaultFiles();app.UseStaticFiles();app.MapFallbackToFile("index.html");}
+else app.MapFallback(()=>Results.NotFound());
 app.Run();
 public partial class Program;

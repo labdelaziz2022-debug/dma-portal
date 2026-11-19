@@ -1,0 +1,64 @@
+worker_processes auto;
+pid /tmp/portal-nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 1024; }
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    log_format portal '$request_method $status $request_time';
+    access_log /dev/stdout portal;
+    server_tokens off;
+    client_body_temp_path /tmp/client-body;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    sendfile on;
+    server {
+        listen 8443 ssl;
+        server_name ${PORTAL_PUBLIC_HOST};
+        if ($host != '${PORTAL_PUBLIC_HOST}') { return 421; }
+        ssl_certificate /etc/portal-tls/tls.crt;
+        ssl_certificate_key /etc/portal-tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_session_cache shared:SSL:10m;
+        root /usr/share/nginx/html;
+        index index.html;
+        client_max_body_size 32m;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" always;
+        proxy_http_version 1.1;
+        proxy_set_header Host ${PORTAL_PUBLIC_HOST};
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host ${PORTAL_PUBLIC_HOST};
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Connection "";
+        proxy_ssl_server_name on;
+        proxy_ssl_name ${PORTAL_BACKEND_TLS_NAME};
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 5;
+        proxy_ssl_trusted_certificate /etc/company-ca/ca-bundle.crt;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 310s;
+        proxy_send_timeout 310s;
+        proxy_cache off;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header Content-Security-Policy;
+        location = /frontend-health { access_log off; default_type text/plain; return 200 'healthy\n'; }
+        location /api/ { proxy_pass https://${PORTAL_BACKEND_HOST}:8443; }
+        location /health/ { proxy_pass https://${PORTAL_BACKEND_HOST}:8443; }
+        location = /index.html { expires -1; }
+        location /assets/ { expires 1y; try_files $uri =404; }
+        location / { try_files $uri $uri/ /index.html; }
+    }
+}

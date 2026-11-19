@@ -1,8 +1,8 @@
 # DMA Portal — ASP.NET Core migration
 
-React + TypeScript frontend, ASP.NET Core 10 API, SQL Server reporting and portal settings.
+React + TypeScript frontend, ASP.NET Core 10 API, Node 22 reporting, SQL Server operational data and private JSON portal state.
 
-For the selected all-Linux cluster deployment, see [OpenShift deployment](docs/OPENSHIFT_DEPLOYMENT.md) and [Security review handoff](docs/SECURITY_REVIEW_HANDOFF.md). The APIs, frontend and Kerberos refresher run in OpenShift; an external Windows application host is not required. Corporate SQL/AD integration must be verified in staging.
+For the selected separate frontend/backend UAT deployment, see [OpenShift split UAT](docs/OPENSHIFT_SPLIT_UAT.md) and [Security review handoff](docs/SECURITY_REVIEW_HANDOFF.md). The APIs, frontend and Kerberos refresher run in OpenShift; an external Windows application host is not required. Corporate SQL/AD integration must be verified in staging.
 
 The alternative Windows deployment and **Filename too long** / tracked node_modules repair remain documented in [Azure deployment review](docs/AZURE_DEPLOYMENT.md).
 
@@ -150,3 +150,7 @@ LDAPS certificates can be kept in an external folder using `Authentication__Ldap
 Use the single **Sign in with Active Directory** form. The emergency administrator is `admin`; a fresh local Development launcher can use `admin123` and stays loopback-only. Existing passwords are preserved. Production/OpenShift requires the strong passphrase supplied through Secrets; no weak production backdoor is installed.
 
 Local launchers load saved SQL/AD settings and persist state under the private per-user DMA-Portal data folder. OpenShift uses `/data/native` for native configuration and `/data` for compatibility JSON/configuration plus encrypted, TTL-bound report cache. See `docs/OPENSHIFT_DEPLOYMENT.md` for one-time SQL-to-JSON import, permissions, backup and recovery.
+
+### Separate frontend/backend UAT handoff
+
+Use [the split OpenShift guide](docs/OPENSHIFT_SPLIT_UAT.md) for two deployments/services. Build the frontend with `frontend/Dockerfile`, the backend API with `backend/Dockerfile`, and reporting with `Dockerfile.compat`. `node scripts/stage-split-deployment.cjs` creates separate clean frontend/backend source handoffs from a committed checkout.

@@ -14,3 +14,6 @@ certificates
 **/*.pfx
 **/*.key
 **/appsettings.Local.json
+
+# Split backend image must contain no generated React assets.
+backend/DmaPortal.Api/wwwroot

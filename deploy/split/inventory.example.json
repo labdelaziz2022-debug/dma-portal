@@ -1,0 +1,44 @@
+{
+  "namespace": "dma-portal",
+  "host": "portal.apps.example.invalid",
+  "apiImage": "registry.example.invalid/dma-portal@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "compatImage": "registry.example.invalid/dma-portal-compat@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "realm": "CORP.EXAMPLE.INVALID",
+  "domain": "CORP",
+  "baseDn": "DC=corp,DC=example,DC=invalid",
+  "kdcs": [
+    "dc01.corp.example.invalid"
+  ],
+  "ldapServer": "dc01.corp.example.invalid",
+  "sqlServer": "sql-listener.corp.example.invalid",
+  "sqlPort": 1433,
+  "atdlServer": "posttrade-listener.corp.example.invalid",
+  "atdlPort": 1433,
+  "serviceMonitorAllowedHosts": [],
+  "egress": [
+    {
+      "cidr": "192.0.2.10/32",
+      "ports": [
+        {
+          "protocol": "TCP",
+          "port": 1433
+        }
+      ]
+    },
+    {
+      "cidr": "192.0.2.20/32",
+      "ports": [
+        {
+          "protocol": "TCP",
+          "port": 88
+        },
+        {
+          "protocol": "TCP",
+          "port": 636
+        }
+      ]
+    }
+  ],
+  "frontendImage": "registry.example.invalid/dma-portal-frontend@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "frontendReplicas": 2
+}

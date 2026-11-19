@@ -1,5 +1,7 @@
 # Security code-review handoff — OpenShift Linux profile
 
+Current UAT packaging uses the [frontend/backend split](OPENSHIFT_SPLIT_UAT.md): two deployments/services, one public frontend Route and three application images. Review the split manifests/preflight, frontend TLS proxy and separate source package manifests in addition to the controls below. The previous single-pod frontend/API profile remains available separately.
+
 Scope: ASP.NET frontend/auth gateway, Node compatibility/reporting service, Linux integrated SQL, LDAPS, private state, container builds and OpenShift manifests. This supersedes Windows-only hosting assumptions in earlier review records. It is a review package, not penetration-test certification or approval of company infrastructure.
 
 ## Trust boundaries and controls

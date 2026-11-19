@@ -3,7 +3,7 @@ import json, os, pathlib, subprocess, tempfile, time, urllib.request, urllib.err
 root=pathlib.Path(__file__).resolve().parents[1]
 base='http://127.0.0.1:4492'
 with tempfile.TemporaryDirectory(prefix='portal-json-http-') as folder:
- env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS=base,Authentication__Mode='Local',Authentication__DemoEnabled='false',Authentication__SuperAdmin__Username='admin',Authentication__SuperAdmin__InitialPassword='admin123',Authentication__SuperAdmin__AllowLocalTestPassword='true',Legacy__Enabled='false',Reporting__DataSource='Demo',Portal__StateDirectory=folder)
+ env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS=base,Authentication__Mode='Local',Authentication__DemoEnabled='false',Authentication__SuperAdmin__Username='admin',Authentication__SuperAdmin__InitialPassword='admin123',Authentication__SuperAdmin__AllowLocalTestPassword='true',Legacy__Enabled='false',Reporting__DataSource='Demo',Portal__StateDirectory=folder,Portal__ServeFrontend='false')
  def start():
   process=subprocess.Popen([os.environ.get('DOTNET_COMMAND','dotnet'),str(root/'backend/DmaPortal.Api/bin/Release/net10.0/DmaPortal.Api.dll')],cwd=root/'backend/DmaPortal.Api',env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   for _ in range(100):
@@ -24,6 +24,10 @@ with tempfile.TemporaryDirectory(prefix='portal-json-http-') as folder:
  credentials={'username':'admin','password':'admin123'}
  process=start()
  try:
+  try:
+   urllib.request.urlopen(base+'/orders',timeout=10)
+   raise AssertionError('Backend-only profile unexpectedly served a SPA route')
+  except urllib.error.HTTPError as error:assert error.code==404
   assert request('/api/auth/portal-login','POST',credentials,marker=False)[0]==403
   status,session=request('/api/auth/portal-login','POST',credentials);assert status==200 and session['user']['isSuperAdmin'];token=session['token']
   assert request('/api/auth/portal-login','POST',{'username':'admin','password':'incorrect'})[0]==401
