@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(prefix='efg-split-proxy-') as folder:
   rename="const fs=require('node:fs');fs.copyFileSync('/out/ca.crt','/out/ca-bundle.crt');fs.chmodSync('/out/ca-bundle.crt',0o440)"
   run('docker','run','--rm','--read-only','--network','none','--user','0:0','--cap-drop','ALL','--mount',f'type=volume,src={volume},dst=/out','--entrypoint','node',fixture_image,'-e',rename)
   def frontend(tls_name):
-   cid=run('docker','run','-d','--read-only','--user','1001230000:0','--cap-drop','ALL','--security-opt','no-new-privileges','--tmpfs','/tmp:uid=1001230000,gid=0,mode=0700','--network',network,'-p','127.0.0.1::8443','--mount',f'type=volume,src={volume},dst=/etc/portal-tls,readonly','--mount',f'type=volume,src={volume},dst=/etc/company-ca,readonly','-e','PORTAL_PUBLIC_HOST=portal.split.test','-e','PORTAL_BACKEND_HOST=dma-portal-backend','-e','PORTAL_BACKEND_TLS_NAME='+tls_name,image).stdout.strip();containers.append(cid)
+   cid=run('docker','run','-d','--read-only','--memory','256m','--cpus','0.5','--pids-limit','64','--user','1001230000:0','--cap-drop','ALL','--security-opt','no-new-privileges','--tmpfs','/tmp:uid=1001230000,gid=0,mode=0700','--network',network,'-p','127.0.0.1::8443','--mount',f'type=volume,src={volume},dst=/etc/portal-tls,readonly','--mount',f'type=volume,src={volume},dst=/etc/company-ca,readonly','-e','PORTAL_PUBLIC_HOST=portal.split.test','-e','PORTAL_BACKEND_HOST=dma-portal-backend','-e','PORTAL_BACKEND_TLS_NAME='+tls_name,image).stdout.strip();containers.append(cid)
    binding=run('docker','port',cid,'8443/tcp',check=False)
    if binding.returncode:raise RuntimeError('Isolated frontend startup failed: '+run('docker','logs',cid,check=False).stderr)
    port=binding.stdout.strip().rsplit(':',1)[1]
