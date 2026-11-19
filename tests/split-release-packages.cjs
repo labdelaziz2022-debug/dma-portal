@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const {stage,selected,common}=require('../scripts/stage-split-deployment.cjs');
 assert(selected('frontend','client/src/App.tsx'));assert(!selected('frontend','backend/DmaPortal.Api/Program.cs'));assert(!selected('frontend','server/src/index.ts'));assert(!selected('frontend','client/e2e/portal-shell.spec.ts'));
-assert(selected('backend','backend/DmaPortal.Api/Program.cs'));assert(selected('backend','server/src/index.ts'));assert(!selected('backend','client/src/App.tsx'));
+assert(!selected('backend','server/data/.gitkeep'));assert(selected('backend','backend/DmaPortal.Api/Program.cs'));assert(selected('backend','server/src/index.ts'));assert(!selected('backend','client/src/App.tsx'));
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'split-package-test-'));
 try{
  const tracked=[...common,'frontend/README.md','frontend/Dockerfile','client/package.json','client/src/App.tsx','backend/README.md','backend/Dockerfile','backend/DmaPortal.Api/Program.cs','server/src/index.ts','Dockerfile.compat','deploy/install-odbc.sh','deploy/kerberos-ticket.sh'];

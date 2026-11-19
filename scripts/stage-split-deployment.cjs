@@ -1,6 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawnSync}=require('node:child_process');
 const common=['.dockerignore','deploy/build-with-ca.sh','deploy/split/inventory.example.json','deploy/split/frontend.yaml','deploy/split/backend.yaml','scripts/render-openshift.cjs','scripts/render-openshift-split.cjs','scripts/openshift-preflight.cjs','scripts/openshift-split-preflight.cjs','scripts/security-report-gate.cjs','docs/OPENSHIFT_SPLIT_UAT.md','docs/SECURITY_REVIEW_HANDOFF.md','docs/DEVOPS_DEPLOYMENT_REQUEST.md','docs/EFG-ET-Portal-Split-UAT-Architecture.pdf'];
 function selected(component,file){
+ if(file==='server/data/.gitkeep')return false;
  if(common.includes(file))return true;
  if(component==='frontend')return file.startsWith('frontend/')||file.startsWith('client/')&&!file.startsWith('client/e2e/')&&!file.endsWith('playwright.config.ts');
  return file.startsWith('backend/')||file.startsWith('server/')||file.startsWith('docs/sql/')&&!file.endsWith('B2BROKER_UPDATE_QUERIES.sql')||['Dockerfile.compat','deploy/install-odbc.sh','deploy/kerberos-ticket.sh'].includes(file);
