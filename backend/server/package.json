@@ -1,0 +1,47 @@
+{
+  "name": "dma-portal-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EFG ET Portal — Windows-authenticated SQL Server operations API",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "db:check": "tsx src/other/scripts/checkDbAccess.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "lint": "eslint \"src/**/*.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:connect": "tsx src/other/scripts/checkSqlConnection.ts",
+    "db:orders": "tsx src/other/scripts/checkOrdersQuery.ts"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0",
+    "msnodesqlv8": "^6.2.2",
+    "mssql": "^12.7.14"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.6",
+    "@types/mssql": "^12.3.0",
+    "@types/node": "^26.6.6",
+    "@typescript-eslint/eslint-plugin": "^8.72.1",
+    "@typescript-eslint/parser": "^8.72.1",
+    "eslint": "^10.14.0",
+    "globals": "^17.14.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  },
+  "overrides": {
+    "qs": "^6.16.0",
+    "minimatch": "^11.0.5"
+  }
+}

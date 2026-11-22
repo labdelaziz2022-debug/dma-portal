@@ -2,7 +2,7 @@
 **/*.keytab
 **/*.pfx
 **/*.p12
-deploy/*.local.json
+other/deploy/*.local.json
 /artifacts/
 /reports/
 /.cache/
@@ -19,8 +19,8 @@ deploy/*.local.json
 **/.env.*
 !**/.env.example
 !**/.env.*.example
-server/data/*
-!server/data/.gitkeep
+backend/server/data/*
+!backend/server/data/.gitkeep
 **/appsettings.Local.json
 *.user
 *.suo

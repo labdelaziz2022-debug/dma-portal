@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 FROM node:22-bookworm-slim AS client
 WORKDIR /src/client
-COPY --chmod=755 deploy/build-with-ca.sh /usr/local/bin/build-with-ca.sh
-COPY client/package*.json ./
+COPY --chmod=755 other/deploy/build-with-ca.sh /usr/local/bin/build-with-ca.sh
+COPY frontend/client/package*.json ./
 RUN --mount=type=secret,id=proxy_ca build-with-ca.sh npm ci
-COPY client/ ./
+COPY frontend/client/ ./
 RUN npm run build && chmod -R a+rX /src/client/dist
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 WORKDIR /src
-COPY --chmod=755 deploy/build-with-ca.sh /usr/local/bin/build-with-ca.sh
+COPY --chmod=755 other/deploy/build-with-ca.sh /usr/local/bin/build-with-ca.sh
 COPY backend/DmaPortal.Api/DmaPortal.Api.csproj backend/DmaPortal.Api/
 RUN --mount=type=secret,id=proxy_ca build-with-ca.sh dotnet restore backend/DmaPortal.Api/DmaPortal.Api.csproj
 COPY backend/DmaPortal.Api/ backend/DmaPortal.Api/

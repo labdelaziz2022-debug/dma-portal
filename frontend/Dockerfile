@@ -3,10 +3,10 @@ ARG BUILD_NODE_IMAGE=node:22-bookworm-slim
 ARG FRONTEND_RUNTIME_IMAGE=nginxinc/nginx-unprivileged:stable-alpine
 FROM ${BUILD_NODE_IMAGE} AS build
 WORKDIR /src/client
-COPY --chmod=755 deploy/build-with-ca.sh /usr/local/bin/build-with-ca.sh
-COPY client/package*.json ./
+COPY --chmod=755 other/deploy/build-with-ca.sh /usr/local/bin/build-with-ca.sh
+COPY frontend/client/package*.json ./
 RUN --mount=type=secret,id=proxy_ca build-with-ca.sh npm ci
-COPY client/ ./
+COPY frontend/client/ ./
 RUN VITE_API_BASE_URL= npm run build && chmod -R a+rX /src/client/dist
 FROM ${FRONTEND_RUNTIME_IMAGE} AS runtime-base
 USER 0

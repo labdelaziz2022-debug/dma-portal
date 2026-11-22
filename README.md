@@ -2,9 +2,9 @@
 
 React + TypeScript frontend, ASP.NET Core 10 API, Node 22 reporting, SQL Server operational data and private JSON portal state.
 
-For the selected separate frontend/backend UAT deployment, see [OpenShift split UAT](docs/OPENSHIFT_SPLIT_UAT.md) and [Security review handoff](docs/SECURITY_REVIEW_HANDOFF.md). The APIs, frontend and Kerberos refresher run in OpenShift; an external Windows application host is not required. Corporate SQL/AD integration must be verified in staging.
+For the selected separate frontend/backend UAT deployment, see [OpenShift split UAT](other/docs/OPENSHIFT_SPLIT_UAT.md) and [Security review handoff](other/docs/SECURITY_REVIEW_HANDOFF.md). The APIs, frontend and Kerberos refresher run in OpenShift; an external Windows application host is not required. Corporate SQL/AD integration must be verified in staging.
 
-The alternative Windows deployment and **Filename too long** / tracked node_modules repair remain documented in [Azure deployment review](docs/AZURE_DEPLOYMENT.md).
+The alternative Windows deployment and **Filename too long** / tracked node_modules repair remain documented in [Azure deployment review](other/docs/AZURE_DEPLOYMENT.md).
 
 **This is a working staged migration, not a completed replacement of every Node route.** The ASP.NET Core API serves as the application entry point and implements authentication, user settings and the Orders query/export engine natively. The compatibility bridge preserves the existing Cards, thresholds, Rejections investigation links, reporting, tasks, account-code and administration behavior. Those routes still need the retained Node backend. No migration or deployment has been performed against company databases.
 
@@ -13,8 +13,8 @@ The alternative Windows deployment and **Filename too long** / tracked node_modu
 Prerequisites: .NET 10 SDK, Node 22, npm and Python 3 for HTTP tests.
 
 ```bash
-npm ci --prefix client
-npm ci --prefix server
+npm ci --prefix frontend/client
+npm ci --prefix backend/server
 npm run dev
 ```
 
@@ -24,11 +24,11 @@ Open http://localhost:5173. The default launcher also prints LAN/VPN addresses t
 
 LAN sharing starts automatically with `npm run dev` and `npm run dev:sql`. The explicit aliases `npm run dev:share` and `npm run dev:share:sql` remain available. Use `npm run dev:local` or `npm run dev:local:sql` when the frontend must listen only on this computer.
 
-The default launcher binds the frontend to the LAN and prints the addresses to share, such as `http://192.168.1.25:5173`. On Windows, you can also double-click `Start-EFG-ET-Portal.cmd`; it starts the portal and opens the browser automatically. Use `Start-EFG-ET-Portal-SQL.cmd` for the SQL profile. API ports 4000 and 4001 remain bound to this computer and are reached through the frontend proxy. Use `npm run dev:share:sql` for the Windows SQL profile. If Windows Firewall blocks the connection, follow [LAN sharing setup](docs/LAN_SHARING.md) to enable only TCP 5173 on the Private network profile.
+The default launcher binds the frontend to the LAN and prints the addresses to share, such as `http://192.168.1.25:5173`. On Windows, you can also double-click `Start-EFG-ET-Portal.cmd`; it starts the portal and opens the browser automatically. Use `Start-EFG-ET-Portal-SQL.cmd` for the SQL profile. API ports 4000 and 4001 remain bound to this computer and are reached through the frontend proxy. Use `npm run dev:share:sql` for the Windows SQL profile. If Windows Firewall blocks the connection, follow [LAN sharing setup](other/docs/LAN_SHARING.md) to enable only TCP 5173 on the Private network profile.
 
 The `.NET` development defaults allow isolated native Orders tests without Node. This isolated mode returns an explicit 503 on routes still awaiting migration. Use the launcher for the complete existing UI.
 
-For live reporting on your Windows machine, use **`npm.cmd run dev:sql`**, with your private superadmin bootstrap passphrase configured first. See [local Windows SQL setup](docs/LOCAL_WINDOWS_SQL.md) for YOUR_SQL_SERVER / DMA and the super-admin Database connection test. This profile disables demo-user sign-in.
+For live reporting on your Windows machine, use **`npm.cmd run dev:sql`**, with your private superadmin bootstrap passphrase configured first. See [local Windows SQL setup](other/docs/LOCAL_WINDOWS_SQL.md) for YOUR_SQL_SERVER / DMA and the super-admin Database connection test. This profile disables demo-user sign-in.
 
 ## What is native and what remains bridged
 
@@ -89,7 +89,7 @@ The selected LDAPS profile forwards approved directory/SID identities and the se
 
 `Dockerfile` builds React/ASP.NET with LDAP/GSSAPI libraries; `Dockerfile.compat` builds the Node/ODBC/Kerberos image. The manifest runs both plus a ticket refresher in one restricted Linux pod. It uses a private PVC, memory ticket cache, TLS passthrough, digest-pinned images, resource limits and NetworkPolicy.
 
-DevOps must render the real inventory, provision private secrets/keytab/trust material, prepare Kerberos SPNs and SQL grants, validate admission/network behavior and complete the staging acceptance steps in [the OpenShift runbook](docs/OPENSHIFT_DEPLOYMENT.md). The example values deliberately fail preflight until replaced. No SQL credentials or external Windows application host are required for this profile.
+DevOps must render the real inventory, provision private secrets/keytab/trust material, prepare Kerberos SPNs and SQL grants, validate admission/network behavior and complete the staging acceptance steps in [the OpenShift runbook](other/docs/OPENSHIFT_DEPLOYMENT.md). The example values deliberately fail preflight until replaced. No SQL credentials or external Windows application host are required for this profile.
 
 No OpenShift deployment has been made. Live AD/SQL and cluster behavior require environment validation. Keep the configured single replica/Recreate strategy while the compatibility scheduler and JSON state are single-owner.
 
@@ -98,8 +98,8 @@ No OpenShift deployment has been made. Live AD/SQL and cluster behavior require 
 ```bash
 npm run build
 npm run test:native
-python3 scripts/test-native-http.py
-npm run build --prefix server
+python3 other/scripts/test-native-http.py
+npm run build --prefix backend/server
 npm run test:legacy
 npm run lint
 ```
@@ -113,44 +113,44 @@ GitHub Actions builds both backends and the frontend, runs both test sets and bu
 1. Port Orders scope/execution endpoints, role matrix and client-list persistence with full entitlement parity.
 2. Port the monitoring worker, grouped Star/mute rules and per-user acknowledgements; move cards and events into SQL and add a distributed scheduler lease.
 3. Port remaining reports, account-code searches, task reminders and configuration. Implement enterprise user/desk grants, NIN audit events and integration tests.
-4. Replace compatibility identities with verified company authorization, then remove `LegacyBridge`, `server/` and all shared demo-signing configuration.
+4. Replace compatibility identities with verified company authorization, then remove `LegacyBridge`, `backend/server/` and all shared demo-signing configuration.
 
 Keep the original implementation until each native route has passed contract and live-data parity checks. See `MIGRATION_ROUTES.md` for the route inventory.
 
 ## Daily operations additions
 
-FIX Parser → Order journey now supports manual inbound/market logs, session/day-scoped ID chains, explicit mappings for rewritten IDs, clock-offset configuration, new/replace/cancel response metrics and detailed local text export. A synthetic two-file sample is included. See [User guide](docs/USER_GUIDE.md).
+FIX Parser → Order journey now supports manual inbound/market logs, session/day-scoped ID chains, explicit mappings for rewritten IDs, clock-offset configuration, new/replace/cancel response metrics and detailed local text export. A synthetic two-file sample is included. See [User guide](other/docs/USER_GUIDE.md).
 
 The Command Center includes operator-confirmed market phases and FIX/reference/routing checks for EGX, ADX, DFM, Nasdaq (9), Saudi, Kuwait, Qatar and Oman (10). Apply the new `portal.MarketReadiness` section of `PortalSchema.sql` to existing Portal databases. This panel is manual, has 30-minute staleness indicators, and does not imply a live exchange phase feed.
 
 
-See [market schedules](docs/MARKET_SCHEDULES.md) for automatic phase estimates, published sources, editor permissions and holiday/special-session setup.
+See [market schedules](other/docs/MARKET_SCHEDULES.md) for automatic phase estimates, published sources, editor permissions and holiday/special-session setup.
 
 
-[Super administrator and AD users](docs/IDENTITY_ADMINISTRATION.md): initial secure setup, named user creation/approval, roles, disable/remove, password rotation and directory configuration.
+[Super administrator and AD users](other/docs/IDENTITY_ADMINISTRATION.md): initial secure setup, named user creation/approval, roles, disable/remove, password rotation and directory configuration.
 
 
-[On-premises Windows/IIS sign-in](docs/WINDOWS_IIS_SETUP.md): deployment configuration, DOMAIN\username enrollment, SID approval and separate super-admin login.
+[On-premises Windows/IIS sign-in](other/docs/WINDOWS_IIS_SETUP.md): deployment configuration, DOMAIN\username enrollment, SID approval and separate super-admin login.
 
 
-[LDAPS sign-in and certificate setup](docs/LDAPS_SETUP.md): company root CA location, HTTPS local launcher, AD login and immutable SID approval.
+[LDAPS sign-in and certificate setup](other/docs/LDAPS_SETUP.md): company root CA location, HTTPS local launcher, AD login and immutable SID approval.
 
 
-LDAPS certificates can be kept in an external folder using `Authentication__Ldap__CertificateFolder`. The API service account needs read access. See [certificate folder setup](docs/LDAPS_SETUP.md).
+LDAPS certificates can be kept in an external folder using `Authentication__Ldap__CertificateFolder`. The API service account needs read access. See [certificate folder setup](other/docs/LDAPS_SETUP.md).
 
 ## Service connectivity monitoring
 
-[Service Monitoring setup](docs/SERVICE_MONITORING.md) covers approved `/metrics` endpoints, categories, per-service schedules, immediate first-zero alerts, shared acknowledgement and browser/sound reminders. Configure the private backend host allowlist and persistent state path before adding real services in **Manage Services**.
+[Service Monitoring setup](other/docs/SERVICE_MONITORING.md) covers approved `/metrics` endpoints, categories, per-service schedules, immediate first-zero alerts, shared acknowledgement and browser/sound reminders. Configure the private backend host allowlist and persistent state path before adding real services in **Manage Services**.
 
-[JSON storage and recovery](docs/JSON_STORAGE.md) covers private data paths, automatic rotating backups, integrity-checked restores, Windows ACLs and daily off-host backup operations.
+[JSON storage and recovery](other/docs/JSON_STORAGE.md) covers private data paths, automatic rotating backups, integrity-checked restores, Windows ACLs and daily off-host backup operations.
 
 
 ### Current sign-in and persistent state
 
 Use the single **Sign in with Active Directory** form. The emergency administrator is `admin`; a fresh local Development launcher can use `admin123` and stays loopback-only. Existing passwords are preserved. Production/OpenShift requires the strong passphrase supplied through Secrets; no weak production backdoor is installed.
 
-Local launchers load saved SQL/AD settings and persist state under the private per-user DMA-Portal data folder. OpenShift uses `/data/native` for native configuration and `/data` for compatibility JSON/configuration plus encrypted, TTL-bound report cache. See `docs/OPENSHIFT_DEPLOYMENT.md` for one-time SQL-to-JSON import, permissions, backup and recovery.
+Local launchers load saved SQL/AD settings and persist state under the private per-user DMA-Portal data folder. OpenShift uses `/data/native` for native configuration and `/data` for compatibility JSON/configuration plus encrypted, TTL-bound report cache. See `other/docs/OPENSHIFT_DEPLOYMENT.md` for one-time SQL-to-JSON import, permissions, backup and recovery.
 
 ### Separate frontend/backend UAT handoff
 
-Use [the split OpenShift guide](docs/OPENSHIFT_SPLIT_UAT.md) for two deployments/services. Build the frontend with `frontend/Dockerfile`, the backend API with `backend/Dockerfile`, and reporting with `Dockerfile.compat`. `node scripts/stage-split-deployment.cjs` creates separate clean frontend/backend source handoffs from a committed checkout.
+Use [the split OpenShift guide](other/docs/OPENSHIFT_SPLIT_UAT.md) for two deployments/services. Build the frontend with `frontend/Dockerfile`, the backend API with `backend/Dockerfile`, and reporting with `Dockerfile.compat`. `node other/scripts/stage-split-deployment.cjs` creates separate clean frontend/backend source handoffs from a committed checkout.

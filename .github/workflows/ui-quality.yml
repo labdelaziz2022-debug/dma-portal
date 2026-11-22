@@ -15,24 +15,24 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: frontend/client/package-lock.json
       - run: npm ci
-        working-directory: client
+        working-directory: frontend/client
       # Full-screen fixtures run the real Express app with mock SQL.
-      - run: npm ci --prefix server --ignore-scripts
+      - run: npm ci --prefix backend/server --ignore-scripts
       - run: npm run build
         env:
           VITE_ENABLE_FRONTEND_V2: "true"
-        working-directory: client
+        working-directory: frontend/client
       - run: npx playwright install --with-deps chromium
-        working-directory: client
+        working-directory: frontend/client
       - run: npm run test:e2e
-        working-directory: client
+        working-directory: frontend/client
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-results
-          path: client/test-results
+          path: frontend/client/test-results
           retention-days: 7
   lighthouse:
     runs-on: ubuntu-latest
@@ -42,13 +42,13 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: frontend/client/package-lock.json
       - run: npm ci
-        working-directory: client
+        working-directory: frontend/client
       - run: npm run build
-        working-directory: client
+        working-directory: frontend/client
       - uses: treosh/lighthouse-ci-action@v12
         with:
-          configPath: client/lighthouserc.json
+          configPath: frontend/client/lighthouserc.json
           uploadArtifacts: true
           temporaryPublicStorage: false

@@ -6,6 +6,6 @@ Monitoring queries returning SecurityID without a Bloomberg column now resolve B
 
 The existing threshold fix is retained and verified: threshold means actionable row count, with alerts permitted at or above the threshold when new rows arrive. The first query establishes a silent baseline. See THRESHOLD_FIX.md for examples and patch steps.
 
-Apply source and rebuilt dist files, preserving your installation's .env and server/data. Restart backend and frontend. For a source installation install dependencies in server and client, then run npm run build from the project root. No database schema changes are required for these fixes.
+Apply source and rebuilt dist files, preserving your installation's .env and backend/server/data. Restart backend and frontend. For a source installation install dependencies in server and client, then run npm run build from the project root. No database schema changes are required for these fixes.
 
 Validation: both production builds pass; 12 regression suites pass including cross-page HTTP sorting, safe SQL sort selection, parameterized Bloomberg lookup and threshold boundaries. Lint reports zero errors and ten existing Fast Refresh warnings. Live SQL Server, browser sound and OpenShift deployment were not tested. ARCHITECTURE_REVIEW.md covers the existing deployment assessment; this patch does not migrate the backend or make the application OpenShift-ready.

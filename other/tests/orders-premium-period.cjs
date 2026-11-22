@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
+const {exactOrderDay,validOrderPeriod}=load('frontend/client/src/lib/orderPeriod.ts');
+assert.deepEqual(exactOrderDay('2026-12-31'),{fromUtc:'2026-12-31T00:00:00.000Z',toUtc:'2027-01-01T00:00:00.000Z'});
+assert.equal(exactOrderDay('2028-02-29').toUtc,'2028-03-01T00:00:00.000Z');
+for(const invalid of ['2026-02-29','2026-02-30','','2026-13-01','03/11/2026']) assert.throws(()=>exactOrderDay(invalid));
+assert(validOrderPeriod('2026-10-01Z','2026-11-01Z','historical'));
+assert(!validOrderPeriod('2026-10-01Z','2026-11-02Z','historical'));
+assert(!validOrderPeriod('2026-10-01Z','2026-10-09Z','today'));
+for(const end of ['invalid','2026-10-01Z','2026-09-30Z']) assert(!validOrderPeriod('2026-10-01Z',end,'historical'));
+console.log('Passed: exact UTC archive days, year/leap-day boundaries, invalid dates, exclusive ends and source range limits.');

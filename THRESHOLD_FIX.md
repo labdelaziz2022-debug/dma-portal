@@ -16,13 +16,13 @@ For example, threshold 3 stays quiet at 1 or 2 actionable rows and permits new-r
 
 Stop the client/server terminals. Copy these files from this ZIP over the same files in your project:
 
-- server/src/lib/monitoringService.ts
-- client/src/api/types.ts
-- client/src/context/MonitoringAlertsContext.tsx
-- client/src/components/MonitoringAdminPanel.tsx
-- client/src/pages/MonitoringPage.tsx
+- backend/server/src/lib/monitoringService.ts
+- frontend/client/src/api/types.ts
+- frontend/client/src/context/MonitoringAlertsContext.tsx
+- frontend/client/src/components/MonitoringAdminPanel.tsx
+- frontend/client/src/pages/MonitoringPage.tsx
 
-Keep your existing server/data and .env files. No dependency install or database change is needed for this patch. Restart `npm.cmd run dev` separately in server and client, then refresh the browser. Save your threshold through Access Control → Cards & alerts → Save card.
+Keep your existing backend/server/data and .env files. No dependency install or database change is needed for this patch. Restart `npm.cmd run dev` separately in server and client, then refresh the browser. Save your threshold through Access Control → Cards & alerts → Save card.
 
 If using compiled files, run `npm.cmd run build` from the project root first, then use your existing startup commands. Updated builds are also included in the full package.
 

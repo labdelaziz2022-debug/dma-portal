@@ -12,25 +12,25 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: npm run git:check
-      - run: npm ci --prefix client
-      - run: npm ci --prefix server --ignore-scripts
+      - run: npm ci --prefix frontend/client
+      - run: npm ci --prefix backend/server --ignore-scripts
       - run: npm run build
       - run: dotnet run --project backend/DmaPortal.Tests
-      - run: python3 scripts/test-native-http.py
-      - run: python3 scripts/test-json-auth-http.py
-      - run: python3 scripts/test-local-auth-http.py
-      - run: npm run build --prefix server
-      - run: python3 scripts/test-bridge-http.py
+      - run: python3 other/scripts/test-native-http.py
+      - run: python3 other/scripts/test-json-auth-http.py
+      - run: python3 other/scripts/test-local-auth-http.py
+      - run: npm run build --prefix backend/server
+      - run: python3 other/scripts/test-bridge-http.py
       - run: npm run test:legacy
       - run: npm run lint
       - run: docker build -t dma-portal:ci .
       - run: docker build -f Dockerfile.compat -t dma-portal-compat:ci .
       - run: docker build -f frontend/Dockerfile -t dma-portal-frontend:ci .
       - run: docker build -f backend/Dockerfile -t dma-portal-backend:ci .
-      - run: python3 scripts/test-split-frontend.py dma-portal-frontend:ci
+      - run: python3 other/scripts/test-split-frontend.py dma-portal-frontend:ci
       - name: Check arbitrary-UID Linux SQL driver
         run: docker run --rm --read-only --user 1001230000:0 --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --entrypoint node dma-portal-compat:ci -e "require('msnodesqlv8'); console.log('Linux ODBC loaded')"
-      - run: python3 scripts/test-container-compat.py dma-portal-compat:ci
+      - run: python3 other/scripts/test-container-compat.py dma-portal-compat:ci
       - run: mkdir -p reports
       - name: API image vulnerabilities
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
@@ -93,13 +93,13 @@ jobs:
         with:
           scan-type: fs
           scanners: secret
-          skip-dirs: .git,client/node_modules,server/node_modules,backend/DmaPortal.Api/bin,backend/DmaPortal.Api/obj,backend/DmaPortal.Tests/bin,backend/DmaPortal.Tests/obj,artifacts
+          skip-dirs: .git,frontend/client/node_modules,backend/server/node_modules,backend/DmaPortal.Api/bin,backend/DmaPortal.Api/obj,backend/DmaPortal.Tests/bin,backend/DmaPortal.Tests/obj,artifacts
           format: json
           output: ${{ runner.temp }}/dma-source-secrets.json
           exit-code: '0'
       - name: Retain only redacted secret evidence
         run: |
-          node scripts/redact-security-evidence.cjs "$RUNNER_TEMP/dma-source-secrets.json"
+          node other/scripts/redact-security-evidence.cjs "$RUNNER_TEMP/dma-source-secrets.json"
           mv "$RUNNER_TEMP/dma-source-secrets.json" reports/source-secrets.json
       - uses: actions/upload-artifact@v4
         if: always()
@@ -109,10 +109,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Enforce release security gate
-        run: node scripts/security-report-gate.cjs reports/api-image.json reports/compat-image.json reports/frontend-image.json reports/backend-image.json reports/source-secrets.json
-      - run: node scripts/stage-split-deployment.cjs
-      - run: python3 scripts/zip-deployment.py artifacts/split-uat/frontend artifacts/EFG-ET-Portal-Frontend-UAT.zip
-      - run: python3 scripts/zip-deployment.py artifacts/split-uat/backend artifacts/EFG-ET-Portal-Backend-UAT.zip
+        run: node other/scripts/security-report-gate.cjs reports/api-image.json reports/compat-image.json reports/frontend-image.json reports/backend-image.json reports/source-secrets.json
+      - run: node other/scripts/stage-split-deployment.cjs
+      - run: python3 other/scripts/zip-deployment.py artifacts/split-uat/frontend artifacts/EFG-ET-Portal-Frontend-UAT.zip
+      - run: python3 other/scripts/zip-deployment.py artifacts/split-uat/backend artifacts/EFG-ET-Portal-Backend-UAT.zip
       - uses: actions/upload-artifact@v4
         with:
           name: EFG-ET-Portal-Frontend-UAT
@@ -123,8 +123,8 @@ jobs:
           name: EFG-ET-Portal-Backend-UAT
           path: artifacts/EFG-ET-Portal-Backend-UAT.zip
           if-no-files-found: error
-      - run: node scripts/stage-openshift-review.cjs
-      - run: python3 scripts/zip-deployment.py artifacts/openshift-review artifacts/EFG-ET-Portal-OpenShift-review.zip
+      - run: node other/scripts/stage-openshift-review.cjs
+      - run: python3 other/scripts/zip-deployment.py artifacts/openshift-review artifacts/EFG-ET-Portal-OpenShift-review.zip
       - uses: actions/upload-artifact@v4
         with:
           name: EFG-ET-Portal-OpenShift-review
@@ -132,8 +132,8 @@ jobs:
           if-no-files-found: error
       - name: Publish Windows deployment files
         run: dotnet publish backend/DmaPortal.Api/DmaPortal.Api.csproj -c Release -r win-x64 --self-contained false -p:UseAppHost=false -o artifacts/api-build
-      - run: node scripts/stage-deployment.cjs
-      - run: python3 scripts/zip-deployment.py artifacts/EFG-ET-Portal artifacts/EFG-ET-Portal-Windows.zip
+      - run: node other/scripts/stage-deployment.cjs
+      - run: python3 other/scripts/zip-deployment.py artifacts/EFG-ET-Portal artifacts/EFG-ET-Portal-Windows.zip
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:

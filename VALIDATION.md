@@ -8,7 +8,7 @@ This is a staged migration. Orders, authentication and settings have native ASP.
 
 ## Unified FIX journey and readiness update — 9 October 2026
 
-Verified: .NET solution Release build (zero warnings/errors); native validation harness; native HTTP readiness defaults, shared state, Admin/ET updates, forbidden Brokerage updates, invalid phase rejection and stale-revision conflicts; compatibility HTTP checks; all 13 regression suites including New/replace/cancel journey chains, missing timestamps, fill exclusion, ambiguous/reused IDs, explicit mappings and UTC offsets; React production build; client/server lint with zero errors (10 existing client warnings).
+Verified: .NET solution Release build (zero warnings/errors); native validation harness; native HTTP readiness defaults, shared state, Admin/ET updates, forbidden Brokerage updates, invalid phase rejection and stale-revision conflicts; compatibility HTTP checks; all 13 regression suites including New/replace/cancel journey chains, missing timestamps, fill exclusion, ambiguous/reused IDs, explicit mappings and UTC offsets; React production build; frontend and Node server lint with zero errors (10 existing client warnings).
 
 Readiness SQL transactions and exchange phase feeds were not exercised against company infrastructure. Readiness is manual and requires the new Portal schema table. Browser visual QA could not be completed because the browser binary download failed; builds and programmatic flow checks passed. Real inbound/market log samples have not yet been supplied, so production log format compatibility remains to be verified.
 

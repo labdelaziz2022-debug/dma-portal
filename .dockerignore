@@ -5,7 +5,7 @@
 **/.env
 **/.env.*
 **/.env.*
-tests
+other/tests
 .git
 artifacts
 certificates
