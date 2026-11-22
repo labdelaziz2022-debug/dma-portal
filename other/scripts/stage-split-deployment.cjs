@@ -1,10 +1,14 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawnSync}=require('node:child_process');
 const common=['.dockerignore','other/deploy/build-with-ca.sh','other/deploy/split/inventory.example.json','other/deploy/split/frontend.yaml','other/deploy/split/backend.yaml','other/scripts/render-openshift.cjs','other/scripts/render-openshift-split.cjs','other/scripts/openshift-preflight.cjs','other/scripts/openshift-split-preflight.cjs','other/scripts/security-report-gate.cjs','other/docs/OPENSHIFT_SPLIT_UAT.md','other/docs/SECURITY_REVIEW_HANDOFF.md','other/docs/DEVOPS_DEPLOYMENT_REQUEST.md','other/docs/EFG-ET-Portal-Split-UAT-Architecture.pdf'];
 function selected(component,file){
- if(file==='backend/server/data/.gitkeep')return false;
  if(common.includes(file))return true;
- if(component==='frontend')return file.startsWith('frontend/')||file.startsWith('frontend/client/')&&!file.startsWith('frontend/client/e2e/')&&!file.endsWith('playwright.config.ts');
- return file.startsWith('backend/')||file.startsWith('backend/server/')||file.startsWith('other/docs/sql/')&&!file.endsWith('B2BROKER_UPDATE_QUERIES.sql')||['Dockerfile.compat','other/deploy/install-odbc.sh','other/deploy/kerberos-ticket.sh'].includes(file);
+ if(component==='frontend'){
+  if(file.startsWith('frontend/client/'))return !file.startsWith('frontend/client/e2e/')&&!file.endsWith('playwright.config.ts');
+  return file.startsWith('frontend/');
+ }
+ if(file.startsWith('backend/DmaPortal.Tests/'))return false;
+ if(file.startsWith('backend/server/data/'))return false;
+ return file.startsWith('backend/')||file.startsWith('other/docs/sql/')&&!file.endsWith('B2BROKER_UPDATE_QUERIES.sql')||['Dockerfile.compat','other/deploy/install-odbc.sh','other/deploy/kerberos-ticket.sh'].includes(file);
 }
 function stage(root,out,component,tracked,commit){
  if(!['frontend','backend'].includes(component))throw Error('Unknown component.');

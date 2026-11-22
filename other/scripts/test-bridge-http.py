@@ -4,7 +4,7 @@ root=pathlib.Path(__file__).resolve().parents[2]; secret='bridge-test-signing-ke
 processes=[]
 with tempfile.TemporaryDirectory(prefix='dma-bridge-') as temporary:
  env=dict(os.environ,SESSION_SIGNING_SECRET=secret,GATEWAY_SIGNING_SECRET=secret,NODE_ENV='development',PORT='4491',HOST='127.0.0.1',ORDERS_DATA_SOURCE='mock',TRADE_ANALYSIS_DATA_SOURCE='mock',STREAM_ANALYSIS_DATA_SOURCE='mock',TEAM_TASKS_FILE=temporary+'/tasks.json',USER_SETTINGS_FILE=temporary+'/settings.json',MONITORING_STATE_FILE=temporary+'/monitoring.json',PORTAL_API_STATE_FILE=temporary+'/portal-apis.json',PORTAL_API_ALLOWED_HOSTS='')
- processes.append(subprocess.Popen(['node','dist/index.js'],cwd=root/'server',env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
+ processes.append(subprocess.Popen(['node','dist/index.js'],cwd=root/'backend/server',env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
  env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http://127.0.0.1:4490',Authentication__DemoSecret=secret,Legacy__Enabled='true',Legacy__GatewaySecret=secret,Authentication__SuperAdmin__InitialPassword='Bridge-test-only-password!',Legacy__BaseUrl='http://127.0.0.1:4491',Migration__NativeOrders='false',Reporting__DataSource='Demo')
  processes.append(subprocess.Popen([os.environ.get('DOTNET_COMMAND','dotnet'),str(root/'backend/DmaPortal.Api/bin/Release/net10.0/DmaPortal.Api.dll')],cwd=root/'backend/DmaPortal.Api',env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
  def request(path,token=None,body=None,method='GET'):
