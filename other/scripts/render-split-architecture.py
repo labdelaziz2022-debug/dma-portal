@@ -4,7 +4,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-root=Path(__file__).resolve().parents[1];target=root/'other/docs/EFG-ET-Portal-Split-UAT-Architecture.pdf'
+root=Path(__file__).resolve().parents[2];target=root/'other/docs/EFG-ET-Portal-Split-UAT-Architecture.pdf'
 styles=getSampleStyleSheet();styles.add(ParagraphStyle(name='PortalTitle',fontName='Helvetica-Bold',fontSize=21,leading=26,textColor=colors.HexColor('#07583b'),spaceAfter=14));styles['BodyText'].fontSize=10;styles['BodyText'].leading=14
 p=lambda text:Paragraph(text,styles['BodyText'])
 story=[Paragraph('EFG ET Portal',styles['PortalTitle']),Paragraph('OpenShift UAT - frontend/backend split',styles['Heading2']),p('Two deployments / two internal Services / one public HTTPS Route. Three distinct application images; Kerberos helpers reuse the Node reporting image.'),Spacer(1,16)]

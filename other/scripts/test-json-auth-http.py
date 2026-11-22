@@ -1,6 +1,6 @@
 """Isolated JSON-backed account/settings restart test; no AD, SQL or trading calls."""
 import json, os, pathlib, subprocess, tempfile, time, urllib.request, urllib.error
-root=pathlib.Path(__file__).resolve().parents[1]
+root=pathlib.Path(__file__).resolve().parents[2]
 base='http://127.0.0.1:4492'
 with tempfile.TemporaryDirectory(prefix='portal-json-http-') as folder:
  env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS=base,Authentication__Mode='Local',Authentication__DemoEnabled='false',Authentication__SuperAdmin__Username='admin',Authentication__SuperAdmin__InitialPassword='admin123',Authentication__SuperAdmin__AllowLocalTestPassword='true',Legacy__Enabled='false',Reporting__DataSource='Demo',Portal__StateDirectory=folder,Portal__ServeFrontend='false')

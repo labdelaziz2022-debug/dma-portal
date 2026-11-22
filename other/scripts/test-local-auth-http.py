@@ -1,6 +1,6 @@
 """Validate the local SQL launch authentication profile without contacting SQL."""
 import json,os,pathlib,subprocess,time,urllib.request,urllib.error
-root=pathlib.Path(__file__).resolve().parents[1]
+root=pathlib.Path(__file__).resolve().parents[2]
 env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http://127.0.0.1:4402',Authentication__Mode='Local',Authentication__DemoEnabled='false',Authentication__SuperAdmin__InitialPassword='Local-profile-test-password!',Legacy__Enabled='false',Reporting__DataSource='Demo')
 process=subprocess.Popen([os.environ.get('DOTNET_COMMAND','dotnet'),str(root/'backend/DmaPortal.Api/bin/Release/net10.0/DmaPortal.Api.dll')],cwd=root/'backend/DmaPortal.Api',env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def request(path,body=None,token=None):

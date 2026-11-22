@@ -1,6 +1,6 @@
 """Verify ASP.NET Core-to-Node compatibility without a live SQL database."""
 import json,os,pathlib,subprocess,tempfile,time,urllib.request,urllib.error
-root=pathlib.Path(__file__).resolve().parents[1]; secret='bridge-test-signing-key-abcdefghijklmnopqrstuvwxyz'
+root=pathlib.Path(__file__).resolve().parents[2]; secret='bridge-test-signing-key-abcdefghijklmnopqrstuvwxyz'
 processes=[]
 with tempfile.TemporaryDirectory(prefix='dma-bridge-') as temporary:
  env=dict(os.environ,SESSION_SIGNING_SECRET=secret,GATEWAY_SIGNING_SECRET=secret,NODE_ENV='development',PORT='4491',HOST='127.0.0.1',ORDERS_DATA_SOURCE='mock',TRADE_ANALYSIS_DATA_SOURCE='mock',STREAM_ANALYSIS_DATA_SOURCE='mock',TEAM_TASKS_FILE=temporary+'/tasks.json',USER_SETTINGS_FILE=temporary+'/settings.json',MONITORING_STATE_FILE=temporary+'/monitoring.json',PORTAL_API_STATE_FILE=temporary+'/portal-apis.json',PORTAL_API_ALLOWED_HOSTS='')

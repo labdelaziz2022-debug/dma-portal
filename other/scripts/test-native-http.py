@@ -1,6 +1,6 @@
 """Real HTTP checks against the compiled ASP.NET Core API; no live SQL required."""
 import json, os, pathlib, subprocess, time, urllib.request, urllib.error
-root=pathlib.Path(__file__).resolve().parents[1]
+root=pathlib.Path(__file__).resolve().parents[2]
 command=[os.environ.get('DOTNET_COMMAND','dotnet'),str(root/'backend/DmaPortal.Api/bin/Release/net10.0/DmaPortal.Api.dll')]
 env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Development',ASPNETCORE_URLS='http://127.0.0.1:4400',Authentication__DemoSecret='http-test-secret-abcdefghijklmnopqrstuvwxyz',Legacy__Enabled='false',Reporting__DataSource='Demo',Authentication__SuperAdmin__InitialPassword='HTTP-test-only-long-password!')
 process=subprocess.Popen(command,cwd=root/"backend/DmaPortal.Api",env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
