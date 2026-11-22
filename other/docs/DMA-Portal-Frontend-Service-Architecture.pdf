@@ -1,0 +1,465 @@
+%PDF-1.4
+%ABCD ReportLab Generated PDF document (opensource)
+1 0 obj
+<<
+/F1 2 0 R /F2 3 0 R
+>>
+endobj
+2 0 obj
+<<
+/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+>>
+endobj
+3 0 obj
+<<
+/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+>>
+endobj
+4 0 obj
+<<
+/Contents 8 0 R /MediaBox [ 0 0 841.8898 595.2756 ] /Parent 7 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+5 0 obj
+<<
+/PageMode /UseNone /Pages 7 0 R /Type /Catalog
+>>
+endobj
+6 0 obj
+<<
+/Author (anonymous) /CreationDate (D:20261122131344+02'00') /Creator (anonymous) /Keywords () /ModDate (D:20261122131344+02'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (unspecified) /Title (untitled) /Trapped /False
+>>
+endobj
+7 0 obj
+<<
+/Count 1 /Kids [ 4 0 R ] /Type /Pages
+>>
+endobj
+8 0 obj
+<<
+/Length 9965
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+.956863 .968627 .964706 rg
+n 0 0 841.8898 595.2756 re f*
+.05098 .396078 .290196 rg
+n
+40 513.2756 m
+801.8898 513.2756 l
+808.5234 513.2756 813.8898 518.642 813.8898 525.2756 c
+813.8898 555.2756 l
+813.8898 561.9092 808.5234 567.2756 801.8898 567.2756 c
+40 567.2756 l
+33.3664 567.2756 28 561.9092 28 555.2756 c
+28 525.2756 l
+28 518.642 33.3664 513.2756 40 513.2756 c
+h
+f*
+1 1 1 rg
+BT /F2 20 Tf 24 TL ET
+BT 1 0 0 1 44 543.2756 Tm (DMA Portal - Frontend Service) Tj T* ET
+BT /F1 9.5 Tf 11.4 TL ET
+BT 1 0 0 1 45 525.2756 Tm (React UI delivered by unprivileged Nginx; browser API traffic stays same-origin.) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8 Tf 9.6 TL ET
+BT 1 0 0 1 716.1058 544.2756 Tm (FRONTEND SERVICE) Tj T* ET
+.32549 .403922 .380392 rg
+BT /F1 7.5 Tf 9 TL ET
+BT 1 0 0 1 32 20 Tm (DMA Portal | OpenShift UAT architecture | GitHub: ibrahimahegazy-ET/dma-portal | main) Tj T* ET
+BT 1 0 0 1 701.6348 20 Tm (Revision a8b1c03 | 22 Nov 2026) Tj T* ET
+1 1 1 rg
+.780392 .843137 .815686 RG
+1 w
+n
+43 350 m
+175 350 l
+179.9752 350 184 354.0248 184 359 c
+184 429 l
+184 433.9752 179.9752 438 175 438 c
+43 438 l
+38.0248 438 34 433.9752 34 429 c
+34 359 l
+34 354.0248 38.0248 350 43 350 c
+h
+B*
+.05098 .396078 .290196 rg
+n
+43 413 m
+175 413 l
+179.9752 413 184 417.0248 184 422 c
+184 429 l
+184 433.9752 179.9752 438 175 438 c
+43 438 l
+38.0248 438 34 433.9752 34 429 c
+34 422 l
+34 417.0248 38.0248 413 43 413 c
+h
+f*
+n 34 413 150 8 re f*
+1 1 1 rg
+BT /F2 10 Tf 12 TL ET
+BT 1 0 0 1 44 421 Tm (Corporate users) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8 Tf 9.6 TL ET
+BT 1 0 0 1 44 399 Tm (Access) Tj T* ET
+BT /F1 8 Tf 9.6 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 76.016 399 Tm (Browser on company) Tj T* ET
+BT 1 0 0 1 76.016 388 Tm (network/VPN) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8 Tf 9.6 TL ET
+BT 1 0 0 1 44 375 Tm (Protocol) Tj T* ET
+BT /F1 8 Tf 9.6 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 80.448 375 Tm (HTTPS 443) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8 Tf 9.6 TL ET
+BT 1 0 0 1 44 362 Tm (Identity) Tj T* ET
+BT /F1 8 Tf 9.6 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 76.448 362 Tm (Sign-in handled through) Tj T* ET
+BT 1 0 0 1 76.448 351 Tm (portal backend) Tj T* ET
+.913725 .945098 .968627 rg
+.780392 .843137 .815686 RG
+1 w
+n
+251 350 m
+403 350 l
+407.9752 350 412 354.0248 412 359 c
+412 429 l
+412 433.9752 407.9752 438 403 438 c
+251 438 l
+246.0248 438 242 433.9752 242 429 c
+242 359 l
+242 354.0248 246.0248 350 251 350 c
+h
+B*
+.211765 .419608 .568627 rg
+n
+251 413 m
+403 413 l
+407.9752 413 412 417.0248 412 422 c
+412 429 l
+412 433.9752 407.9752 438 403 438 c
+251 438 l
+246.0248 438 242 433.9752 242 429 c
+242 422 l
+242 417.0248 246.0248 413 251 413 c
+h
+f*
+n 242 413 170 8 re f*
+1 1 1 rg
+BT /F2 10 Tf 12 TL ET
+BT 1 0 0 1 252 421 Tm (OpenShift Route) Tj T* ET
+.211765 .419608 .568627 rg
+BT /F2 8 Tf 9.6 TL ET
+BT 1 0 0 1 252 399 Tm (Public entry) Tj T* ET
+BT /F1 8 Tf 9.6 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 301.792 399 Tm (Frontend hostname only) Tj T* ET
+.211765 .419608 .568627 rg
+BT /F2 8 Tf 9.6 TL ET
+BT 1 0 0 1 252 386 Tm (TLS) Tj T* ET
+BT /F1 8 Tf 9.6 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 271.112 386 Tm (Passthrough to frontend :8443) Tj T* ET
+.898039 .94902 .92549 rg
+.780392 .843137 .815686 RG
+1 w
+n
+514 342 m
+792 342 l
+796.9752 342 801 346.0248 801 351 c
+801 437 l
+801 441.9752 796.9752 446 792 446 c
+514 446 l
+509.0248 446 505 441.9752 505 437 c
+505 351 l
+505 346.0248 509.0248 342 514 342 c
+h
+B*
+.05098 .396078 .290196 rg
+n
+514 421 m
+792 421 l
+796.9752 421 801 425.0248 801 430 c
+801 437 l
+801 441.9752 796.9752 446 792 446 c
+514 446 l
+509.0248 446 505 441.9752 505 437 c
+505 430 l
+505 425.0248 509.0248 421 514 421 c
+h
+f*
+n 505 421 296 8 re f*
+1 1 1 rg
+BT /F2 10 Tf 12 TL ET
+BT 1 0 0 1 515 429 Tm (Frontend Deployment + Service) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 515 407 Tm (Image) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 542.987 407 Tm (React 19 / TypeScript static build + Nginx) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 515 394.5 Tm (Runtime) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 552.2 394.5 Tm (Linux amd64, non-root, read-only root) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 515 382 Tm (Scaling) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 548.5231 382 Tm (2 replicas by default; rolling update) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 515 369.5 Tm (Port) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 535.6 369.5 Tm (HTTPS :8443) Tj T* ET
+.05098 .396078 .290196 RG
+.05098 .396078 .290196 rg
+1.8 w
+n 184 394 m 242 394 l S
+n 242 394 m 235.791 397.2325 l 235.791 390.7675 l h
+f*
+BT /F2 7.2 Tf 8.64 TL ET
+.956863 .968627 .964706 rg
+n
+191.9948 401 m
+234.0052 401 l
+236.2164 401 238.0052 402.7888 238.0052 405 c
+238.0052 410 l
+238.0052 412.2112 236.2164 414 234.0052 414 c
+191.9948 414 l
+189.7836 414 187.9948 412.2112 187.9948 410 c
+187.9948 405 l
+187.9948 402.7888 189.7836 401 191.9948 401 c
+h
+f*
+.32549 .403922 .380392 rg
+BT 1 0 0 1 192.9948 404 Tm (HTTPS :443) Tj T* ET
+.05098 .396078 .290196 RG
+.05098 .396078 .290196 rg
+1.8 w
+n 412 394 m 505 394 l S
+n 505 394 m 498.791 397.2325 l 498.791 390.7675 l h
+f*
+BT /F2 7.2 Tf 8.64 TL ET
+.956863 .968627 .964706 rg
+n
+440.4936 401 m
+476.5064 401 l
+478.7176 401 480.5064 402.7888 480.5064 405 c
+480.5064 410 l
+480.5064 412.2112 478.7176 414 476.5064 414 c
+440.4936 414 l
+438.2824 414 436.4936 412.2112 436.4936 410 c
+436.4936 405 l
+436.4936 402.7888 438.2824 401 440.4936 401 c
+h
+f*
+.32549 .403922 .380392 rg
+BT 1 0 0 1 441.4936 404 Tm (TLS :8443) Tj T* ET
+1 1 1 rg
+.780392 .843137 .815686 RG
+1 w
+n
+514 190 m
+792 190 l
+796.9752 190 801 194.0248 801 199 c
+801 272 l
+801 276.9752 796.9752 281 792 281 c
+514 281 l
+509.0248 281 505 276.9752 505 272 c
+505 199 l
+505 194.0248 509.0248 190 514 190 c
+h
+B*
+.321569 .392157 .368627 rg
+n
+514 256 m
+792 256 l
+796.9752 256 801 260.0248 801 265 c
+801 272 l
+801 276.9752 796.9752 281 792 281 c
+514 281 l
+509.0248 281 505 276.9752 505 272 c
+505 265 l
+505 260.0248 509.0248 256 514 256 c
+h
+f*
+n 505 256 296 8 re f*
+1 1 1 rg
+BT /F2 10 Tf 12 TL ET
+BT 1 0 0 1 515 264 Tm (Private Backend Service \(dependency\)) Tj T* ET
+.321569 .392157 .368627 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 515 242 Tm (Target) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 544.3648 242 Tm (dma-portal-backend ClusterIP) Tj T* ET
+.321569 .392157 .368627 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 515 229 Tm (Transport) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 557.7361 229 Tm (Verified HTTPS :8443) Tj T* ET
+.321569 .392157 .368627 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 515 216 Tm (Proxy) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 542.0657 216 Tm (/api/* and /health/*; no browser API hostname) Tj T* ET
+.05098 .396078 .290196 RG
+.05098 .396078 .290196 rg
+1.8 w
+n 653 342 m 653 281 l S
+n 653 281 m 656.2325 287.209 l 649.7675 287.209 l h
+f*
+BT /F2 7.2 Tf 8.64 TL ET
+.956863 .968627 .964706 rg
+n
+693.39 308.5 m
+772.61 308.5 l
+774.8212 308.5 776.61 310.2888 776.61 312.5 c
+776.61 317.5 l
+776.61 319.7112 774.8212 321.5 772.61 321.5 c
+693.39 321.5 l
+691.1788 321.5 689.39 319.7112 689.39 317.5 c
+689.39 312.5 l
+689.39 310.2888 691.1788 308.5 693.39 308.5 c
+h
+f*
+.32549 .403922 .380392 rg
+BT 1 0 0 1 694.39 311.5 Tm (Same-origin API proxy) Tj T* ET
+.968627 .941176 .886275 rg
+.780392 .843137 .815686 RG
+1 w
+n
+43 178 m
+445 178 l
+449.9752 178 454 182.0248 454 187 c
+454 287 l
+454 291.9752 449.9752 296 445 296 c
+43 296 l
+38.0248 296 34 291.9752 34 287 c
+34 187 l
+34 182.0248 38.0248 178 43 178 c
+h
+B*
+.588235 .454902 .219608 rg
+n
+43 271 m
+445 271 l
+449.9752 271 454 275.0248 454 280 c
+454 287 l
+454 291.9752 449.9752 296 445 296 c
+43 296 l
+38.0248 296 34 291.9752 34 287 c
+34 280 l
+34 275.0248 38.0248 271 43 271 c
+h
+f*
+n 34 271 420 8 re f*
+1 1 1 rg
+BT /F2 10 Tf 12 TL ET
+BT 1 0 0 1 44 279 Tm (Frontend security boundary) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 44 257 Tm (NetworkPolicy: ingress router to frontend; egress only DNS and approved backend endpoint.) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 44 243 Tm (No SQL, LDAP/Kerberos, keytab, signing secret, or application database credentials.) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 44 229 Tm (No persistent volume; static UI assets are packaged in the frontend image.) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 44 215 Tm (Service account has no Kubernetes API token and no privileged SCC.) Tj T* ET
+1 1 1 rg
+.780392 .843137 .815686 RG
+1 w
+n
+43 66 m
+792 66 l
+796.9752 66 801 70.0248 801 75 c
+801 131 l
+801 135.9752 796.9752 140 792 140 c
+43 140 l
+38.0248 140 34 135.9752 34 131 c
+34 75 l
+34 70.0248 38.0248 66 43 66 c
+h
+B*
+.05098 .396078 .290196 rg
+n
+43 115 m
+792 115 l
+796.9752 115 801 119.0248 801 124 c
+801 131 l
+801 135.9752 796.9752 140 792 140 c
+43 140 l
+38.0248 140 34 135.9752 34 131 c
+34 124 l
+34 119.0248 38.0248 115 43 115 c
+h
+f*
+n 34 115 767 8 re f*
+1 1 1 rg
+BT /F2 10 Tf 12 TL ET
+BT 1 0 0 1 44 123 Tm (Health checks and service handoff) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 44 101 Tm (Liveness) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 83.524 101 Tm (GET /frontend-health on port 8443) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 44 88 Tm (Readiness) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 89.5166 88 Tm (GET /health/ready, proxied to backend) Tj T* ET
+.05098 .396078 .290196 rg
+BT /F2 8.3 Tf 9.96 TL ET
+BT 1 0 0 1 44 75 Tm (Build) Tj T* ET
+BT /F1 8.3 Tf 9.96 TL ET
+.078431 .168627 .152941 rg
+BT 1 0 0 1 68.75 75 Tm (frontend/Dockerfile; package built from frontend handoff ZIP root) Tj T* ET
+ 
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000061 00000 n 
+0000000102 00000 n 
+0000000209 00000 n 
+0000000321 00000 n 
+0000000524 00000 n 
+0000000592 00000 n 
+0000000853 00000 n 
+0000000912 00000 n 
+trailer
+<<
+/ID 
+[<d5029f65ce518613f254e3f3838c73d4><d5029f65ce518613f254e3f3838c73d4>]
+% ReportLab generated PDF document -- digest (opensource)
+
+/Info 6 0 R
+/Root 5 0 R
+/Size 9
+>>
+startxref
+10928
+%%EOF
