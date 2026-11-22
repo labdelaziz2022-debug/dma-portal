@@ -1,7 +1,16 @@
 param([Parameter(Mandatory=$true)][ValidateSet('Install','Start')][string]$Mode, [switch]$Configure)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$rootCandidates = @(
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+    [IO.Path]::GetFullPath($PSScriptRoot)
+)
+$root = $rootCandidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'package.json') } | Select-Object -First 1
+if (-not $root) { throw "Cannot find the DMA Portal root beside $PSScriptRoot. Download and extract the complete repository first." }
 Set-Location -LiteralPath $root
+foreach ($requiredPath in @('frontend/client/package.json','backend/server/package.json','backend/DmaPortal.Api/DmaPortal.Api.csproj')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $root $requiredPath))) { throw "Required project file is missing: $requiredPath. Download and extract the latest complete repository." }
+}
 $configPath = Join-Path $env:LOCALAPPDATA 'DMA-Portal\local-config.json'
 function Run-Checked([string]$Program, [string[]]$Arguments) {
     & $Program @Arguments
@@ -81,8 +90,8 @@ try {
         New-Item -ItemType Directory -Path (Split-Path $configPath -Parent) -Force | Out-Null
         New-Item -ItemType Directory -Path $settings.CertificateFolder -Force | Out-Null
         $settings | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
-        Run-Checked 'npm.cmd' @('ci','--prefix','client')
-        Run-Checked 'npm.cmd' @('ci','--prefix','server')
+        Run-Checked 'npm.cmd' @('ci','--prefix','frontend/client')
+        Run-Checked 'npm.cmd' @('ci','--prefix','backend/server')
         Run-Checked 'dotnet.exe' @('restore','backend/DmaPortal.Api/DmaPortal.Api.csproj')
         Run-Checked 'dotnet.exe' @('dev-certs','https','--trust')
         Write-Host "Installed. Copy your AD root and intermediate public .cer/.crt/.pem certificates into: $($settings.CertificateFolder)"
