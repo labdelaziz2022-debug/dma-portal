@@ -13,9 +13,26 @@ function stage(root,out,component,tracked,commit){
  const files=[];
  for(const file of sourceFiles){
   if(file.split('/').some(part=>['node_modules','.git','bin','obj','dist','data'].includes(part))||/\.(?:key|keytab|pfx|p12|pem|crt|cer)$/i.test(file)||/(?:^|\/)\.env(?:$|\.(?!example$))/.test(file)||path.isAbsolute(file)||file.split('/').includes('..'))throw Error('A private, generated or dependency path cannot enter a release package.');
-  const source=path.join(root,file),target=path.join(out,file);if(fs.lstatSync(source).isSymbolicLink())throw Error('Release sources cannot be symbolic links.');fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target);files.push(file);
+  const source=path.join(root,file);
+  if(fs.lstatSync(source).isSymbolicLink())throw Error('Release sources cannot be symbolic links.');
+  const relativeClientPath=file.slice('client/'.length);
+  const releasePath=component==='frontend'&&file.startsWith('client/')
+   ? 'frontend/'+(relativeClientPath==='README.md'?'APP_README.md':relativeClientPath)
+   : file;
+  const target=path.join(out,releasePath);
+  fs.mkdirSync(path.dirname(target),{recursive:true});
+  let contents=fs.readFileSync(source);
+  if(component==='frontend'&&file==='frontend/Dockerfile'){
+   contents=Buffer.from(contents.toString('utf8').replace('COPY client/package*.json ./','COPY frontend/package*.json ./').replace('COPY client/ ./','COPY frontend/ ./'));
+  }
+  if(component==='frontend'&&file==='frontend/README.md'){
+   contents=Buffer.from(contents.toString('utf8').replace('This package contains the React/TypeScript source under `client/`, an independent Nginx Dockerfile under `frontend/`, and the shared split-deployment release files.','This package contains the React/TypeScript app and Nginx frontend service together under `frontend/`, plus shared split-deployment release files.'));
+  }
+  fs.writeFileSync(target,contents);files.push(releasePath);
  }
- fs.copyFileSync(path.join(root,component,'README.md'),path.join(out,'README.md'));files.push('README.md');
+ let readme=fs.readFileSync(path.join(root,component,'README.md'),'utf8');
+ if(component==='frontend')readme=readme.replace('This package contains the React/TypeScript source under `client/`, an independent Nginx Dockerfile under `frontend/`, and the shared split-deployment release files.','This package contains the React/TypeScript app and Nginx frontend service together under `frontend/`, plus shared split-deployment release files.');
+ fs.writeFileSync(path.join(out,'README.md'),readme);files.push('README.md');
  fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify({component,sourceCommit:commit,purpose:'Independent source/build handoff for OpenShift UAT; provide reviewed image digests and external Secrets before deployment.',files:files.sort().map(file=>({path:file,sha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(out,file))).digest('hex')}))},null,2)+'\n');
  return files;
 }
