@@ -1,7 +1,7 @@
 **
-!Dockerfile
-!Dockerfile.compat
 !deploy/
+!deploy/Dockerfile
+!deploy/Dockerfile.compat
 !deploy/build-with-ca.sh
 !deploy/install-odbc.sh
 !deploy/kerberos-ticket.sh
@@ -11,11 +11,10 @@ DmaPortal.Api/bin
 DmaPortal.Api/obj
 DmaPortal.Api/wwwroot
 DmaPortal.Api/appsettings.Local.json
-!server/
-!server/package*.json
-!server/tsconfig.json
-!server/src/
-!server/src/**
+!package*.json
+!tsconfig.json
+!src/
+!src/**
 **/.env
 **/.env.*
 **/*.keytab

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  const pool={request(){const request={inputs:{},input(key,_type,value){this.inputs[key]=value;return this},async query(sql){this.sql=sql;return {recordset:[]}}};requests.push(request);return request;}};
  const databases=[];
  const sqlServer={getSqlPool:async database=>{databases.push(database);return pool},ordersDatabase:()=> 'DMA',orderHistoryDatabase:source=>source==='historical'?'Arch_dma':'DMA'};
- const repo=load('backend/server/src/db/ordersRepository.ts',{'./sqlServer':sqlServer});
+ const repo=load('backend/src/db/ordersRepository.ts',{'./sqlServer':sqlServer});
  const filters={source:'historical',fromUtc:new Date('2026-11-12T00:00:00Z'),toUtc:new Date('2026-11-13T00:00:00Z'),fetchLimit:100,offset:0,excludeSaudiMarket:true};
  await repo.findOrders(filters);await repo.findOrderAccess(123,'historical');await repo.findOrderExecutions(123,'historical');await repo.loadOrderScope(filters);
  assert.equal(requests.length,7);assert(requests.every(request=>request.overrides.requestTimeout===180000));assert(databases.every(database=>database==='Arch_dma'));

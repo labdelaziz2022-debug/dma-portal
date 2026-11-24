@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs');
 (async()=>{
- const {JsonCache}=load('backend/server/src/lib/jsonCache.ts'),{TtlCache}=load('backend/server/src/lib/cache.ts');const dir=await fs.mkdtemp(path.join(os.tmpdir(),'private-json-cache-')),file=path.join(dir,'cache.json'),secret='fixture-cache-secret-'.padEnd(48,'x');let now=Date.now();
+ const {JsonCache}=load('backend/src/lib/jsonCache.ts'),{TtlCache}=load('backend/src/lib/cache.ts');const dir=await fs.mkdtemp(path.join(os.tmpdir(),'private-json-cache-')),file=path.join(dir,'cache.json'),secret='fixture-cache-secret-'.padEnd(48,'x');let now=Date.now();
  try{
   const disk=new JsonCache(file,secret,()=>now),cache=new TtlCache(128,1024*1024,()=>now,disk);
   const data={account:'PRIVATE-ACCOUNT',date:new Date('2026-11-16T10:00:00Z'),set:new Set([1,2]),map:new Map([['market','EGX']]),rows:[{quantity:100}]};cache.set('role=admin;desk=egypt;account=PRIVATE-ACCOUNT',data,20000);await cache.flush();const bytes=await fs.readFile(file,'utf8');assert(!bytes.includes('PRIVATE-ACCOUNT'));assert(!bytes.includes('EGX'));

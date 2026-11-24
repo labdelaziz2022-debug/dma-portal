@@ -1,6 +1,6 @@
-const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
+const assert=require('node:assert/strict'),express=require('../../backend/node_modules/express'),load=require('./helpers/load-ts.cjs');
 let calls=[];
-const {b2brokerRouter}=load('backend/server/src/routes/b2broker.ts',{'../db/dmaReferenceRepository':{findB2Brokers:async(filters,warnings)=>{calls.push(filters);warnings.push('Fixture identity warning');return[{code:'CAPINV',b2bBrokerId:'1092'}];},asDmaReferenceDatabaseError:error=>error}});
+const {b2brokerRouter}=load('backend/src/routes/b2broker.ts',{'../db/dmaReferenceRepository':{findB2Brokers:async(filters,warnings)=>{calls.push(filters);warnings.push('Fixture identity warning');return[{code:'CAPINV',b2bBrokerId:'1092'}];},asDmaReferenceDatabaseError:error=>error}});
 (async()=>{
  const app=express();app.use((req,_res,next)=>{req.dmaUser={userId:'fixture',role:'admin',entitlements:{desks:['egypt'],canRevealNin:false}};next();});app.use('/api/screens',b2brokerRouter);app.use((error,_req,res,_next)=>res.status(error.status||500).json({error:error.message}));
  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));const base=`http://127.0.0.1:${server.address().port}/api/screens/b2broker/search`;

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup}=require('../../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/node_modules/react'),{renderToStaticMarkup}=require('../../frontend/node_modules/react-dom/server');
 let effects=[],notifications=[],routes=[],focused=0;
 global.localStorage={getItem:()=>null,setItem:()=>{}};
 global.window={Notification:{permission:'granted'},focus:()=>focused++,location:{pathname:'/',assign:()=>assert.fail('Notification must not reload the page')}};
@@ -21,7 +21,7 @@ const mocks={
 try{
  let calls=0;
  const event={id:'event ?&',cardId:'card /?',cardTitle:'Rejections',newRowCount:1,severity:'warning',alertMode:'bell',createdAtUtc:new Date().toISOString(),rowPreview:{RejectReason:'Rejected'}};
- const monitoring=load('frontend/client/src/context/MonitoringAlertsContext.tsx',{
+ const monitoring=load('frontend/src/context/MonitoringAlertsContext.tsx',{
   ...mocks,'@tanstack/react-query':{useQueryClient:()=>({}),useQuery:options=>options.queryKey[0]==='api-rejected-orders'?({data:{configured:true,data:[],totalCount:0,reportedCount:0,warnings:[],lastUpdatedUtc:null}}):({data:{data:calls++===0?[]:[event]}})}
  });
  renderToStaticMarkup(React.createElement(monitoring.MonitoringAlertsProvider));
@@ -33,7 +33,7 @@ try{
  assert.equal(routes[0],'/monitoring/card%20%2F%3F?event=event%20%3F%26');
  assert.equal(notifications[0].closed,true);
  effects=[];
- const accounts=load('frontend/client/src/context/AccountCodeAlertsContext.tsx',{
+ const accounts=load('frontend/src/context/AccountCodeAlertsContext.tsx',{
   ...mocks,'@tanstack/react-query':{useQuery:()=>({data:{data:[{duplicateGroups:2,extraRows:3,fingerprint:'new'}]}})}
  });
  renderToStaticMarkup(React.createElement(accounts.AccountCodeAlertsProvider));

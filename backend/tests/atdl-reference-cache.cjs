@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const load = require('./helpers/load-ts.cjs');
 (async () => {
- const { AtdlReferenceCache, validateAtdlReferences, atdlReferenceCacheFile, ATDL_REFERENCE_MAX_AGE_MS: day } = load('backend/server/src/lib/atdlReferenceCache.ts');
+ const { AtdlReferenceCache, validateAtdlReferences, atdlReferenceCacheFile, ATDL_REFERENCE_MAX_AGE_MS: day } = load('backend/src/lib/atdlReferenceCache.ts');
  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'atdl-cache-'));
  const file = path.join(dir, 'atdl-reference-cache.json');
  const references = { rates: [{currency:'EGP',dollarRate:50}], securities:[{securityId:'1',marketId:'1',isin:'EG0001',bloomberg:'COMI EY'},{securityId:'2',marketId:'3',isin:'EG0001',bloomberg:'OTHER UH'}] };
@@ -47,7 +47,7 @@ const load = require('./helpers/load-ts.cjs');
  } finally {await fs.rm(dir,{recursive:true,force:true});}
  // Query the references through the existing reporting pool, never through PostTrade.
  const queries=[];
- const repo=load('backend/server/src/db/atdlReferenceRepository.ts',{
+ const repo=load('backend/src/db/atdlReferenceRepository.ts',{
   './sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async db=>{assert.equal(db,'DMA');return {request:()=>({query:async sql=>{queries.push(sql);return {recordset:sql.includes('shortnamee')?[{currency:'egp',dollarRate:50}]:[{securityId:1,marketId:1,isin:'EG0001',bloomberg:'COMI EY'}]}}})}}},
   './analysisRepository':{currencyRatesView:()=> '[dbo].[ApprovedLocalRates]'}
  });
@@ -61,7 +61,7 @@ const load = require('./helpers/load-ts.cjs');
   delete process.env.ATDL_REFERENCE_CACHE_ENABLED;
   global.setInterval=(callback,delay)=>{assert.equal(delay,60000);scheduled=callback;return {unref(){}}};
   global.clearInterval=()=>{cleared=true};
-  const scheduler=load('backend/server/src/lib/atdlReferenceScheduler.ts',{
+  const scheduler=load('backend/src/lib/atdlReferenceScheduler.ts',{
    '../db/sqlServer':{ordersUseSqlServer:()=>false,tradeAnalysisUseSqlServer:()=>false},
    '../db/atdlReferenceRepository':{loadAtdlReferences:async()=>references},
    './atdlReferenceCache':{atdlReferenceCacheFile:()=>file,AtdlReferenceCache:class{async refreshIfDue(){refreshes++;await blocked}async stop(){stopped=true}}}

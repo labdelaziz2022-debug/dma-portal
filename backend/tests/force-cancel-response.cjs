@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {cancelActionResults:parse,cancelActionOutcome:outcome,cancelOrderSummary:summary}=load('frontend/client/src/lib/forceCancelResponse.ts');
-const {forceCancelPayload:payload}=load('frontend/client/src/lib/forceCancel.ts');
+const {cancelActionResults:parse,cancelActionOutcome:outcome,cancelOrderSummary:summary}=load('frontend/src/lib/forceCancelResponse.ts');
+const {forceCancelPayload:payload}=load('frontend/src/lib/forceCancel.ts');
 const ids=[10365297,10365294,10365291];
 const response=ids.map(orderID=>({orderID,actionsResults:{3:{failureReason:0,notificationMessage:null}}}));
 const result=parse(JSON.stringify(response),payload(ids,'market'));assert.equal(result.warnings.length,0);assert(result.rows.every(row=>outcome(row)==='succeeded'));assert.equal(summary(result.rows).succeeded,3);

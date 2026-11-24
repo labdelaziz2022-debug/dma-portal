@@ -3,7 +3,7 @@ const load = require('./helpers/load-ts.cjs');
 const original=process.env.TZ;
 for(const zone of ['UTC','Africa/Cairo','America/New_York','Asia/Dubai']){
  process.env.TZ=zone;
- const view=load('frontend/client/src/lib/monitoringView.ts'),cards=load('frontend/client/src/components/MonitoringCardTable.tsx');
+ const view=load('frontend/src/lib/monitoringView.ts'),cards=load('frontend/src/components/MonitoringCardTable.tsx');
  const now=Date.parse('2026-10-04T12:00:00Z');
  for(const timestamp of ['2026-10-04 11:56:00','2026-10-04T11:56:00','20261004-11:56:00','2026-10-04T11:56:00Z','2026-10-04T14:56:00+03:00']){
   assert.equal(view.rowTime({Timestamp:timestamp}),now-240000,zone+' '+timestamp);

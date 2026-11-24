@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {analysisQueryTimeoutMs,analysisQueryError}=load('backend/server/src/db/analysisQueryPolicy.ts');
+const {analysisQueryTimeoutMs,analysisQueryError}=load('backend/src/db/analysisQueryPolicy.ts');
 const previous=process.env.SQL_ANALYSIS_REQUEST_TIMEOUT_MS;
 try{
  delete process.env.SQL_ANALYSIS_REQUEST_TIMEOUT_MS;assert.equal(analysisQueryTimeoutMs(),120000);

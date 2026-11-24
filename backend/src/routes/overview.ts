@@ -114,7 +114,7 @@ overviewRouter.get('/overview', requireScreen('overview'), async (req, res, next
         .sort((a, b) => (a.orderTime < b.orderTime ? 1 : -1))
         .slice(0, 15)
         .map((o) => ({
-          // Full OrderRow shape (client/src/api/types.ts) — the Overview latest-orders table
+          // Full OrderRow shape (frontend/src/api/types.ts) — the Overview latest-orders table
           // reuses the same grid row type as the Orders screen, so every field must be present.
           orderId: o.orderId,
           orderType: o.orderType,

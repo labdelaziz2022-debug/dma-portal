@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
-const file=path.resolve('backend/server/dist/db/accountCodesRepository.js'),moduleObject={exports:{}},realRequire=createRequire(file);let queryText='';
+const file=path.resolve('backend/dist/db/accountCodesRepository.js'),moduleObject={exports:{}},realRequire=createRequire(file);let queryText='';
 const sql={MAX:-1,VarChar:()=>0,NVarChar:()=>0,Int:0};
 const request={input(){return this;},async query(text){queryText=text;return{recordsets:[[],[{}],[],[{}],[{}]],recordset:[{}]};}};
 new Function('require','module','exports',fs.readFileSync(file,'utf8'))(name=>name==='mssql/msnodesqlv8'?sql:name==='./sqlServer'?{getSqlPool:async()=>({request:()=>request}),ordersDatabase:()=> 'DMA'}:realRequire(name),moduleObject,moduleObject.exports);

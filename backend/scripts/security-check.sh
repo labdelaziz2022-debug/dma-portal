@@ -20,7 +20,7 @@ scan_image frontend "$frontend_image"
 scan_image api "$api_image"
 scan_image compatibility "$compatibility_image"
 trivy fs --scanners secret --format json --output "$tmp/source.json" \
-  --skip-dirs .git,frontend/client/node_modules,frontend/client/dist,backend/server/node_modules,backend/server/dist,backend/DmaPortal.Api/bin,backend/DmaPortal.Api/obj,backend/DmaPortal.Tests/bin,backend/DmaPortal.Tests/obj \
+  --skip-dirs .git,frontend/node_modules,frontend/dist,backend/node_modules,backend/dist,backend/DmaPortal.Api/bin,backend/DmaPortal.Api/obj,backend/DmaPortal.Tests/bin,backend/DmaPortal.Tests/obj \
   "$root"
 node "$root/backend/scripts/redact-security-evidence.cjs" "$tmp/source.json"
 cp "$tmp/source.json" "$reports/source-secrets.json"

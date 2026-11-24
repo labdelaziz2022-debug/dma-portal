@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
 process.env.ATDL_DATA_SOURCE='mock';
-const repository=load('backend/server/src/db/atdlAnalysisRepository.ts');
+const repository=load('backend/src/db/atdlAnalysisRepository.ts');
 (async()=>{
   const day=repository.atdlReportingDay(),filters=repository.atdlFilters({fromDate:day,toDate:day});
   assert.equal(repository.atdlUseSqlServer(),false);

@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {openNotificationRoute}=load('frontend/client/src/lib/notificationClick.ts');
+const {openNotificationRoute}=load('frontend/src/lib/notificationClick.ts');
 const calls=[];global.window={focus:()=>calls.push('focus')};
 const event=new Event('click',{cancelable:true});
 openNotificationRoute(event,'/monitoring/ABC%2F1?event=e%26x',path=>{assert.equal(event.defaultPrevented,true);calls.push(path);},()=>calls.push('close'));
 assert.deepEqual(calls,['focus','/monitoring/ABC%2F1?event=e%26x','close']);delete global.window;
-const {monitoringNotificationUrl:url}=load('backend/server/src/lib/monitoringNotificationUrl.ts');
+const {monitoringNotificationUrl:url}=load('backend/src/lib/monitoringNotificationUrl.ts');
 assert.equal(url('a','b',undefined),null);
 for(const origin of ['bad','javascript:alert(1)','https://user:pass@portal/','https://portal/?secret=x'])assert.equal(url('a','b',origin),null);
 const link=new URL(url('a/b','e&x','https://portal.internal/workspace/'));

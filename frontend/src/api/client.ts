@@ -114,7 +114,7 @@ export async function apiRequest<T>(
       // non-JSON error body, ignore
     }
     let message = `Request failed with status ${res.status}`;
-    // The API's centralized error handler (server/src/middleware/errorHandler.ts) always responds
+    // The API's centralized error handler (backend/src/middleware/errorHandler.ts) always responds
     // { error: string } — e.g. the SQL-mirrored "Interactive order range cannot exceed seven
     // days." messages — so that's the field to read; `message` is checked too in case a future
     // endpoint or proxy layer uses the more conventional key.

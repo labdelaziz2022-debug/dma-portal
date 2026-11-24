@@ -6,7 +6,7 @@ The production entry point remains the ASP.NET Core API. The Node service remain
 
 ## HTTP client contract
 
-The existing typed modules under `frontend/client/src/api` are the initial migration boundary. A replacement client must preserve these behaviors:
+The existing typed modules under `frontend/src/api` are the initial migration boundary. A replacement client must preserve these behaviors:
 
 - Use same-origin `/api` URLs by default. `VITE_API_BASE_URL` remains an optional deployment override.
 - Send the current bearer token in `Authorization: Bearer ...`.

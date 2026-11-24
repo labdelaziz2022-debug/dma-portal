@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/node_modules/react-dom/server');
 function page(available){
- const {AnalysisPage}=load('frontend/client/src/pages/AnalysisPage.tsx',{
+ const {AnalysisPage}=load('frontend/src/pages/AnalysisPage.tsx',{
  './AnalysisWorkspace.css':{},'react-router-dom':{Link:({to,children})=>React.createElement('a',{href:to},children)},
  '../components/BrokerGroupSelect':{BrokerGroupSelect:()=>React.createElement('label',null,'Broker group')},
  '../api/screens/analysis':{fetchAnalysis:()=>{}},
@@ -12,7 +12,7 @@ const html=page(true);assert(html.includes('Market concentration'));assert(html.
 const unavailable=page(false);assert(unavailable.includes('USD totals and concentration are hidden'));assert(unavailable.includes('Cross-currency totals and shares are omitted'));assert(!unavailable.includes('60.0%'));assert(unavailable.includes('3,000'));assert(unavailable.includes('EGP'));
 (async()=>{
 
- const router=load('backend/server/src/routes/analysis.ts',{
+ const router=load('backend/src/routes/analysis.ts',{
  '../db':{db:{}},'../middleware/requireScreen':{requireScreen:()=>()=>{}},
  '../lib/entitlements':{requireAuthenticatedUser:()=>({role:'admin',entitlements:{desks:['saudi']}}),describeScope:()=>({}),applySaudiWall:rows=>rows},
  '../lib/cache':{REPORTING_TTL_MS:0,cache:{getOrSet:(_key,_ttl,fn)=>fn()},TtlCache:{hashFilters:()=>''}},

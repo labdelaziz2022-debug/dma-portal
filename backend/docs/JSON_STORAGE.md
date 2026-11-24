@@ -63,7 +63,7 @@ No system scheduler or production deployment has been changed by this commit.
 Build once from the repository root:
 
 ```sh
-npm run build --prefix backend/server
+npm run build:node --prefix backend
 node scripts/json-storage.cjs backup "C:\ProgramData\DmaPortal\data\service-monitor.json"
 node scripts/json-storage.cjs list "C:\ProgramData\DmaPortal\data\service-monitor.json"
 ```

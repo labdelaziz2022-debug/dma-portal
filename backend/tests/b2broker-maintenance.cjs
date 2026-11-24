@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),{createHash}=require('node:crypto'),l
  let rows=[],statements=[],commits=0,rollbacks=0,changed=1,validLookup=true;
  function request(){const args={};return{input(name,_type,value){args[name]=value;return this},async query(text){statements.push({text,args});if(text.startsWith('SELECT B2BBrokerID'))return{recordset:[{B2BBrokerID:123}]};if(text.startsWith('SELECT CONVERT'))return{recordset:rows.map(r=>({...r}))};if(text.includes('sys.columns'))return{recordset:[{name:'MaxQuantityPerTrade',type:'decimal',precision:18,scale:0},{name:'MaxAmountPerTrade',type:'decimal',precision:18,scale:4},{name:'Value',type:'nvarchar',max_length:100}]};if(/^(INSERT|UPDATE|DELETE)/.test(text))return{recordset:[{changed}]};return{recordset:validLookup?[{id:1,label:'Fixture'}]:[]};}};}
  const tx={begin:async level=>assert.equal(level,'serializable'),request,commit:async()=>{commits++},rollback:async()=>{rollbacks++}};
- const repo=load('backend/server/src/db/b2brokerMaintenance.ts',{mssql:sql,'./sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({transaction:()=>tx,request})}});
+ const repo=load('backend/src/db/b2brokerMaintenance.ts',{mssql:sql,'./sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({transaction:()=>tx,request})}});
  const samples={configuration:{keyId:'1',value:"O'Reilly"},'market-configuration':{marketId:'3',keyId:'1'},behavior:{marketId:'3',keyId:'1'},limits:{marketId:'3',maxQuantity:'1000',maxAmount:'1234.5000',minorCurrency:'0'},'fix-templates':{typeId:'2',templateId:'10'},'market-code-type':{typeId:'1'}};
  const hash=row=>createHash('sha256').update(JSON.stringify(row)).digest('hex');
  for(const [section,values]of Object.entries(samples)){

@@ -1,7 +1,7 @@
 /*
   Verification script for the Account Codes "Clients" join change.
 
-  Context: backend/server/src/db/accountCodesRepository.ts used to reach client data through a
+  Context: backend/src/db/accountCodesRepository.ts used to reach client data through a
   LINKED SERVER four-part name: [EGY-BROKDBN3].[Brok-H].[dbo].[Clients]
   It now uses a plain same-server, cross-database three-part name instead:
   bs.[dbo].[Clients]   (override the database name with the SQL_CLIENTS_LOCAL_DATABASE
@@ -9,7 +9,7 @@
 
   I could not run this myself — this sandbox has no live connection to your SQL Server, only
   file access to your project folder. Run each numbered block below in SSMS against the same
-  backend/server/instance the app connects to, and read the notes after each one.
+  backend/instance the app connects to, and read the notes after each one.
 */
 
 ------------------------------------------------------------------------------------------

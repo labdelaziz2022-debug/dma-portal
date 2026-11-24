@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),load=require('./helpers/load-ts.cjs');
-const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/node_modules/react-dom/server');
 const schedules=require('../../backend/DmaPortal.Api/Config/market-schedules.json');
 // Fixed exchange-day clock: EGX pre-open is exactly 15 minutes away.
 function preview(open=false,failed=false,now=Date.parse('2026-10-19T06:15:00Z')){
  let stateIndex=0;const options=[];
- const component=load('frontend/client/src/components/MarketSchedulePanel.tsx',{
+ const component=load('frontend/src/components/MarketSchedulePanel.tsx',{
   react:{...React,useEffect:()=>{},useMemo:fn=>fn(),useState:initial=>{const index=stateIndex++;return [index===5?open:index===1?now:initial,()=>{}]}},
   '../api/client':{apiRequest:()=>{throw Error('SSR must not query network')}},
   '../api/screens/userSettings':{fetchUserSettings:()=>{},updateUserSettings:()=>{}},
@@ -29,5 +29,5 @@ const queries=options.filter(o=>o.queryKey[0]==='market-card-metrics');assert.de
 assert(queries.every(q=>q.queryKey.includes('operator')));assert(queries.every(q=>JSON.parse(q.queryKey[3]).length===8));
 assert(preview(true).html.includes('Market settings'));assert(preview(true).html.includes('Latency refresh'));assert(preview(true).html.includes('Edit phases'));
 assert(preview(false,true).html.includes('title="Metric unavailable">—'));
-const png=fs.readFileSync('frontend/client/public/assets/market-landmarks.png');assert.equal(png.readUInt32BE(16),1672);assert.equal(png.readUInt32BE(20),941);
+const png=fs.readFileSync('frontend/public/assets/market-landmarks.png');assert.equal(png.readUInt32BE(16),1672);assert.equal(png.readUInt32BE(20),941);
 console.log('Passed: eight right-side metric groups, exact artwork asset, one refresh control, default independent timers, scoped query keys, settings popover and hidden failed values.');

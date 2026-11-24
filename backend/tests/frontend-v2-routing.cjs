@@ -4,13 +4,13 @@ const path=require('node:path');
 
 const root=path.resolve(__dirname,'../..');
 const files={
- shell:'frontend/client/src/v2/components/V2Shell.tsx',
- sidebar:'frontend/client/src/v2/components/V2Sidebar.tsx',
- tokens:'frontend/client/src/v2/tokens.css',
- styles:'frontend/client/src/v2/v2.css',
- orders:'frontend/client/src/v2/features/orders/V2OrdersPage.tsx',
- ordersPage:'frontend/client/src/pages/OrdersPage.tsx',
- app:'frontend/client/src/App.tsx',
+ shell:'frontend/src/v2/components/V2Shell.tsx',
+ sidebar:'frontend/src/v2/components/V2Sidebar.tsx',
+ tokens:'frontend/src/v2/tokens.css',
+ styles:'frontend/src/v2/v2.css',
+ orders:'frontend/src/v2/features/orders/V2OrdersPage.tsx',
+ ordersPage:'frontend/src/pages/OrdersPage.tsx',
+ app:'frontend/src/App.tsx',
 };
 const read=key=>{
  const file=path.join(root,files[key]);

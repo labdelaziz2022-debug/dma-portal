@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {aggregateFlow,flowQuality,matchingOrdersPath,ordersRangeSupported}=load('frontend/client/src/lib/tradeAnalysisLenses.ts');
+const {aggregateFlow,flowQuality,matchingOrdersPath,ordersRangeSupported}=load('frontend/src/lib/tradeAnalysisLenses.ts');
 const base={broker:'Shared label',rawB2BrokerCode:'BROKER1',b2bBrokerId:1,accountsBrokerId:12,accountsAdviserId:40,internationalBrokerName:'IB',adviserName:'Same adviser',clientName:'Same client name',accountCode:'ACCOUNT',bloomberg:'COMI EY',securityId:1,marketName:'EGX',marketId:1,currencyCode:'EGP',direction:'Buy',quantity:10,totalAmountUSD:100,totalAmountLocalCurrency:5000};
 const data=[base,{...base,quantity:20,totalAmountUSD:200,totalAmountLocalCurrency:10000,direction:'Sell'}, {...base,marketId:3,marketName:'ADX',currencyCode:'AED',b2bBrokerId:2,accountsBrokerId:13,accountsAdviserId:40,quantity:5,totalAmountUSD:30,totalAmountLocalCurrency:110}];
 for(const lens of ['brokers','advisers','clients','securities','markets','currencies']){
@@ -18,14 +18,14 @@ const many=Array.from({length:120},(_,i)=>({...base,b2bBrokerId:i,broker:'B'+i,t
 assert.equal(ordersRangeSupported('historical','2026-10-01','2026-10-31'),true);assert.equal(ordersRangeSupported('historical','2026-09-01','2026-10-31'),false);
 const path=matchingOrdersPath(base,'historical','2026-10-01','2026-10-31'),q=new URL(path,'https://test.local').searchParams;
 assert.equal(q.get('account'),'ACCOUNT');assert.equal(q.get('accountMode'),'in');assert.equal(q.get('fromUtc'),'2026-10-01T00:00:00Z');assert.equal(q.get('toUtc'),'2026-11-01T00:00:00.000Z');assert.equal(q.get('securityId'),'1');assert.equal(q.get('b2bBrokerId'),'1');
-const {filterDraftChanged}=load('frontend/client/src/lib/filterDraft.ts');assert.equal(filterDraftChanged({a:1,b:2},{b:2,a:1}),false);assert.equal(filterDraftChanged({a:'private-account'},{a:''}),true);
-const {NAV_GROUPS,ROUTE_DEFS,navigationCategory}=load('frontend/client/src/routeConfig.ts');const paths=NAV_GROUPS.flatMap(g=>g.paths);assert.equal(new Set(paths).size,paths.length);assert.deepEqual([...paths].sort(),ROUTE_DEFS.map(r=>r.path).sort());assert.equal(navigationCategory('/orders/1/journey'),'Operations');assert.equal(navigationCategory('/router/rules'),'Connectivity & routing');
-const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
-function nav(role,collapsed=false){const {V2Sidebar}=load('frontend/client/src/v2/components/V2Sidebar.tsx',{'../../context/AuthContext':{useAuth:()=>({user:{role,email:'test@example.local'}})},'react-router-dom':{NavLink:({to,children})=>React.createElement('a',{href:to},children)}});return render(React.createElement(V2Sidebar,{mobileOpen:false,onNavigate(){},collapsed}));}
+const {filterDraftChanged}=load('frontend/src/lib/filterDraft.ts');assert.equal(filterDraftChanged({a:1,b:2},{b:2,a:1}),false);assert.equal(filterDraftChanged({a:'private-account'},{a:''}),true);
+const {NAV_GROUPS,ROUTE_DEFS,navigationCategory}=load('frontend/src/routeConfig.ts');const paths=NAV_GROUPS.flatMap(g=>g.paths);assert.equal(new Set(paths).size,paths.length);assert.deepEqual([...paths].sort(),ROUTE_DEFS.map(r=>r.path).sort());assert.equal(navigationCategory('/orders/1/journey'),'Operations');assert.equal(navigationCategory('/router/rules'),'Connectivity & routing');
+const React=require('../../frontend/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/node_modules/react-dom/server');
+function nav(role,collapsed=false){const {V2Sidebar}=load('frontend/src/v2/components/V2Sidebar.tsx',{'../../context/AuthContext':{useAuth:()=>({user:{role,email:'test@example.local'}})},'react-router-dom':{NavLink:({to,children})=>React.createElement('a',{href:to},children)}});return render(React.createElement(V2Sidebar,{mobileOpen:false,onNavigate(){},collapsed}));}
 const admin=nav('admin');for(const g of NAV_GROUPS)assert(admin.includes(g.label.replace(/&/g,'&amp;')));assert(admin.includes('EFG ET Portal'));assert(!nav('et_member').includes('href="/access-control"'));assert(!nav('brokerage_support').includes('href="/force-cancel"'));assert(nav('admin',true).includes('href="/orders"'));
 assert.equal(flowQuality(data).sourceGroups,3);
 console.log('Passed: complete-dataset analytic aggregation, identity disambiguation, currency/unknown-USD safeguards, matching-order scope, filter drafts and role-aware navigation preservation.');
-const {ProtectedRoute}=load('frontend/client/src/components/ProtectedRoute.tsx',{
+const {ProtectedRoute}=load('frontend/src/components/ProtectedRoute.tsx',{
  '../context/AuthContext':{useAuth:()=>({user:{role:'admin'},authMode:'loading'})},
  'react-router-dom':{useLocation:()=>({pathname:'/analysis'}),Navigate:()=>null},
  './LdapLogin':{LdapLogin:()=>null},'./AdminLogin':{AdminLogin:()=>null}

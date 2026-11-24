@@ -4,7 +4,7 @@ Application Support and trading operations · 9 October 2026
 
 ## What the portal does
 
-DMA Portal helps operators review orders, investigate rejections, monitor configured query results, check broker/frontend/client/security information and track team follow-ups. It is a support/reporting workspace. A clear card or an acknowledged alert is not proof that an order executed successfully: verify order status and execution evidence.
+DMA Portal helps operators review orders, investigate rejections, monitor configured query results, check broker/frontend/security information and track team follow-ups. It is a support/reporting workspace. A clear card or an acknowledged alert is not proof that an order executed successfully: verify order status and execution evidence.
 
 The current version has an ASP.NET Core entry point and retains a compatibility backend for several screens. Available data depends on the environment. Local demo data is synthetic; imported monitoring cards and live reporting require the configured company database. The repository does not contain your operational card or task history.
 
@@ -24,7 +24,7 @@ Default roles are Admin, ET Member and Brokerage Support. Admin can access all c
 |---|---|
 | Command Center | Review operational summaries and jump to relevant work |
 | DMA Orders | Find orders by combination of filters and review status/executions |
-| Clients & Account Codes | Search frontend/client/account information and review code coverage |
+| Clients & Account Codes | Search frontend/account information and review code coverage |
 | Team Tasks | Assign work, track status and schedule follow-ups |
 | Investigation | Pin evidence and prepare a handover brief |
 | DMA Trade Analysis | Review trading reports and available drill-downs |
@@ -114,7 +114,7 @@ Specific follow-up date/time uses your PC time as shown by the control. Follow-u
 
 ## Other workspaces
 
-Use Clients & Account Codes for available frontend/client/code searches; check market and broker scope before treating an empty result as a missing setup. Review masked NINs according to your permission. Trade Analysis and Performance reports should be interpreted using the displayed source, period and units. FIX Parser is an investigation aid: compare parsed tags and timestamps with the original gateway/exchange evidence. Broker, security and router screens provide related checks, subject to the configured data source.
+Use Clients & Account Codes for available frontend/code searches; check market and broker scope before treating an empty result as a missing setup. Review masked NINs according to your permission. Trade Analysis and Performance reports should be interpreted using the displayed source, period and units. FIX Parser is an investigation aid: compare parsed tags and timestamps with the original gateway/exchange evidence. Broker, security and router screens provide related checks, subject to the configured data source.
 
 ## Troubleshooting
 

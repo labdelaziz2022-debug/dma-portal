@@ -1,13 +1,13 @@
-const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs'),express=require('../../backend/server/node_modules/express'),{EventEmitter}=require('node:events');
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs'),express=require('../../backend/node_modules/express'),{EventEmitter}=require('node:events');
 (async()=>{
  const previous=process.env.SERVICE_MONITOR_ALLOWED_HOSTS;process.env.SERVICE_MONITOR_ALLOWED_HOSTS='';
  const shared=new Map();let networkCalls=0;
  const transport={request(options,callback){networkCalls++;assert.equal(options.rejectUnauthorized,true);assert.equal(options.headers.Authorization,undefined);const request=new EventEmitter();request.destroy=()=>request.emit('close');request.end=()=>process.nextTick(()=>{const response=new EventEmitter();response.statusCode=200;callback(response);response.emit('data',Buffer.from(JSON.stringify([{key:'Market',sender:'208',target:'ADX',isSessionTime:true,state:.5}])));response.emit('end');request.emit('close');});return request;}};
- const metrics=load('backend/server/src/lib/serviceMetrics.ts',{'dns/promises':{lookup:async()=>[{address:'10.2.3.4',family:4}]},https:transport},shared);
- const {ServiceMonitor}=load('backend/server/src/lib/serviceMonitor.ts',{},shared);
+ const metrics=load('backend/src/lib/serviceMetrics.ts',{'dns/promises':{lookup:async()=>[{address:'10.2.3.4',family:4}]},https:transport},shared);
+ const {ServiceMonitor}=load('backend/src/lib/serviceMonitor.ts',{},shared);
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'endpoint-approval-')),file=path.join(dir,'state.json');
  const monitor=new ServiceMonitor(file,metrics.fetchServiceMetric);
- const {serviceMonitorRouter}=load('backend/server/src/routes/serviceMonitor.ts',{'../lib/serviceMonitor':{getServiceMonitor:()=>monitor}},shared);
+ const {serviceMonitorRouter}=load('backend/src/routes/serviceMonitor.ts',{'../lib/serviceMonitor':{getServiceMonitor:()=>monitor}},shared);
  const app=express();app.use(express.json());app.use((req,_res,next)=>{if(req.headers.authorization)req.dmaUser={userId:req.headers['x-test-super']==='yes'?'local-superadmin':'ordinary-admin',isSuperAdmin:req.headers['x-test-super']==='yes',role:req.headers['x-role']??'admin',displayName:'Fixture',entitlements:{desks:['egypt'],canRevealNin:false}};next();});app.use('/api/screens',serviceMonitorRouter);app.use((e,_req,res,_next)=>res.status(e.status||500).json({error:e.message}));
  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
  const request=(suffix,body,superAdmin=false,auth=true)=>fetch(`http://127.0.0.1:${server.address().port}/api/screens/service-management${suffix}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(auth?{Authorization:'fixture'}:{}),'x-test-super':superAdmin?'yes':'no'},...(body?{body:JSON.stringify(body)}:{})});

@@ -5,10 +5,11 @@ RUN --mount=type=secret,id=proxy_ca build-with-ca.sh install-odbc.sh
 FROM base AS build
 WORKDIR /build
 RUN --mount=type=secret,id=proxy_ca build-with-ca.sh sh -c 'apt-get -o Acquire::https::CaInfo="${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}" update && apt-get -o Acquire::https::CaInfo="${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}" install -y --no-install-recommends python3 make g++ unixodbc-dev && rm -rf /var/lib/apt/lists/*'
-COPY server/package*.json ./
+COPY package*.json ./
 RUN --mount=type=secret,id=proxy_ca build-with-ca.sh npm ci
-COPY server/ ./
-RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --offline && chmod -R a+rX /build/dist /build/node_modules
+COPY tsconfig.json ./
+COPY src/ ./src/
+RUN npm run build:node && npm prune --omit=dev --ignore-scripts --no-audit --offline && chmod -R a+rX /build/dist /build/node_modules
 FROM base AS runtime
 WORKDIR /app
 COPY --from=build /build/dist ./dist

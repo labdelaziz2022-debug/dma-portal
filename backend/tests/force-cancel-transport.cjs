@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),{EventEmitter}=require('node:events')
  const oldAllowed=process.env.FORCE_CANCEL_ALLOWED_HOSTS,oldToken=process.env.FORCE_CANCEL_TOKEN_FIXTURE;
  delete process.env.FORCE_CANCEL_ALLOWED_HOSTS;process.env.FORCE_CANCEL_TOKEN_FIXTURE='fixture-credential-not-logged';
  const transport={request(config,callback){calls++;options=config;const req=new EventEmitter();req.destroy=()=>req.emit('close');req.end=bytes=>{requestBody=bytes.toString();process.nextTick(()=>{if(mode==='timeout')return;if(mode==='error'){req.emit('error',Error('sensitive transport diagnostics'));return;}const res=new EventEmitter();res.headers=mode==='encoded'?{'content-encoding':'gzip'}:{};res.statusCode=mode==='redirect'?302:mode==='error-status'?400:200;res.statusMessage=mode==='error-status'?'Bad Request':'OK';callback(res);res.emit('data',mode==='large'?Buffer.alloc(2*1024*1024+1):Buffer.from(mode==='error-status'?'bad request':'[{"orderID":1}]'));res.emit('end');req.emit('close');});};return req;}};
- const api=load('backend/server/src/lib/forceCancelTransport.ts',{'dns/promises':{lookup:async()=>addresses},http:transport,https:transport});
+ const api=load('backend/src/lib/forceCancelTransport.ts',{'dns/promises':{lookup:async()=>addresses},http:transport,https:transport});
  const endpoint={url:'https://cancel.internal/actions',tokenEnv:'FORCE_CANCEL_TOKEN_FIXTURE',revision:1};
  try{
   for(const url of ['http://127.0.0.1/actions','http://[::1]/actions','http://169.254.169.254/actions','http://2130706433/actions','https://user:pass@cancel.internal/actions','https://cancel.internal/actions?token=x','file:///tmp/a'])assert.throws(()=>api.validateCancelEndpoint({url,tokenEnv:''}));

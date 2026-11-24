@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  const sourceSets=[[{brokerCode:'ABC',securityIdentifierTypeId:8,marketIdentifierTypeId:4,hubId:9}],[{excludeSaudi:1}],[{marketId:1,marketCode:'EG'},{marketId:14,marketCode:'SA'}]];
  const request=()=>({input(name,_type,value){params[name]=value;return this},async query(query){queries.push(query);if(query.includes('SELECT DISTINCT Code AS brokerCode'))return{recordsets:sourceSets};if(fail)throw Object.assign(new Error('stale'),{number:50010});return{recordset:[{changed:1,inserted:2}]}}});
  const transaction={begin:async level=>assert.equal(typeof level,'number'),request,commit:async()=>committed++,rollback:async()=>rolledBack++};
- const repository=load('backend/server/src/db/routingRulesRepository.ts',{'./sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request,transaction:()=>transaction})}});
+ const repository=load('backend/src/db/routingRulesRepository.ts',{'./sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request,transaction:()=>transaction})}});
  const previousFlag=process.env.ROUTING_WRITES_ENABLED;delete process.env.ROUTING_WRITES_ENABLED;
  assert.equal(repository.routingWritesEnabled(),false);process.env.SQL_UPDATES_ENABLED='true';process.env.ROUTING_WRITES_ENABLED='false';assert.equal(repository.routingWritesEnabled(),false);process.env.ROUTING_WRITES_ENABLED='true';assert.equal(repository.routingWritesEnabled(),true);delete process.env.SQL_UPDATES_ENABLED;
  if(previousFlag===undefined)delete process.env.ROUTING_WRITES_ENABLED;else process.env.ROUTING_WRITES_ENABLED=previousFlag;
@@ -29,7 +29,7 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  await assert.rejects(repository.createRoutingRules({brokerId:102472,targetSystemId:3,marketIds:[1],expectedSource:{}}),e=>e.status===409);
  const created=await repository.createRoutingRules({brokerId:102472,targetSystemId:3,marketIds:[1,14],expectedSource});
  assert.equal(created.router,'BlpIn');assert.equal(created.inserted,2);assert.equal(params.Code0,'EG');assert.equal(params.Code1,undefined,'Saudi must be excluded');assert.ok(queries.at(-1).includes('NOT EXISTS'));assert.ok(queries.at(-1).includes('TargetSystemID<>@Target'));
- const {routingInstructions}=load('frontend/client/src/lib/routingInstructions.ts');
+ const {routingInstructions}=load('frontend/src/lib/routingInstructions.ts');
  assert.deepEqual(routingInstructions(2),[1]);
  for(const target of [1,3,4])assert.deepEqual(routingInstructions(target),[2,3]);
  await repository.createRoutingRules({brokerId:102472,targetSystemId:2,marketIds:[1,14],expectedSource});

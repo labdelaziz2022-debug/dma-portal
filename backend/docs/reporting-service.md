@@ -1,18 +1,21 @@
 # DMA Control — Operations Workspace API
 
-Node + TypeScript + Express API for the DMA Control portal. Production screens
-use bounded, read-only SQL Server queries with Windows Integrated Authentication.
-The database sees the Windows account that starts this API process.
+The Node reporting process runs inside the private backend pod on Linux OpenShift.
+It uses the pod's Kerberos identity for bounded, read-only SQL Server queries.
+See the [backend deployment guide](../README.md) for the image build, SQL listeners,
+and OpenShift configuration.
 
-## Run
+## Run locally
+
+Run these commands from `backend/`.
 
 ```bash
-npm install
-npm run db:check  # verify this Windows user's access to every reporting database
-npm run dev       # tsx watch, http://localhost:4000
+npm ci
+npm run db:check  # verify access to the configured reporting databases
+npm run dev:node  # run the Node reporting process with tsx watch
 ```
 
-Other scripts: `npm run build` (tsc → `dist/`), `npm start` (run built
+Other scripts: `npm run build:node` (tsc → `dist/`), `npm start` (run built
 output), `npm run typecheck`, `npm run lint`.
 
 The server listens on port **4000** by default (`PORT` env var to change) and
@@ -49,7 +52,7 @@ Every screen route reads from `src/db/index.ts`, which today re-exports the
 generators under `src/mockData/*`. Nothing outside that one facade file knows
 the data isn't real yet. Swapping in a real SQL Server reporting connection
 later means rewriting the exports in `src/db/index.ts` (and only that file) —
-see `src/db/README.md` for the connection-pool contract (max 10 connections,
+see [the SQL connection notes](../src/db/README.md) for the connection-pool contract (max 10 connections,
 5s connect timeout, 15s query timeout, read-only login, parameterized
 queries only) and the per-screen mapping back to the attached `.sql` files.
 
@@ -69,4 +72,4 @@ queries only) and the per-screen mapping back to the attached `.sql` files.
 - `GET|POST|PUT|DELETE /api/screens/access-control/client-list-groups[/:id]`
 
 Every screen GET returns the shared envelope (`{ data, lastUpdatedUtc,
-nextCursor, hasMore, appliedScope, warnings }`) described in SPEC.md.
+nextCursor, hasMore, appliedScope, warnings }`) described in the [API specification](API_SPEC.md).

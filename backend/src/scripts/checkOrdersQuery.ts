@@ -25,7 +25,7 @@ async function checkDependencies():Promise<void>{
       logOperationalError('orders_dependency_check_failed',error);
     }
   }
-  console.error('Compare orders_dependency_connection with the SSMS server/database. The four ET tables must be accessible through this connection using the portal Windows identity. Windows environment settings take precedence over server/.env; the Windows setup launcher also uses its saved SqlServer setting. No data was changed.');
+  console.error('Compare orders_dependency_connection with the SSMS server/database. The four ET tables must be accessible through this connection using the portal Windows identity. Windows environment settings take precedence over backend/.env; the Windows setup launcher also uses its saved SqlServer setting. No data was changed.');
 }
 async function main(): Promise<void> {
   try {

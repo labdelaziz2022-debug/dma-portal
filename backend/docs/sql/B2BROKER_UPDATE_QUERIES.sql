@@ -1,5 +1,5 @@
 /*
-  B2B broker write templates matching backend/server/src/db/b2brokerMaintenance.ts.
+  B2B broker write templates matching backend/src/db/b2brokerMaintenance.ts.
   Run against the DMA database. Bind every @parameter; do not concatenate values.
   The portal uses SERIALIZABLE transactions, lookup validation, revision checking,
   duplicate-key checking and requires exactly one affected row.

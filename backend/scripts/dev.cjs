@@ -12,9 +12,9 @@ const root=path.resolve(__dirname, '../..'),secret=crypto.randomBytes(48).toStri
 function launch(cmd,args,cwd,env={},administrator=false){const childEnv={...local,...env};if(!administrator){delete childEnv.Authentication__SuperAdmin__InitialPassword;delete childEnv.ConnectionStrings__Portal;}const child=spawn(cmd,args,{cwd,env:childEnv,stdio:'inherit',shell:process.platform==='win32'});children.push(child);child.on('exit',code=>{if(code)stop(code);});child.on('error',error=>{console.error(error.message);stop(1);});}
 let stopping=false;function stop(code=0){if(stopping)return;stopping=true;for(const child of children)child.kill();process.exitCode=code;}
 process.on('SIGINT',()=>stop());process.on('SIGTERM',()=>stop());
-launch('npm',['run','dev'],path.join(root,'backend/server'),{NODE_ENV:'development',PORT:'4001',HOST:'127.0.0.1',SESSION_SIGNING_SECRET:secret,GATEWAY_SIGNING_SECRET:secret,ORDERS_DATA_SOURCE:'mock',TRADE_ANALYSIS_DATA_SOURCE:'mock',STREAM_ANALYSIS_DATA_SOURCE:'mock',ATDL_DATA_SOURCE:'mock',...sqlEnv});
+launch('npm',['run','dev:node'],path.join(root,'backend'),{NODE_ENV:'development',PORT:'4001',HOST:'127.0.0.1',SESSION_SIGNING_SECRET:secret,GATEWAY_SIGNING_SECRET:secret,ORDERS_DATA_SOURCE:'mock',TRADE_ANALYSIS_DATA_SOURCE:'mock',STREAM_ANALYSIS_DATA_SOURCE:'mock',ATDL_DATA_SOURCE:'mock',...sqlEnv});
 launch('dotnet',['run','--project','backend/DmaPortal.Api','--no-launch-profile'],root,{ASPNETCORE_ENVIRONMENT:'Development',ASPNETCORE_URLS:'http://127.0.0.1:4000',Authentication__DemoSecret:secret,Legacy__Enabled:'true',Legacy__GatewaySecret:secret,Legacy__BaseUrl:'http://127.0.0.1:4001',Migration__NativeOrders:'false',...(sqlMode?{Authentication__Mode:'Local',Authentication__DemoEnabled:'false',Reporting__DataSource:'Demo'}:{})},true);
-launch('npm',shareMode?['run','dev','--','--host','0.0.0.0']:['run','dev'],path.join(root,'frontend/client'));
+launch('npm',shareMode?['run','dev','--','--host','0.0.0.0']:['run','dev'],path.join(root,'frontend'));
 if(shareMode){
  const urls=lanUrls(5173);
  console.log('\nEFG ET Portal LAN sharing is enabled.');

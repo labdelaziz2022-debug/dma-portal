@@ -20,15 +20,14 @@ deploy/*.release.json
 **/.env.*
 !**/.env.example
 !**/.env.*.example
-server/data/*
-!server/data/.gitkeep
+/data/*
+!/data/.gitkeep
 **/appsettings.Local.json
 *.user
 *.suo
 *.bak
 *.log
 *.zip
-/data/
 **/*.json.backups/
 **/*.json.*.tmp
 

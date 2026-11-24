@@ -11,7 +11,7 @@ let apiBase:string;
 let session:{token:string;user:{id:string;[key:string]:unknown}};
 const pendingRequests=new WeakMap<Page,{count:number}>();
 test.beforeAll(async()=>{
- fixture=fork(fileURLToPath(new URL('../../../backend/tests/helpers/browser-demo-server.cjs',import.meta.url)),[],{stdio:['ignore','ignore','inherit','ipc']});
+ fixture=fork(fileURLToPath(new URL('../../backend/tests/helpers/browser-demo-server.cjs',import.meta.url)),[],{stdio:['ignore','ignore','inherit','ipc']});
  apiBase=await new Promise<string>((resolve,reject)=>{
   fixture.once('message',(message:unknown)=>resolve((message as {url:string}).url));
   fixture.once('exit',code=>reject(Error(`Browser API fixture exited ${code}`)));

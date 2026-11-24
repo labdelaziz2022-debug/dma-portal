@@ -8,7 +8,7 @@ import {JsonFileStore} from '../lib/jsonFile';
 import {privateDataFile} from '../lib/jsonBackup';
 import {existsSync,readFileSync} from 'node:fs';
 
-// Screen key literals match client's ScreenKey exactly (client/src/api/types.ts) — including
+// Screen key literals match client's ScreenKey exactly (frontend/src/api/types.ts) — including
 // the kebab-case 'business-logic'/'access-control' spellings. Getting this wrong breaks the
 // Access control screen two ways: the matrix payload's keys wouldn't match what the client reads
 // (those two columns would render blank), and a PUT echoing the client's kebab-case keys back

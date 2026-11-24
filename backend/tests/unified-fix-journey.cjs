@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict'), load = require('./helpers/load-ts.cjs');
-const {buildUnifiedJourneys,sampleJourneyFiles,eventDescription} = load('frontend/client/src/lib/unifiedFixJourney.ts');
-const {parseFixText} = load('frontend/client/src/lib/fixParser.ts');
+const {buildUnifiedJourneys,sampleJourneyFiles,eventDescription} = load('frontend/src/lib/unifiedFixJourney.ts');
+const {parseFixText} = load('frontend/src/lib/fixParser.ts');
 const config = files => Object.fromEntries(files.map(f=>[f.fileName,{leg:f.fileName.includes('inbound')?'inbound':'market',utcOffsetMinutes:0}]));
 const sample=sampleJourneyFiles();
 let results=buildUnifiedJourneys(sample,config(sample),true);
@@ -46,7 +46,7 @@ const iso=parseFixText('inbound-iso.log','[2026-10-09T12:00:00.000+03:00] RECV 8
 assert.equal(iso.messages[0].direction,'IN');assert.equal(iso.messages[0].logTimeMs,Date.parse('2026-10-09T09:00:00Z'));
 const isoJourney=buildUnifiedJourneys([iso],{'inbound-iso.log':{leg:'inbound',utcOffsetMinutes:180}},true)[0];
 assert.equal(isoJourney.events[0].timestamp,iso.messages[0].logTimeMs); // explicit offset not applied twice
-const reference=load('backend/server/src/mockData/reference.ts');assert.equal(reference.marketCodeOf(9),'NASDAQ');assert.equal(reference.marketCodeOf(10),'OMAN');
-const enabled=load('backend/server/src/db/enabledMarketsRepository.ts');
+const reference=load('backend/src/mockData/reference.ts');assert.equal(reference.marketCodeOf(9),'NASDAQ');assert.equal(reference.marketCodeOf(10),'OMAN');
+const enabled=load('backend/src/db/enabledMarketsRepository.ts');
 assert.equal(enabled.filterRowsToEnabledDmaMarkets([{market:'OMAN'}],{ids:new Set([10]),codes:new Set(['oman'])}).length,1);
 console.log('Passed: two-leg latency, replace/cancel chains, reject handling, missing logs/timestamps, fill exclusion, ambiguous/reused IDs, explicit mappings, timezone offsets and market ID mappings.');

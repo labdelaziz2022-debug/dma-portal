@@ -1,6 +1,6 @@
 # Read-only SQL Server data sources
 
-The production reporting listener is configured through `server/.env`. Windows
+The production reporting listener is configured through `backend/.env`. Windows
 trusted authentication is used, so the Node process connects as the Windows
 identity running the API and no SQL password is stored in the project.
 
@@ -27,7 +27,7 @@ Current screen mapping:
 this folder issue parameterized, bounded `SELECT` queries only. Access Control
 changes remain in memory and never write to these databases.
 
-Monitoring card definitions are copied into `server/data/monitoring-state.json`
+Monitoring card definitions are copied into `backend/data/monitoring-state.json`
 only after an administrator explicitly imports them. Visibility, alert style,
 acknowledgement, mute state, and whitelist rules are stored in that local control
 file; the production `DMA` database is never updated. Imported query text is

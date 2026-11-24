@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {brokerConnectionGroups:group}=load('frontend/client/src/lib/brokerConnectionGroups.ts');
+const {brokerConnectionGroups:group}=load('frontend/src/lib/brokerConnectionGroups.ts');
 const connections=['A','B','C','D','E'].map((code,i)=>({code,b2bBrokerId:String(i)}));
 const identity=(code,broker,manager)=>({code,internationalBrokerId:broker,adviserId:manager,internationalBrokerName:'Broker',adviserName:'Manager'});
 const groups=group(connections,[identity('A',1,2),identity('B',1,2),identity('C',1,3),identity('D',1,2),identity('D',1,2)]);

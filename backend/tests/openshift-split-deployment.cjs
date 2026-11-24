@@ -35,10 +35,10 @@ rejects(frontend,frontendPreflight,items=>items.find(item=>item.metadata.name===
 rejects(backend,backendPreflight,items=>items.find(item=>item.kind==='NetworkPolicy').spec.ingress=[{}]);
 rejects(backend,backendPreflight,items=>items.find(item=>item.kind==='Deployment').spec.replicas=2);
 
-const nginx=fs.readFileSync('frontend/nginx.conf.template','utf8');
+const nginx=fs.readFileSync('frontend/deploy/nginx.conf.template','utf8');
 assert(nginx.includes('proxy_ssl_verify on'));
 assert(nginx.includes('proxy_set_header Host ${PORTAL_PUBLIC_HOST}'));
-assert(fs.readFileSync('backend/Dockerfile','utf8').includes('Portal__ServeFrontend=false'));
+assert(fs.readFileSync('backend/deploy/Dockerfile','utf8').includes('Portal__ServeFrontend=false'));
 
 for(const [name,renderer,inventory] of [['frontend',frontendRenderer,frontendExample],['backend',backendRenderer,backendExample]]){
  assert.deepEqual(JSON.parse(fs.readFileSync(`${name}/deploy/openshift.example.yaml`,'utf8')),renderer.build(inventory,false));

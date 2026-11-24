@@ -24,7 +24,7 @@
  *
  * "Today" vs "historical": the live query is always bounded to one business day. The portal's
  * historical view is a deliberate mock stand-in for pointing the same query at a separate
- * historical/archive database — see server/src/db/README.md and routes/performance.ts for the
+ * historical/archive database — see backend/src/db/README.md and routes/performance.ts for the
  * documented swap-in seam. `buildDay` below is reused for both: `todayFacts` is one day (today,
  * matching the sample's actual date/window), `historicalFacts` is many prior business days.
  */

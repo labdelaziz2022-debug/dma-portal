@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {moveTableColumn:move}=load('frontend/client/src/lib/tableColumnOrder.ts');
+const {moveTableColumn:move}=load('frontend/src/lib/tableColumnOrder.ts');
 const order=['screen','admin','et_member','brokerage_support'];
 assert.deepEqual(move(order,'brokerage_support',0),['brokerage_support','screen','admin','et_member']);
 assert.deepEqual(move(order,'screen',3),['admin','et_member','brokerage_support','screen']);

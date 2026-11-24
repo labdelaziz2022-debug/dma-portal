@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),crypto=require('node:crypto'),load=require('./helpers/load-ts.cjs');
 process.env.GATEWAY_SIGNING_SECRET='gateway-tests-only-abcdefghijklmnopqrstuvwxyz';
-const {verifyGatewayToken}=load('backend/server/src/middleware/auth.ts');
+const {verifyGatewayToken}=load('backend/src/middleware/auth.ts');
 function issue(p){const body=Buffer.from(JSON.stringify(p)).toString('base64url');return 'gateway_'+body+'.'+crypto.createHmac('sha256',process.env.GATEWAY_SIGNING_SECRET).update('gateway:'+body).digest('hex');}
 const p={aud:'dma-legacy',userId:'ad-alice',email:'alice@company.test',displayName:'Alice',role:'et_member',desks:['egypt'],canRevealNin:false,isSuperAdmin:false,issuedAtUtc:new Date().toISOString()};
 assert.equal(verifyGatewayToken(issue(p)).userId,'ad-alice');assert.deepEqual(verifyGatewayToken(issue(p)).entitlements.desks,['egypt']);

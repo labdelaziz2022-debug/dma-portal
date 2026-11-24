@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {marketPhase}=load('frontend/client/src/lib/marketSchedules.ts'),schedules=require('../../backend/DmaPortal.Api/Config/market-schedules.json');
+const {marketPhase}=load('frontend/src/lib/marketSchedules.ts'),schedules=require('../../backend/DmaPortal.Api/Config/market-schedules.json');
 const s=id=>structuredClone(schedules.find(s=>s.marketId===id));
 const phase=(id,time)=>marketPhase(s(id),Date.parse(time));
 assert.equal(phase(3,'2026-10-09T05:30:00Z').phase,'pre-open');
@@ -22,7 +22,7 @@ assert.equal(phase(1,'2026-10-29T12:00:00Z').nextAt,Date.parse('2026-11-01T07:30
 assert.equal(phase(1,'2026-04-23T13:00:00Z').nextAt,Date.parse('2026-04-26T06:30:00Z'));
 for(const schedule of schedules) assert.equal(marketPhase(schedule,Date.parse('2026-10-12T08:00:00Z')).phase,'open');
 console.log('Passed: eight schedules, precise boundaries, random windows, weekends, holiday ranges, special sessions and Cairo DST countdowns.');
-const {smallCountdown,phaseLabel}=load('frontend/client/src/lib/marketSchedules.ts');
+const {smallCountdown,phaseLabel}=load('frontend/src/lib/marketSchedules.ts');
 assert.equal(phase(3,'2026-10-09T05:59:59Z').nextPhase,'open');
 assert.equal(phase(3,'2026-10-09T10:59:59Z').nextPhase,'closed');
 assert.equal(marketPhase(holiday,Date.parse('2026-10-09T07:00:00Z')).nextPhase,'pre-open');

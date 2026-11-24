@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {forceCancelOptions,forceCancelScopeMatches}=load('frontend/client/src/lib/forceCancelFilters.ts');
+const {forceCancelOptions,forceCancelScopeMatches}=load('frontend/src/lib/forceCancelFilters.ts');
 const rows=[
  {hubId:1,hub:'H',brokerId:12,broker:'B',marketId:7,securityId:'101',bloomberg:'COMI EY',orderCount:2},
  {hubId:1,hub:'H',brokerId:12,broker:'B',marketId:7,securityId:'102',bloomberg:'EFIH EY',orderCount:3},
@@ -14,7 +14,7 @@ assert(!forceCancelOptions(rows,{...scope,securityId:'103'}).valid);
 assert(!forceCancelScopeMatches(scope,{...scope,securityId:'102'}));
 assert(forceCancelScopeMatches({...scope,securityId:undefined},{...scope,securityId:'all'}));
 let parameters={},query='';
-const repo=load('backend/server/src/db/forceCancelRepository.ts',{'./sqlServer':{ordersUseSqlServer:()=>true,ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request:()=>({input(k,_t,v){parameters[k]=v;return this},query:async q=>{query=q;return {recordset:[]}}})})}});
+const repo=load('backend/src/db/forceCancelRepository.ts',{'./sqlServer':{ordersUseSqlServer:()=>true,ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request:()=>({input(k,_t,v){parameters[k]=v;return this},query:async q=>{query=q;return {recordset:[]}}})})}});
 (async()=>{
  await repo.findForceCancelOrders(12,7,false,1,null,101);
  assert.equal(parameters.Security,101);assert(query.includes('(@Security IS NULL OR s.SecurityID=@Security)'));assert.equal(parameters.ExcludedBroker,40333);

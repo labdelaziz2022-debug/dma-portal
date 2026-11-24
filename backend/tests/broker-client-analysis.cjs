@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const express=require('../../backend/server/node_modules/express');
+const express=require('../../backend/node_modules/express');
 (async()=>{
  const raw=[{orderDate:'2026-10-21',broker:'JPMO',bloomberg:'COMI EY',direction:'Buy',nin:'100123',market:'EGX',currency:'EGP',dollarRate:50,system:'DMA',localAmount:5000,usdAmount:100,quantity:10},{orderDate:'2026-10-20',broker:'JPMO',bloomberg:'COMI EY',direction:'Sell',nin:'100123',market:'EGX',currency:'EGP',dollarRate:50,system:'DMA',localAmount:2000,usdAmount:40,quantity:4},{orderDate:'2026-10-21',broker:'MS',bloomberg:'EMAAR UH',direction:'Buy',nin:'200123',market:'DFM',currency:'AED',dollarRate:3.67,system:'DMA',localAmount:734,usdAmount:200,quantity:20}];
  const user={userId:'test',email:'test@example.test',role:'admin',entitlements:{desks:['egypt'],canRevealNin:false}};
- const logic=load('backend/server/src/lib/brokerClientAnalysis.ts');
+ const logic=load('backend/src/lib/brokerClientAnalysis.ts');
  const safe=logic.protectAnalysisRecords(raw,user,false);
  assert(!JSON.stringify(safe).includes('100123'));assert.equal(safe[0].nin,safe[2].nin);assert.notEqual(safe[0].clientKey,safe[2].clientKey);
  assert.notEqual(safe[0].clientKey,logic.protectAnalysisRecords(raw,{...user,userId:'other'},false)[0].clientKey);
@@ -13,7 +13,7 @@ const express=require('../../backend/server/node_modules/express');
  assert.equal(logic.analysisTotals([{...safe[0],usdAmount:null}]).grossUsd,null);
  assert(!JSON.stringify(logic.analysisExportRows(safe)).includes('clientKey'));assert(!JSON.stringify(logic.analysisExportRows(safe)).includes('ninMasked'));
  let bindings={},query,enabled=true,sqlRows=raw;
- const repo=load('backend/server/src/db/brokerClientAnalysisRepository.ts',{'./etBrokerGroups':{brokerCodesForGroup:async value=>value==='auto:ib:12'?['JPMO1','MS1']:[]},'./sqlServer':{tradeAnalysisUseSqlServer:()=>enabled,ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request:()=>({input(key,_type,value){bindings[key]=value;return this},async query(text){query=text;return {recordset:sqlRows}}})})}});
+ const repo=load('backend/src/db/brokerClientAnalysisRepository.ts',{'./etBrokerGroups':{brokerCodesForGroup:async value=>value==='auto:ib:12'?['JPMO1','MS1']:[]},'./sqlServer':{tradeAnalysisUseSqlServer:()=>enabled,ordersDatabase:()=> 'DMA',getSqlPool:async()=>({request:()=>({input(key,_type,value){bindings[key]=value;return this},async query(text){query=text;return {recordset:sqlRows}}})})}});
  const filters=repo.clientAnalysisFilters({fromDate:'2026-10-01',toDate:'2026-10-21',broker:"ABC'; DROP TABLE x;--",security:'A%_['});
  await repo.findClientAnalysisRecords(filters,false);assert.equal(bindings.broker,filters.broker);assert(!query.includes(filters.broker));assert(query.includes('[dbo].[VW_MIS_DMA_TradesAnalysis]'));assert(query.includes('TOP (50001)'));assert.equal(bindings.To,'2026-10-22');assert.equal(bindings.Security,'%A~%~_~[%');assert(query.includes("NOT LIKE '%SAUDI%'"));
  assert(query.includes('CONVERT(nvarchar(200),[NIN]) COLLATE DATABASE_DEFAULT'));
@@ -23,7 +23,7 @@ const express=require('../../backend/server/node_modules/express');
  const oldView=process.env.SQL_CLIENT_ANALYSIS_VIEW;process.env.SQL_CLIENT_ANALYSIS_VIEW='dbo.View; DROP TABLE x';assert.throws(()=>repo.clientAnalysisView(),/view name/);if(oldView===undefined)delete process.env.SQL_CLIENT_ANALYSIS_VIEW;else process.env.SQL_CLIENT_ANALYSIS_VIEW=oldView;
  sqlRows=Array(50001).fill(raw[0]);await assert.rejects(repo.findClientAnalysisRecords(filters,true),error=>error.status===422);sqlRows=raw;
  let calls=0;
- const routes=load('backend/server/src/routes/brokerClientAnalysis.ts',{'../db/brokerClientAnalysisRepository':{...repo,findClientAnalysisRecords:async()=>{calls++;return raw}},'../lib/cache':{cache:{getOrSet:(_key,_ttl,fn)=>fn()}}});
+ const routes=load('backend/src/routes/brokerClientAnalysis.ts',{'../db/brokerClientAnalysisRepository':{...repo,findClientAnalysisRecords:async()=>{calls++;return raw}},'../lib/cache':{cache:{getOrSet:(_key,_ttl,fn)=>fn()}}});
  const app=express();app.use((req,_res,next)=>{if(req.headers['x-auth'])req.dmaUser={...user,role:req.headers['x-role']||'admin',entitlements:{...user.entitlements,canRevealNin:req.headers['x-reveal']==='yes'}};next();});app.use('/api/screens',routes.brokerClientAnalysisRouter);app.use((error,_req,res,_next)=>res.status(error.status||500).json({error:error.message}));
  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.on('listening',resolve));
  try{
@@ -47,6 +47,6 @@ const express=require('../../backend/server/node_modules/express');
   assert.equal((await get('/export?scope=selected&ids=forged')).status,400);
   assert.equal((await get('?page=-1')).status,400);assert.equal((await get('?clientKey=forged')).status,404);
  }finally{await new Promise(resolve=>server.close(resolve));}
- const csv=load('frontend/client/src/lib/clientAnalysisExport.ts',{'./format':{downloadCsv(){}}}).analysisCsv([{nin:'=HYPERLINK("x")',broker:'B, C',quantity:10}],['nin','broker']);assert(csv.includes("'=HYPERLINK"));assert(csv.includes('B, C'));assert(!csv.includes('quantity'));
+ const csv=load('frontend/src/lib/clientAnalysisExport.ts',{'./format':{downloadCsv(){}}}).analysisCsv([{nin:'=HYPERLINK("x")',broker:'B, C',quantity:10}],['nin','broker']);assert(csv.includes("'=HYPERLINK"));assert(csv.includes('B, C'));assert(!csv.includes('quantity'));
  console.log('Passed: SQL view/filter binding, date and volume limits, complete grouped totals, separate currencies, masked NIN collision isolation, opaque client drill-down, permission-before-query, reveal authorization, selected/all exports and CSV safety.');
 })().catch(error=>{console.error(error);process.exitCode=1});

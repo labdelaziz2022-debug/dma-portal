@@ -1,17 +1,57 @@
 {
   "name": "dma-portal-backend",
+  "version": "1.0.0",
   "private": true,
+  "description": "DMA Portal backend API and SQL Server reporting service",
+  "main": "dist/index.js",
   "scripts": {
-    "build": "dotnet build DmaPortal.Api/DmaPortal.Api.csproj -c Release && npm run build --prefix server",
+    "db:check": "tsx src/scripts/checkDbAccess.ts",
+    "start": "node dist/index.js",
+    "lint": "eslint \"src/**/*.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:connect": "tsx src/scripts/checkSqlConnection.ts",
+    "db:orders": "tsx src/scripts/checkOrdersQuery.ts",
+    "dev:node": "tsx watch src/index.ts",
+    "build:node": "tsc -p tsconfig.json",
+    "build": "dotnet build DmaPortal.Api/DmaPortal.Api.csproj -c Release && npm run build:node",
     "dev": "node scripts/dev.cjs",
     "test:native": "dotnet run --project DmaPortal.Tests",
     "test:integration": "node tests/run.cjs",
-    "lint": "npm run lint --prefix server",
     "deploy:render": "node deploy/render.cjs",
     "deploy:preflight": "node deploy/preflight.cjs",
     "dev:share": "node scripts/dev.cjs --share",
     "dev:sql": "node scripts/dev.cjs --sql",
     "dev:ldap": "node scripts/ldap.cjs",
     "git:check": "node scripts/git-worktree.cjs"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0",
+    "msnodesqlv8": "^6.2.2",
+    "mssql": "^12.7.14"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.6",
+    "@types/mssql": "^12.3.0",
+    "@types/node": "^26.6.6",
+    "@typescript-eslint/eslint-plugin": "^8.72.1",
+    "@typescript-eslint/parser": "^8.72.1",
+    "eslint": "^10.14.0",
+    "globals": "^17.14.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  },
+  "overrides": {
+    "qs": "^6.16.0",
+    "minimatch": "^11.0.5"
   }
 }

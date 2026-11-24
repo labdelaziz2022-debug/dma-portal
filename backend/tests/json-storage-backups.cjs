@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs');
 (async()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'json-backups-'));
- const {writeJsonFile,readJsonFile,JsonFileStore}=load('backend/server/src/lib/jsonFile.ts');
- const {listJsonBackups,restoreJsonBackup,privateDataFile,pruneJsonBackups}=load('backend/server/src/lib/jsonBackup.ts');
+ const {writeJsonFile,readJsonFile,JsonFileStore}=load('backend/src/lib/jsonFile.ts');
+ const {listJsonBackups,restoreJsonBackup,privateDataFile,pruneJsonBackups}=load('backend/src/lib/jsonBackup.ts');
  const file=path.join(root,'settings.json');
  try{
   await writeJsonFile(file,JSON.stringify({version:1,n:0}));

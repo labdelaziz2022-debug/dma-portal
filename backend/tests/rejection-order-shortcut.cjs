@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict');
 const load = require('./helpers/load-ts.cjs');
-const React = require('../../frontend/client/node_modules/react');
-const { renderToStaticMarkup: render } = require('../../frontend/client/node_modules/react-dom/server');
-const { StaticRouter } = require('../../frontend/client/node_modules/react-router-dom');
-const { MonitoringCardTable } = load('frontend/client/src/components/MonitoringCardTable.tsx');
-const { rejectionFixSide, rejectionOrdersPath } = load('frontend/client/src/lib/rejectionOrders.ts');
+const React = require('../../frontend/node_modules/react');
+const { renderToStaticMarkup: render } = require('../../frontend/node_modules/react-dom/server');
+const { StaticRouter } = require('../../frontend/node_modules/react-router-dom');
+const { MonitoringCardTable } = load('frontend/src/components/MonitoringCardTable.tsx');
+const { rejectionFixSide, rejectionOrdersPath } = load('frontend/src/lib/rejectionOrders.ts');
 const row = { B2B: 'ABC', Bloomberg: 'FAB UH', Direction: 'Buy', Tag1: '00123' };
 const columns = Object.keys(row).map(key => ({ key, label: key, width: 100 }));
 const card = { title: 'Tag 58 Rejections', displayMode: 'rejection', rows: [row], columns: Object.keys(row) };

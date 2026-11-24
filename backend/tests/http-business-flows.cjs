@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('nod
 (async()=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'portal-http-tests-'));for(const [name,file] of [['TEAM_TASKS_FILE','tasks.json'],['USER_SETTINGS_FILE','settings.json'],['MONITORING_STATE_FILE','monitor.json']])process.env[name]=path.join(temp,file);
  const sqlType=()=>({});sqlType.MAX=-1;const sql={Int:sqlType,NVarChar:sqlType,VarChar:sqlType};
- const {createApp}=load('backend/server/src/app.ts',{'mssql/msnodesqlv8':sql,'../db/enabledMarketsRepository':{getEnabledDmaMarkets:async()=>({ids:new Set([1,2,3,4,5,6]),codes:new Set()})}});const app=createApp(),server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
+ const {createApp}=load('backend/src/app.ts',{'mssql/msnodesqlv8':sql,'../db/enabledMarketsRepository':{getEnabledDmaMarkets:async()=>({ids:new Set([1,2,3,4,5,6]),codes:new Set()})}});const app=createApp(),server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
  const base='http://127.0.0.1:'+server.address().port;let token;const request=async(p,body,method='GET',useToken=true)=>fetch(base+p,{method,headers:{...(useToken&&token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},body:body!==undefined?JSON.stringify(body):undefined});
  try{
  assert.equal((await request('/api/screens/tasks')).status,401);let res=await request('/api/auth/dev-login',{email:'admin@dma.local'},'POST');assert.equal(res.status,200);let login=await res.json();token=login.token;assert.equal(res.headers.get('x-powered-by'),null);assert.ok(res.headers.get('x-request-id'));assert.equal(res.headers.get('cache-control'),'no-store');

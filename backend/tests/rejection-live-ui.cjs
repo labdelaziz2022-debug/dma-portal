@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
-const context=fs.readFileSync('frontend/client/src/context/MonitoringAlertsContext.tsx','utf8');
-const card=fs.readFileSync('frontend/client/src/components/ApiRejectedOrdersCard.tsx','utf8');
-const bell=fs.readFileSync('frontend/client/src/components/AlertBell.tsx','utf8');
-const route=fs.readFileSync('backend/server/src/routes/portalApis.ts','utf8');
+const context=fs.readFileSync('frontend/src/context/MonitoringAlertsContext.tsx','utf8');
+const card=fs.readFileSync('frontend/src/components/ApiRejectedOrdersCard.tsx','utf8');
+const bell=fs.readFileSync('frontend/src/components/AlertBell.tsx','utf8');
+const route=fs.readFileSync('backend/src/routes/portalApis.ts','utf8');
 assert.match(context,/\[apiRefreshSeconds,setRefreshSeconds\]=useState\(3\)/);
 assert.match(context,/refetchInterval:hasAccess\?apiRefreshSeconds\*1000:false/);
 assert.match(context,/refetchIntervalInBackground:true/);

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {buildOrderLifecycle,orderJourneyRange,orderJourneyPath}=load('frontend/client/src/lib/orderLifecycle.ts');
+const {buildOrderLifecycle,orderJourneyRange,orderJourneyPath}=load('frontend/src/lib/orderLifecycle.ts');
 const order={orderId:'123',orderType:'Buy',quantity:100,price:10,b2bBroker:'BROKER',orderTime:'2026-11-13T09:00:00Z',orderStatus:'Cancelled',bloombergCode:'TEST EY'};
 const fill={executionId:'e1',fillNumber:1,operationNumber:'op1',lastShares:10,price:10,cumulativeQuantity:10,operationTime:'2026-11-13T09:00:02Z'};
 const message=(id,type,time,raw)=>({id,messageType:type,timestamp:time,fixMessage:raw,direction:'In',clOrdID:null,b2BBrokerCode:'BROKER'});

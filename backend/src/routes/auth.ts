@@ -18,7 +18,7 @@ authRouter.use(['/users','/dev-login'],(_req,_res,next)=>{
   next();
 });
 
-// Shape matches client's SessionUser exactly (client/src/api/types.ts):
+// Shape matches client's SessionUser exactly (frontend/src/api/types.ts):
 // { id, email, role, desks, canRevealNin }. displayName/full entitlements are kept in a
 // non-breaking extra field for API callers that want them, but the client destructures the
 // top-level fields directly, so those must be present exactly as named.

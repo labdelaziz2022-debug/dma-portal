@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  try{
   let query,bindings;
   const base={orderDate:'2026-10-31',broker:'ABC',currency:'USD',accessCode:'client',tradingCode:'account',market:'US',isin:'US123',codeType:4,orderCount:1,executionCount:2,quantity:10,localAmount:100};
-  const repo=load('backend/server/src/db/atdlAnalysisRepository.ts',{'./sqlServer':{getSqlPool:async()=>({request:()=>{bindings={};return{input(k,_t,v){bindings[k]=v;return this},async query(text){query=text;return{recordset:['Buy','Sell','Short sell'].map((direction,i)=>({...base,direction,quantity:[10,4,2][i]}))}}}}})}});
+  const repo=load('backend/src/db/atdlAnalysisRepository.ts',{'./sqlServer':{getSqlPool:async()=>({request:()=>{bindings={};return{input(k,_t,v){bindings[k]=v;return this},async query(text){query=text;return{recordset:['Buy','Sell','Short sell'].map((direction,i)=>({...base,direction,quantity:[10,4,2][i]}))}}}}})}});
   assert.equal(repo.atdlDirectionSource().column,'OrderSideID');assert.equal(repo.atdlDirectionSource().native,true);
   const filters=repo.atdlFilters({fromDate:'2026-10-31',toDate:'2026-10-31'}),rows=await repo.findAtdlRecords({...filters,side:'Short sell'});
   assert.deepEqual(rows.map(r=>r.direction),['Buy','Sell','Short sell']);
@@ -16,7 +16,7 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
   assert.equal(repo.atdlReportingDay(new Date('2026-10-31T22:30:00Z')),'2026-11-01');assert.equal(repo.atdlReportingDay(new Date('2026-10-31T21:30:00Z')),'2026-10-31');
   const defaults=repo.atdlFilters({});assert.equal(defaults.fromDate,repo.atdlReportingDay());assert.equal(defaults.toDate,defaults.fromDate);
   assert.throws(()=>repo.atdlFilters({...filters,side:'DELETE'}));
-  const lib=load('backend/server/src/lib/atdlAnalysis.ts'),user={userId:'admin',role:'admin',entitlements:{desks:['saudi'],canRevealNin:true}};
+  const lib=load('backend/src/lib/atdlAnalysis.ts'),user={userId:'admin',role:'admin',entitlements:{desks:['saudi'],canRevealNin:true}};
   const safe=lib.enrichAtdlRecords(rows,null,false,user,false,{}).rows,totals=lib.atdlTotals(safe);
   assert.equal(totals.quantity,16);assert.equal(totals.buyQuantity,10);assert.equal(totals.sellQuantity,4);assert.equal(totals.shortSellQuantity,2);assert.equal(totals.netQuantity,4);assert.equal(totals.unknownDirectionGroups,0);
   assert.equal(lib.groupAtdlRows(safe,'details')[2].shortSellQuantity,2);assert.equal(lib.groupAtdlRows(safe,'details')[2].sellQuantity,0);assert.equal(lib.groupAtdlRows(safe,'details')[2].netQuantity,-2);

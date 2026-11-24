@@ -82,7 +82,7 @@ interface BaseRow {
   quantity: number;
 }
 
-// Query param names match client's AnalysisQueryParams (client/src/api/types.ts) exactly —
+// Query param names match client's AnalysisQueryParams (frontend/src/api/types.ts) exactly —
 // the client sends fromDate/toDate/rawCode/side/securitySearch/ibOrClientList/fundManager.
 interface AnalysisFilters {
   source?: unknown;
@@ -223,7 +223,7 @@ function round2(n: number): number {
 }
 
 /**
- * Shapes match client/src/api/types.ts exactly: AnalysisOverview, TurnoverMatrixRow[],
+ * Shapes match frontend/src/api/types.ts exactly: AnalysisOverview, TurnoverMatrixRow[],
  * TopSecurityRow[]. The underlying grouping still mirrors 03-dma-trade-analysis.sql's result
  * sets (2-9) — `broker` here is the normalized label (JPMO/MS/GS/...), which IS the collapsed
  * client-list identity per the business rules ("many B2Broker codes -> one client list"), so

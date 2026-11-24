@@ -26,11 +26,11 @@ async function main(){
     Authentication__Windows__AllowedDomains__0:local.Authentication__Ldap__Domain,Legacy__Enabled:'true',Legacy__GatewaySecret:secret,Legacy__BaseUrl:'http://127.0.0.1:4001',Migration__NativeOrders:'false',Reporting__DataSource:'Demo'},true);
   await checked('dotnet',['build','backend/DmaPortal.Api','-c','Release'],root,apiEnv);if(stopping)return;
   await checked('dotnet',['run','--project','backend/DmaPortal.Api','-c','Release','--no-build','--no-launch-profile','--','--check-local-setup'],root,apiEnv);if(stopping)return;
-  if(sqlMode){await checked('npm',['run','db:connect'],path.join(root,'backend/server'),envFor({...sql}));if(stopping)return;await checked('npm',['run','db:orders'],path.join(root,'backend/server'),envFor({...sql}));if(stopping)return;}
-  await checked('npm',['run','build','--prefix','client'],root,envFor({VITE_API_BASE_URL:''}));if(stopping)return;
+  if(sqlMode){await checked('npm',['run','db:connect'],path.join(root,'backend'),envFor({...sql}));if(stopping)return;await checked('npm',['run','db:orders'],path.join(root,'backend'),envFor({...sql}));if(stopping)return;}
+  await checked('npm',['run','build','--prefix','frontend'],root,envFor({VITE_API_BASE_URL:''}));if(stopping)return;
   await fs.mkdir(path.join(root,'backend/DmaPortal.Api/wwwroot'),{recursive:true});
-  await fs.cp(path.join(root,'frontend/client/dist'),path.join(root,'backend/DmaPortal.Api/wwwroot'),{recursive:true,force:true});
-  const node=spawnTask('npm',['run','dev'],path.join(root,'backend/server'),envFor({NODE_ENV:'development',PORT:'4001',HOST:'127.0.0.1',SESSION_SIGNING_SECRET:secret,GATEWAY_SIGNING_SECRET:secret,...sql}));
+  await fs.cp(path.join(root,'frontend/dist'),path.join(root,'backend/DmaPortal.Api/wwwroot'),{recursive:true,force:true});
+  const node=spawnTask('npm',['run','dev:node'],path.join(root,'backend'),envFor({NODE_ENV:'development',PORT:'4001',HOST:'127.0.0.1',SESSION_SIGNING_SECRET:secret,GATEWAY_SIGNING_SECRET:secret,...sql}));
   const api=spawnTask('dotnet',['run','--project','backend/DmaPortal.Api','-c','Release','--no-build','--no-launch-profile'],root,apiEnv);
   for(const p of [node,api]){p.on('error',e=>{console.error(e.message);stop(1);});p.on('exit',code=>stop(code??1));}
   console.log('Open https://localhost:7443 after the API reports it is listening.');

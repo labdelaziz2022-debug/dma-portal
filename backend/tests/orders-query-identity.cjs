@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {queryKeys}=load('frontend/client/src/api/queryKeys.ts');
+const {queryKeys}=load('frontend/src/api/queryKeys.ts');
 
 const params={source:'today',page:1,pageSize:100,b2bBrokerSearch:'UX-908A4E7C'};
 assert.notDeepEqual(queryKeys.orders(params,'operator-a'),queryKeys.orders(params,'operator-b'));

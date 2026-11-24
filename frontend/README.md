@@ -2,6 +2,8 @@
 
 This folder builds and deploys the V2 React interface as its own Linux OpenShift workload. Nginx serves the public HTTPS Route and forwards `/api/*` and `/health/*` to the private backend Service.
 
+The React source is in `src/`. The image build, proxy configuration, runtime settings and OpenShift files are all in `deploy/`.
+
 ## Configuration
 
 | File | Purpose |
@@ -9,7 +11,7 @@ This folder builds and deploys the V2 React interface as its own Linux OpenShift
 | [deploy/app.config.json](deploy/app.config.json) | Public browser settings. Keep `apiBaseUrl` empty for same-origin requests. Set `requestTimeoutMs` to a positive value up to 310,000 ms. |
 | [deploy/inventory.example.json](deploy/inventory.example.json) | OpenShift namespace, public hostname, immutable frontend image digest and replica count. |
 | [deploy/openshift.example.yaml](deploy/openshift.example.yaml) | Rendered example for review. It uses placeholder hosts and image digests. |
-| [nginx.conf.template](nginx.conf.template) | HTTPS SPA hosting and verified HTTPS proxy to `dma-portal-backend:8443`. |
+| [deploy/nginx.conf.template](deploy/nginx.conf.template) | HTTPS SPA hosting and verified HTTPS proxy to `dma-portal-backend:8443`. |
 
 Use the same namespace and public hostname in both service inventories. The frontend needs `dma-portal-registry` for image pulls, `dma-portal-tls` for the portal certificate and key, and `dma-portal-ca-bundle` for the public CA chain that validates the backend certificate. Provision these separately in OpenShift. SQL, AD and signing credentials belong in backend Secrets.
 
@@ -18,7 +20,7 @@ Use the same namespace and public hostname in both service inventories. The fron
 Run from this folder, or from the root of the extracted frontend package.
 
 ```sh
-docker build --platform linux/amd64 -t YOUR_REGISTRY/dma-portal-frontend:RELEASE .
+docker build --platform linux/amd64 -f deploy/Dockerfile -t YOUR_REGISTRY/dma-portal-frontend:RELEASE .
 docker push YOUR_REGISTRY/dma-portal-frontend:RELEASE
 cp deploy/inventory.example.json /protected/frontend.inventory.json
 ```
@@ -33,7 +35,7 @@ oc apply -f /protected/frontend.release.json
 oc -n YOUR_NAMESPACE rollout status deployment/dma-portal-frontend
 ```
 
-Check the public Route, `/app.config.json` and `/health/ready`. The last endpoint verifies the HTTPS path to the backend. To update public settings, edit `app.config.json` and render the manifest again. Its checksum triggers a frontend rollout using the same image.
+Check the public Route, `/app.config.json` and `/health/ready`. The last endpoint verifies the HTTPS path to the backend. To update public settings, edit `deploy/app.config.json` and render the manifest again. Its checksum triggers a frontend rollout using the same image.
 
 Use `BUILD_NODE_IMAGE` and `FRONTEND_RUNTIME_IMAGE` build arguments for approved registry mirrors. Supply a build proxy CA with `--secret id=proxy_ca,src=/protected/build-ca.pem` when required. Run the portable frontend checks with `sh scripts/check.sh` after installing Playwright Chromium. Run `sh scripts/lighthouse-check.sh` with Lighthouse CI installed to check the built browser bundle. Run the container smoke test with `python3 scripts/test-container.py IMAGE`.
 

@@ -5,7 +5,7 @@ const load = require('./helpers/load-ts.cjs');
  process.env.SQL_CURRENCY_RATES_VIEW = '[TEST-LINK].[Rates-Db].dbo.LatestRates';
  let query, bindings = {}, records = [{rawB2BrokerCode:'JPMO1', b2bBrokerId:1, securityId:2, marketId:1, direction:'Buy', bloomberg:'TEST EY', currencyCode:'EGP', dollarRate:50, rateCount:1, quantity:100, totalAmountLocalCurrency:5000, totalAmountUSD:123.45}];
  const request = {input(key, type, value){bindings[key]=value;return this;}, async query(sql){query=sql;return {recordset:records};}};
- const {findTradeAnalysisRows} = load('backend/server/src/db/analysisRepository.ts', {
+ const {findTradeAnalysisRows} = load('backend/src/db/analysisRepository.ts', {
   './sqlServer':{getSqlPool:async()=>({request:()=>request}), ordersDatabase:()=> 'DMA', tradeAnalysisDatabase:s=>s==='historical'?'Arch_dma':'DMA'}
  });
  try {

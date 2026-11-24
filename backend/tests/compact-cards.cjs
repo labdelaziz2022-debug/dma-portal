@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
-const {compactDefaults}=load('frontend/client/src/components/CompactCardResults.tsx');
+const React=require('../../frontend/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/node_modules/react-dom/server');
+const {compactDefaults}=load('frontend/src/components/CompactCardResults.tsx');
 assert.deepEqual(compactDefaults(['__age','Market','ClientCode','Bloomberg Code','Tag58','Side'],true),['__age','ClientCode','Bloomberg Code','Tag58']);
 assert.deepEqual(compactDefaults(['Market','ClientCode','OrderID','Side','Account'],false),['Market','ClientCode','OrderID','Side']);
 assert.deepEqual(compactDefaults(['__age','Reason'],true),['__age','Reason']);
-const {MonitoringCardTable}=load('frontend/client/src/components/MonitoringCardTable.tsx');
+const {MonitoringCardTable}=load('frontend/src/components/MonitoringCardTable.tsx');
 const row={ClientCode:'ABC',Bloomberg:'COMI EY',Rejection:'Outside price limit'};
 const card={title:'Tag 58 Rejections',displayMode:'rejection',rows:[row],columns:Object.keys(row),rowFirstSeenAtUtc:[new Date().toISOString()]};
 const columns=['__age',...card.columns].map(key=>({key,label:key==='__age'?'Age':key,width:180}));

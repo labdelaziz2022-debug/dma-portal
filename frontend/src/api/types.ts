@@ -621,9 +621,9 @@ export interface NinReportRow {
 // Mirrors the production query the user supplied directly (2026-09): one bounded business
 // day (`@myTime = CAST(GETDATE() AS DATE)`) against DMAServicesMessages, returning five result
 // sets, plus a HubServiceCode-grouped round-trip breakdown and one combined "global" summary row
-// computed the same way (see server/src/routes/performance.ts). "Today" reads the live day;
+// computed the same way (see backend/src/routes/performance.ts). "Today" reads the live day;
 // "Historical" is this portal's stand-in for pointing the SAME query at a separate
-// historical/archive database (see server/src/db/README.md).
+// historical/archive database (see backend/src/db/README.md).
 
 export type PerformanceSource = "today" | "historical";
 

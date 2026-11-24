@@ -12,7 +12,7 @@ SQL_ATDL_DATABASE=PostTrade
 # Optional SQL_ATDL_PORT=1433
 ```
 
-The retained Windows backend uses its existing Windows-integrated SQL authentication, ODBC driver and encryption/certificate policy. Its service identity needs SELECT permission on `pti.Orders` and `pti.Executions` on this host. ATDL pools are distinct by server/port/database and do not replace the existing DMA/reference connection. No SQL password, browser SQL access, PostTrade linked server or new PostTrade table is introduced.
+The Linux OpenShift reporting process uses Kerberos and ODBC with encrypted SQL connections and certificate validation. Set `atdlServer` and `atdlPort` in the backend deployment inventory. The service principal needs SELECT permission on `pti.Orders` and `pti.Executions`. ATDL pools are distinct by server, port, and database and have their own connection settings.
 
 The supplied query is retained as the reporting basis: join executions by OrderID, group by order date/broker/currency/access/trading/market/source security code/type, and calculate `SUM(LastShares * execution Price)`. The query additionally returns `COUNT_BIG(DISTINCT OrderID)`, execution-row count and executed quantity. Date predicates use a half-open range. Counts describe executed orders and source execution rows, not all submitted orders or verified trade tickets. Correction/bust semantics remain those of the supplied query; reconcile these and numeric precision on the live schema.
 
@@ -39,9 +39,9 @@ The supplied query is retained as the reporting basis: join executions by OrderI
 
 ## Verification and deployment
 
-Regression tests exercise date/option validation, supplied backend/server/database, parameterization, aggregation, mapping ambiguity, missing/stale rates, full-match totals, scope, masking, sorting/pagination and complete/selected exports. Browser tests use the real reporting route with mocked SQL to verify six views, filters, downloads, account reveal/remasking, persistent empty search and responsive layouts.
+Regression tests exercise date/option validation, supplied backend/database, parameterization, aggregation, mapping ambiguity, missing/stale rates, full-match totals, scope, masking, sorting/pagination and complete/selected exports. Browser tests use the real reporting route with mocked SQL to verify six views, filters, downloads, account reveal/remasking, persistent empty search and responsive layouts.
 
-Live Windows SQL access, source schema/count reconciliation and production performance have not been exercised from this workspace. Deploy both the updated backend and built client through the existing production process. The production deployment target/access is still not configured in this environment; no live deployment is claimed.
+Follow the [backend OpenShift guide](../README.md) for deployment. In staging, verify PostTrade connectivity, reconcile the source schema and row counts, and check report performance.
 
 ## Analysis workspace usability update
 

@@ -56,4 +56,7 @@ certificates/
 *.inventory.local.json
 *.release.json
 
-client/test-results/
+dist-ssr/
+*.local
+npm-debug.log*
+.DS_Store

@@ -3,7 +3,7 @@
   ===========================================================
 
   Why: the "codes" and "reverse client" searches in
-  backend/server/src/db/accountCodesRepository.ts (searchAccountCodes) both join against
+  backend/src/db/accountCodesRepository.ts (searchAccountCodes) both join against
   dma.AccountCodes with no index that matches the join columns, so SQL Server falls
   back to scanning the whole table for every search — this is the single biggest
   reason the Account Codes screen feels slow, especially with a large pasted code

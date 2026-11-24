@@ -2,6 +2,8 @@
 
 This folder builds and deploys the private Linux OpenShift backend. The .NET 10 API, Node reporting process and Kerberos ticket refresher share one pod. The Node listener stays on `127.0.0.1:4001`; the frontend reaches the API on `dma-portal-backend:8443`. The backend uses one replica and a private PVC for application state.
 
+Reporting source is in `src/`, and the .NET API project is in `DmaPortal.Api/`. Both image builds and the private OpenShift deployment files are in `deploy/`.
+
 ## Configuration
 
 | File | Purpose |
@@ -27,8 +29,8 @@ Apply the approved [reporting views](docs/sql/PORTAL_REPORTING_VIEWS.sql) and ve
 Run from this folder, or from the root of the extracted backend package.
 
 ```sh
-docker build --platform linux/amd64 -t YOUR_REGISTRY/dma-portal-backend:RELEASE .
-docker build --platform linux/amd64 -f Dockerfile.compat -t YOUR_REGISTRY/dma-portal-compat:RELEASE .
+docker build --platform linux/amd64 -f deploy/Dockerfile -t YOUR_REGISTRY/dma-portal-backend:RELEASE .
+docker build --platform linux/amd64 -f deploy/Dockerfile.compat -t YOUR_REGISTRY/dma-portal-compat:RELEASE .
 docker push YOUR_REGISTRY/dma-portal-backend:RELEASE
 docker push YOUR_REGISTRY/dma-portal-compat:RELEASE
 cp deploy/inventory.example.json /protected/backend.inventory.json

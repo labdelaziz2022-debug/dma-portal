@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {parseFixText}=load('frontend/client/src/lib/fixParser.ts'),{sumLastShares}=load('frontend/client/src/lib/fixMessageTotals.ts');
+const {parseFixText}=load('frontend/src/lib/fixParser.ts'),{sumLastShares}=load('frontend/src/lib/fixMessageTotals.ts');
 const messages=parseFixText('fills.log',Array.from({length:151},(_,i)=>`8=FIX.4.2|35=8|49=A|56=B|115=${i<120?'CLIENT-A':'CLIENT-B'}|32=${i<120?'10':'0.1'}|10=000|`).join('\n')).messages;
 const a=messages.filter(message=>/115=CLIENT-A\|/.test(message.raw));
 assert.equal(a.length,120);assert.equal(sumLastShares(a).total,'1200');assert.equal(sumLastShares(a.slice(0,100)).total,'1000');

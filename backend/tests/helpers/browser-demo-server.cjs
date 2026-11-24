@@ -9,7 +9,7 @@ process.env.NODE_ENV='test';
 process.env.ROUTING_WRITES_ENABLED='false';
 process.env.FORCE_CANCEL_POST_ENABLED='false';
 const sqlType=()=>({});sqlType.MAX=-1;
-const {createApp}=load('backend/server/src/app.ts',{
+const {createApp}=load('backend/src/app.ts',{
  'mssql/msnodesqlv8':{Int:sqlType,NVarChar:sqlType,VarChar:sqlType},
  '../db/enabledMarketsRepository':{getEnabledDmaMarkets:async()=>({ids:new Set([1,2,3,4,5,6]),codes:new Set()})},
  '../lib/portalReadTransport':{requestPortalReadApi:async()=>{throw Error('Outbound APIs are disabled in the browser fixture.');}},

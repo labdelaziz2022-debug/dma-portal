@@ -1,10 +1,10 @@
-const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
+const assert=require('node:assert/strict'),express=require('../../backend/node_modules/express'),load=require('./helpers/load-ts.cjs');
 (async()=>{
- const repo=load('backend/server/src/db/atdlAnalysisRepository.ts');
+ const repo=load('backend/src/db/atdlAnalysisRepository.ts');
  const filters=repo.atdlFilters({fromDate:'2026-10-21',toDate:'2026-10-22'});
  assert.throws(()=>repo.atdlFilters({fromDate:'2026-02-30'}));assert.throws(()=>repo.atdlFilters({mapping:'invalid'}));assert.throws(()=>repo.atdlFilters({broker:['ABC']}));assert.throws(()=>repo.atdlFilters({fromDate:'2025-01-01',toDate:'2026-10-21'}));assert.throws(()=>repo.atdlFilters({...filters,minUsd:'2',maxUsd:'1'}));
  const calls=[];
- const repository=load('backend/server/src/db/atdlAnalysisRepository.ts',{'./etBrokerGroups':{brokerCodesForGroup:async()=>[]},
+ const repository=load('backend/src/db/atdlAnalysisRepository.ts',{'./etBrokerGroups':{brokerCodesForGroup:async()=>[]},
   './sqlServer':{getSqlPool:async(database,host,port)=>{
    assert.equal(database,'PostTrade');assert.equal(host,'EFGHorizonDB-AG.uae.efg-Hermes.local');assert.equal(port,null);
    const params={};
@@ -21,7 +21,7 @@ const assert=require('node:assert/strict'),express=require('../../backend/server
  assert(calls[0].sql.includes('COUNT_BIG(DISTINCT o.OrderID)'));assert(calls[0].sql.includes('o.OrderDateTime >= CONVERT(date,@From,23)'));assert(calls[0].sql.includes('SUM(e.LastShares * e.Price)'));assert(!calls[0].sql.includes('DROP TABLE'));assert.equal(calls[0].params.broker,"ABC';DROP TABLE x--");assert.equal(calls[0].params.To,'2026-10-23');
  const refs={version:1,fetchedAtUtc:'2026-10-22T09:00:00Z',rateBasis:'latest',rates:[{currency:'EGP',dollarRate:50}],securities:[{securityId:'1',marketId:'1',isin:'EG0001',bloomberg:'COMI EY'},{securityId:'2',marketId:'3',isin:'DUAL',bloomberg:'A UH'},{securityId:'3',marketId:'4',isin:'DUAL',bloomberg:'A DU'}]};
  const user={userId:'admin',role:'admin',entitlements:{desks:['egypt','saudi'],canRevealNin:true}};
- const lib=load('backend/server/src/lib/atdlAnalysis.ts');
+ const lib=load('backend/src/lib/atdlAnalysis.ts');
  const records=[base,{...base,isin:'DUAL',market:'UAE'},{...base,isin:'UNKNOWN',currency:'XXX',market:'UNKNOWN'}];
  const enriched=lib.enrichAtdlRecords(records,refs,false,user,false,{}).rows;
  assert.equal(enriched[0].bloomberg,'COMI EY');assert.equal(enriched[0].usdAmount,10);assert.equal(enriched[0].accessCode,'xxxxx123');assert.equal(enriched[1].mapping,'ambiguous');assert.equal(enriched[2].mapping,'missing');assert.equal(enriched[2].usdAmount,null);
@@ -39,7 +39,7 @@ const assert=require('node:assert/strict'),express=require('../../backend/server
  process.env.ATDL_MARKET_MAP='{"EG":1,"SA":14}';
  const recordsForHttp=Array.from({length:63},(_,i)=>({...base,orderDate:'2026-10-21',broker:i<60?'ABC':'ZZZ',direction:['Buy','Sell','Short sell'][i%3],quantity:i+1,localAmount:500+i,accessCode:String(100123+i)}));
  let queries=0;
- const routes=load('backend/server/src/routes/atdlAnalysis.ts',{
+ const routes=load('backend/src/routes/atdlAnalysis.ts',{
   '../db/etClientNames':{loadAccountPairClientNames:async()=>new Map()},
   '../db/atdlAnalysisRepository':{atdlFilters:repo.atdlFilters,findAtdlRecords:async f=>{queries++;return recordsForHttp.filter(r=>!f.broker||r.broker===f.broker)}},
   '../lib/atdlReferenceScheduler':{getAtdlReferenceCache:()=>({read:async()=>({snapshot:refs,stale:false,error:null})})},

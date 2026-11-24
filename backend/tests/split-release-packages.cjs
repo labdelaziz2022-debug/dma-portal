@@ -5,7 +5,7 @@ const base=fs.mkdtempSync(path.join(os.tmpdir(),'dma-service-package-'));
 try{
  const names=['frontend','backend'];
  const tracked=names.flatMap(service=>[
-  'README.md','Dockerfile','deploy/render.cjs','deploy/preflight.cjs','deploy/inventory.example.json',
+  'README.md','deploy/Dockerfile','deploy/render.cjs','deploy/preflight.cjs','deploy/inventory.example.json',
   service==='frontend'?'deploy/app.config.json':'deploy/appsettings.Openshift.json'
  ].map(file=>service+'/'+file));
  for(const file of tracked){

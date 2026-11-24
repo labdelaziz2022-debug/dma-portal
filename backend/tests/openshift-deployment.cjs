@@ -11,7 +11,7 @@ assert(!JSON.stringify(manifest).includes('hostNetwork'));assert(!JSON.stringify
 assert.throws(()=>build({...config,egress:[{cidr:'0.0.0.0/0',ports:[{protocol:'TCP',port:443}]}]}),/Egress/);
 assert.throws(()=>build({...config,reporting:{SQL_UPDATES_ENABLED:'true'}}),/Unsupported/);
 const unsafe=structuredClone(manifest);unsafe.items.find(item=>item.kind==='Deployment').spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation=true;assert.throws(()=>inspect(unsafe),/restricted/);
-const {assertIntegratedAuth}=load('backend/server/src/db/integratedAuthPolicy.ts');
+const {assertIntegratedAuth}=load('backend/src/db/integratedAuthPolicy.ts');
 assert.doesNotThrow(()=>assertIntegratedAuth({SQL_AUTH_MODE:'windows',SQL_TRUSTED_CONNECTION:'true'},'win32'));
 assert.doesNotThrow(()=>assertIntegratedAuth({SQL_AUTH_MODE:'kerberos',SQL_TRUSTED_CONNECTION:'true',KRB5_CONFIG:'/etc/krb5.conf',KRB5CCNAME:'FILE:/var/run/krb5/ccache'},'linux'));
 assert.throws(()=>assertIntegratedAuth({SQL_AUTH_MODE:'windows'},'linux'));

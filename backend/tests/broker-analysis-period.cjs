@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {brokerReportingDay,brokerPeriodDates}=load('frontend/client/src/lib/brokerAnalysisPeriod.ts');
+const {brokerReportingDay,brokerPeriodDates}=load('frontend/src/lib/brokerAnalysisPeriod.ts');
 const now=new Date('2026-10-25T23:30:00Z');
 assert.equal(brokerReportingDay(now),'2026-10-26');
 assert.deepEqual(brokerPeriodDates('today',now),{fromDate:'2026-10-26',toDate:'2026-10-26'});
 assert.deepEqual(brokerPeriodDates('historical',now),{fromDate:'2026-10-19',toDate:'2026-10-25'});
-const {clientAnalysisFilters}=load('backend/server/src/db/brokerClientAnalysisRepository.ts');
+const {clientAnalysisFilters}=load('backend/src/db/brokerClientAnalysisRepository.ts');
 const today=brokerReportingDay();
 assert.deepEqual([clientAnalysisFilters({source:'today',fromDate:'2020-01-01',toDate:'2020-12-31'}).fromDate,clientAnalysisFilters({source:'today'}).toDate],[today,today]);
 assert.throws(()=>clientAnalysisFilters({source:'historical',fromDate:today,toDate:today}));

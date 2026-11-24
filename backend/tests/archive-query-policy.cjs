@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {archiveQueryTimeoutMs,archiveRequest}=load('backend/server/src/db/archiveQueryPolicy.ts');
-const {requestTimeoutMs}=load('frontend/client/src/lib/requestTimeout.ts');
+const {archiveQueryTimeoutMs,archiveRequest}=load('backend/src/db/archiveQueryPolicy.ts');
+const {requestTimeoutMs}=load('frontend/src/lib/requestTimeout.ts');
 const saved=process.env.SQL_ARCHIVE_REQUEST_TIMEOUT_MS;
 try{
  delete process.env.SQL_ARCHIVE_REQUEST_TIMEOUT_MS;assert.equal(archiveQueryTimeoutMs(),180000);

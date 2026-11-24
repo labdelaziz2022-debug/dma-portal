@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
-const {ApiMonitorCards,monitorResponse,validateMonitorCard}=load('backend/server/src/lib/apiMonitorCards.ts');
+const {ApiMonitorCards,monitorResponse,validateMonitorCard}=load('backend/src/lib/apiMonitorCards.ts');
 const draft={id:'',revision:0,title:'API check',url:'https://reporting.example/checks',tokenEnv:'',enabled:true,refreshSeconds:30};
 assert.deepEqual(monitorResponse(5),{count:5,rows:[]});assert.equal(monitorResponse({data:[{symbol:'COMI EY',count:2}]}).rows[0].symbol,'COMI EY');assert.equal(monitorResponse([]).count,0);
 for(const raw of [-1,1.2,'5',{data:'bad'},[{nested:{private:'data'}}],Array(5001).fill({})])assert.throws(()=>monitorResponse(raw));

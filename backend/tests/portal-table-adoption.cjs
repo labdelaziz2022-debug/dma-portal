@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 function files(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?files(path.join(dir,entry.name)):entry.name.endsWith('.tsx')?[path.join(dir,entry.name)]:[]);}
-const root='frontend/client/src',implementation=path.normalize('frontend/client/src/components/DataTable.tsx');
+const root='frontend/src',implementation=path.normalize('frontend/src/components/DataTable.tsx');
 const raw=files(root).filter(file=>path.normalize(file)!==implementation&&/<table(?:\s|>)/.test(fs.readFileSync(file,'utf8')));
 assert.deepEqual(raw,[],'Every portal table must use the shared TanStack DataTable');
 const consumers=files(root).filter(file=>fs.readFileSync(file,'utf8').includes('<DataTable'));

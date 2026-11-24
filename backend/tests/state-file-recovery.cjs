@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs');
-const {readJsonFile}=load('backend/server/src/lib/jsonFile.ts');
+const {readJsonFile}=load('backend/src/lib/jsonFile.ts');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'portal-state-recovery-'));
 const state={version:1,cards:[{id:'kept'}],runtime:{},events:[]};
 const parse=value=>{assert.equal(value.version,1);return value};
@@ -21,9 +21,9 @@ console.log('Passed: UTF-8/BOM/UTF-16LE/BE, null-filled and empty recovery, exac
 // Exercise the shipped data rather than only hand-made fixtures: a prior
 // archive contained a null-filled monitoring file and escaped mock-only tests.
 (async()=>{
- const data=path.resolve('backend/server/data');fs.mkdirSync(data,{recursive:true});for(const name of fs.readdirSync(data).filter(name=>name.endsWith('.json')))assert.doesNotThrow(()=>JSON.parse(fs.readFileSync(path.join(data,name),'utf8')),name);
+ const data=path.resolve('backend/data');fs.mkdirSync(data,{recursive:true});for(const name of fs.readdirSync(data).filter(name=>name.endsWith('.json')))assert.doesNotThrow(()=>JSON.parse(fs.readFileSync(path.join(data,name),'utf8')),name);
  for(const [key,name] of [['MONITORING_STATE_FILE','monitoring-state.json'],['TEAM_TASKS_FILE','team-tasks.json'],['USER_SETTINGS_FILE','user-settings.json']]){const file=path.join(temp,'packaged-'+name);const source=path.join(data,name);if(fs.existsSync(source))fs.copyFileSync(source,file);else fs.writeFileSync(file,JSON.stringify(name==='monitoring-state.json'?{version:1,cards:[],runtime:{},events:[]}:name==='team-tasks.json'?{version:1,tasks:[],reminders:[]}:{version:1,users:{}}));process.env[key]=file;}
- const sqlType=()=>({});const {createApp}=load('backend/server/src/app.ts',{'mssql/msnodesqlv8':{Int:sqlType,NVarChar:sqlType,VarChar:sqlType}});
+ const sqlType=()=>({});const {createApp}=load('backend/src/app.ts',{'mssql/msnodesqlv8':{Int:sqlType,NVarChar:sqlType,VarChar:sqlType}});
  const server=createApp().listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
  try{const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/health');assert.equal(response.status,200);assert.equal((await response.json()).status,'ok');console.log('Passed: all packaged JSON data parses; API loads packaged state and responds to health check.');}
  finally{await new Promise(resolve=>server.close(resolve));}

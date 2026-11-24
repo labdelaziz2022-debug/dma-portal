@@ -10,7 +10,7 @@ const load=require('./helpers/load-ts.cjs');
   global.clearInterval=global.clearTimeout=value=>cleared.push(value);
   console.log=console.error=value=>messages.push(value);
   process.exit=code=>{exitCode=code;};
-  load('backend/server/src/scripts/checkSqlConnection.ts',{
+  load('backend/src/scripts/checkSqlConnection.ts',{
    'dotenv/config':{},'../lib/logging':{logOperationalError(){}},
    '../db/sqlServer':{ordersDatabase:()=> 'DMA',describeSqlConnection:()=>new Promise(resolve=>{finish=()=>{resolve();};}),closeSqlPools:async()=>{}}
   });

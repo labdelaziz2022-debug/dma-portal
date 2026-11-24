@@ -1,19 +1,19 @@
-const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs'),{EventEmitter}=require('node:events');
+const assert=require('node:assert/strict'),express=require('../../backend/node_modules/express'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs'),{EventEmitter}=require('node:events');
 (async()=>{
  const old=process.env.SERVICE_MONITOR_ALLOWED_HOSTS;process.env.SERVICE_MONITOR_ALLOWED_HOSTS='fds.internal';
  const secretName='SERVICE_MONITOR_TOKEN_FIXTURE',oldSecret=process.env[secretName];process.env[secretName]='fixture-not-in-output';
  let requestOptions,networkCalls=0;
  const transport={request(options,callback){requestOptions=options;networkCalls++;const req=new EventEmitter();req.destroy=err=>{if(err)req.emit('error',err);req.emit('close');};req.end=()=>process.nextTick(()=>{const res=new EventEmitter();res.statusCode=200;res.resume=()=>{};callback(res);res.emit('data',Buffer.from('Status{instance="one"} 0\n'));res.emit('end');req.emit('close')});return req;}};
- const transportMetrics=load('backend/server/src/lib/serviceMetrics.ts',{'dns/promises':{lookup:async()=>[{address:'10.2.3.4',family:4}]},http:transport,https:transport});
+ const transportMetrics=load('backend/src/lib/serviceMetrics.ts',{'dns/promises':{lookup:async()=>[{address:'10.2.3.4',family:4}]},http:transport,https:transport});
  assert.equal(await transportMetrics.fetchServiceMetric({url:'https://fds.internal/metrics',metric:'Status',selectors:{instance:'one'},tokenEnv:secretName}),0);
  assert.equal(requestOptions.hostname,'10.2.3.4');assert.equal(requestOptions.servername,'fds.internal');assert.equal(requestOptions.rejectUnauthorized,true);assert.equal(requestOptions.headers.Host,'fds.internal');assert.equal(requestOptions.headers.Authorization,'Bearer fixture-not-in-output');assert.equal(requestOptions.agent,false);
- const unsafe=load('backend/server/src/lib/serviceMetrics.ts',{'dns/promises':{lookup:async()=>[{address:'169.254.169.254',family:4}]},http:transport,https:transport});
+ const unsafe=load('backend/src/lib/serviceMetrics.ts',{'dns/promises':{lookup:async()=>[{address:'169.254.169.254',family:4}]},http:transport,https:transport});
  await assert.rejects(unsafe.fetchServiceMetric({url:'https://fds.internal/metrics',metric:'Status',selectors:{},tokenEnv:''}));assert.equal(networkCalls,1);
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'service-api-'));let value=1,calls=0;
  const shared=new Map();
- const {ServiceMonitor}=load('backend/server/src/lib/serviceMonitor.ts',{},shared);const monitor=new ServiceMonitor(path.join(dir,'state.json'),async()=>{calls++;return value});
+ const {ServiceMonitor}=load('backend/src/lib/serviceMonitor.ts',{},shared);const monitor=new ServiceMonitor(path.join(dir,'state.json'),async()=>{calls++;return value});
  const raw={name:'FDS Router',category:'Routers',url:'https://fds.internal/metrics',metric:'Status',selectors:{},tokenEnv:secretName,intervalSeconds:5,reminderSeconds:60,enabled:true,allDay:true,from:'08:00',to:'17:00',timeZone:'Africa/Cairo',days:[0,1,2,3,4,5,6],sound:true,notifications:true};
- const {serviceMonitorRouter}=load('backend/server/src/routes/serviceMonitor.ts',{'../lib/serviceMonitor':{getServiceMonitor:()=>monitor}},shared);
+ const {serviceMonitorRouter}=load('backend/src/routes/serviceMonitor.ts',{'../lib/serviceMonitor':{getServiceMonitor:()=>monitor}},shared);
  const app=express();app.use(express.json());app.use((req,_res,next)=>{if(req.headers.authorization)req.dmaUser={userId:'actor',displayName:'Trusted Actor',role:req.headers['x-role']||'admin',entitlements:{desks:['egypt'],canRevealNin:false}};next()});app.use('/api/screens',serviceMonitorRouter);app.use((error,_req,res,_next)=>res.status(error.status||500).json({error:error.message}));
  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.on('listening',resolve));
  const request=(suffix='',method='GET',body,role='admin',auth=true)=>fetch(`http://127.0.0.1:${server.address().port}/api/screens/${suffix}`,{method,headers:{'Content-Type':'application/json',...(auth?{Authorization:'fixture','x-role':role}:{})},...(body?{body:JSON.stringify(body)}:{})});

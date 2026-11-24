@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  let committed=0,rolledBack=0,failWrite=false,duplicate=false,queries=[];
  const request=()=>{const parameters={};return {input(name,_type,value){parameters[name]=value;return this},async query(query){queries.push({query,parameters:{...parameters}});if(query.includes('SELECT LocalBrokerMarketID AS'))return{recordset:[current]};if(query.includes('THROW 50021')&&duplicate)throw Object.assign(new Error('duplicate'),{number:50021});if(query.includes('SET DefaultForDMA=@Default')&&failWrite)throw new Error('write failed');return {recordset:[{changed:1}]}}}};
  const tx={begin:async()=>{},request,commit:async()=>committed++,rollback:async()=>rolledBack++};
- const repo=load('backend/server/src/db/localBrokersRepository.ts',{'./sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({transaction:()=>tx})}});
+ const repo=load('backend/src/db/localBrokersRepository.ts',{'./sqlServer':{ordersDatabase:()=> 'DMA',getSqlPool:async()=>({transaction:()=>tx})}});
  const before=()=>({...current,localBrokerMarketId:String(current.localBrokerMarketId),localBrokerId:String(current.localBrokerId),b2bBrokerId:current.b2bBrokerId===null?null:String(current.b2bBrokerId)});
  await assert.rejects(repo.changeLocalBrokerAssignment('delete',{before:before()}),e=>e.status===403);
  assert.ok(!queries.some(q=>q.query.startsWith('DELETE')),'No-B2B rule never reaches DELETE');

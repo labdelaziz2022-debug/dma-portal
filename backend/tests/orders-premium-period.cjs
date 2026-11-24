@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {exactOrderDay,validOrderPeriod}=load('frontend/client/src/lib/orderPeriod.ts');
+const {exactOrderDay,validOrderPeriod}=load('frontend/src/lib/orderPeriod.ts');
 assert.deepEqual(exactOrderDay('2026-12-31'),{fromUtc:'2026-12-31T00:00:00.000Z',toUtc:'2027-01-01T00:00:00.000Z'});
 assert.equal(exactOrderDay('2028-02-29').toUtc,'2028-03-01T00:00:00.000Z');
 for(const invalid of ['2026-02-29','2026-02-30','','2026-13-01','03/11/2026']) assert.throws(()=>exactOrderDay(invalid));

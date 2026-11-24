@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs');
 (async()=>{
- const {sessionProbe,translationSettings,defaultStateTranslations}=load('backend/server/src/lib/serviceSessions.ts');
- const {ServiceMonitor}=load('backend/server/src/lib/serviceMonitor.ts');
- const {serviceAlertKind}=load('frontend/client/src/lib/serviceAlertPolicy.ts');
+ const {sessionProbe,translationSettings,defaultStateTranslations}=load('backend/src/lib/serviceSessions.ts');
+ const {ServiceMonitor}=load('backend/src/lib/serviceMonitor.ts');
+ const {serviceAlertKind}=load('frontend/src/lib/serviceAlertPolicy.ts');
  const original=process.env.SERVICE_MONITOR_ALLOWED_HOSTS;process.env.SERVICE_MONITOR_ALLOWED_HOSTS='session.internal';
  let rows=[['Client','EFGEXE','ATRLON',1],['2','InBoundRouterDMAROR','DMAROR',2],['1','InBoundRouterBrokergeROR','BrokerageROR',2],['4','InBoundRouterSSnCROR','SSnCROR',2],['3','InBoundRouterCareROR','CareROR',2]].map(([key,sender,target,type])=>({key,sender,target,type,state:4,inSeqNum:2416,outSeqNum:8594,isSessionTime:true,isUsingSchedule:true}));
  const mappings={...defaultStateTranslations,'4':{label:'Logged on',status:'connected'}},types={'1':'Client session','2':'Router session'};
