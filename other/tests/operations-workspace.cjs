@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
 let download;
 const {exportWorkspaceRows}=load('frontend/client/src/lib/workspaceExport.ts',{'./format':{downloadCsv:(name,csv)=>download={name,csv}}});
 exportWorkspaceRows('mapped.csv',[{broker:' =HYPERLINK("unsafe")',text:'Reason, with full\ntext',value:123},{broker:'Normal',additional:'new column'}]);

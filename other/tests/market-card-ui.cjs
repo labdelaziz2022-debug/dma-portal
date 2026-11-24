@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),load=require('./helpers/load-ts.cjs');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../frontend/client/node_modules/react-dom/server');
-const schedules=require('../backend/DmaPortal.Api/Config/market-schedules.json');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
+const schedules=require('../../backend/DmaPortal.Api/Config/market-schedules.json');
 // Fixed exchange-day clock: EGX pre-open is exactly 15 minutes away.
 function preview(open=false,failed=false,now=Date.parse('2026-10-19T06:15:00Z')){
  let stateIndex=0;const options=[];

@@ -1,5 +1,7 @@
 # Frontend V2 phase 1 validation
 
+> Historical validation of the retired preview. See the [current rollout](frontend-v2-default-rollout.md).
+
 ## Scope
 
 Phase 1 introduces a controlled replacement shell and DMA Orders preview at `/preview/orders`. It runs inside the existing React/Vite application, uses the existing authentication, API, permissions, query, export, selection, execution, FIX and Force Cancel behavior, and leaves `/orders` available as the production reference.

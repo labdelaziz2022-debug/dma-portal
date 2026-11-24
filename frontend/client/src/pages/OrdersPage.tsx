@@ -394,7 +394,7 @@ function OrderColumnFilter({
   return <div className="order-column-filter-group"><PortalSelect className="order-column-filter-operator" aria-label={`${label} filter operator`} value={mode} onChange={(event) => onModeChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</PortalSelect>{children}</div>;
 }
 
-function OrderExecutionPanel({ order, source, forceCancelBasePath }: { order: OrderRow; source: OrdersFilters["source"]; forceCancelBasePath: string }) {
+function OrderExecutionPanel({ order, source }: { order: OrderRow; source: OrdersFilters["source"] }) {
   const orderId = String(order.orderId);
   const { user } = useAuth();
   const { investigationItems, pinItem } = useWorkspace();
@@ -437,7 +437,7 @@ function OrderExecutionPanel({ order, source, forceCancelBasePath }: { order: Or
         <div className="order-execution-panel__statuses">
           <Badge tone={toneForStatus(order.orderStatus)}>{order.orderStatus}</Badge>
           <span className="order-fix-status">FIX {order.fixStatus}</span>
-          {source === "today" && order.executedQuantity < order.quantity && <Link className="btn btn--secondary order-force-cancel" to={`${forceCancelBasePath}?orderId=${encodeURIComponent(orderId)}`} title="Review eligibility and cancellation destination for this order">Force cancel ↗</Link>}
+          {source === "today" && order.executedQuantity < order.quantity && <Link className="btn btn--secondary order-force-cancel" to={`/force-cancel?orderId=${encodeURIComponent(orderId)}`} title="Review eligibility and cancellation destination for this order">Force cancel ↗</Link>}
           <button type="button" className="btn btn--secondary" onClick={() => void navigator.clipboard.writeText(orderId)}>Copy ID</button>
           <Link className="btn btn--secondary" to={taskPath}>Create task</Link>
           <Link className="btn btn--secondary" to={orderJourneyPath(orderId,source,order.orderTime)}>Full journey ↗</Link>
@@ -546,13 +546,13 @@ function OrderExecutionPanel({ order, source, forceCancelBasePath }: { order: Or
   );
 }
 
-function OrderDetailsDrawer({order,source,forceCancelBasePath,onClose}:{order:OrderRow|undefined;source:OrdersFilters["source"];forceCancelBasePath:string;onClose:()=>void}){
+function OrderDetailsDrawer({order,source,onClose}:{order:OrderRow|undefined;source:OrdersFilters["source"];onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{if(order&&!dialog.current?.open)dialog.current?.showModal();else if(!order&&dialog.current?.open)dialog.current?.close();},[order]);
- return <dialog ref={dialog} className="portal-order-drawer portal-order-workspace" aria-label={order?`Full-screen details for order ${order.orderId}`:'Order details'} onCancel={onClose} onClose={onClose}><div className="portal-order-drawer__toolbar"><div><span>DMA ORDER WORKSPACE</span><strong>{order?`Order #${order.orderId}`:'Order details'}</strong><small>Complete order details, executions and FIX message journey</small></div><div><kbd>Esc</kbd><button type="button" className="btn btn--secondary" onClick={onClose} aria-label="Close full-screen order details">Close details</button></div></div>{order&&<OrderExecutionPanel order={order} source={source} forceCancelBasePath={forceCancelBasePath}/>}</dialog>;
+ return <dialog ref={dialog} className="portal-order-drawer portal-order-workspace" aria-label={order?`Full-screen details for order ${order.orderId}`:'Order details'} onCancel={onClose} onClose={onClose}><div className="portal-order-drawer__toolbar"><div><span>DMA ORDER WORKSPACE</span><strong>{order?`Order #${order.orderId}`:'Order details'}</strong><small>Complete order details, executions and FIX message journey</small></div><div><kbd>Esc</kbd><button type="button" className="btn btn--secondary" onClick={onClose} aria-label="Close full-screen order details">Close details</button></div></div>{order&&<OrderExecutionPanel order={order} source={source}/>}</dialog>;
 }
 
-export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/force-cancel" }: { initialFiltersOpen?: boolean; forceCancelBasePath?: string } = {}) {
+export function OrdersPage() {
   const queryClient = useQueryClient();
   const { user: columnUser } = useAuth();
   const [searchParams,setSearchParams] = useSearchParams();
@@ -574,7 +574,7 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
   },[applied,searchParams,setSearchParams]);
   const [archiveDateMode, setArchiveDateMode] = useState<"exact" | "range">(initialFilters.toUtc === new Date(Date.parse(initialFilters.fromUtc.slice(0,10) + "T00:00:00.000Z") + 86400000).toISOString() && initialFilters.fromUtc.endsWith("T00:00:00.000Z") ? "exact" : "range");
   const [dateError, setDateError] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(initialFiltersOpen);
+  const [filtersOpen, setFiltersOpen] = useState(true);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(()=>new Set());
@@ -1246,7 +1246,7 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
         <div>
           <button type="button" className="btn btn--secondary" disabled={!rows.length||rows.every(row=>selectedOrderIds.has(String(row.orderId)))} onClick={()=>setSelectedOrderIds(current=>{const next=new Set(current);for(const row of rows){if(next.size>=100)break;next.add(String(row.orderId));}return next;})}>Select this page</button>
           <button type="button" className="btn btn--ghost" disabled={!selectedOrderIds.size} onClick={()=>setSelectedOrderIds(new Set())}>Clear</button>
-          <Link className={`btn btn--primary${selectedOrderIds.size?'':' is-disabled'}`} aria-disabled={!selectedOrderIds.size} tabIndex={selectedOrderIds.size?0:-1} to={selectedOrderIds.size?`${forceCancelBasePath}?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`:'#'}>Force cancel selected ↗</Link>
+          <Link className={`btn btn--primary${selectedOrderIds.size?'':' is-disabled'}`} aria-disabled={!selectedOrderIds.size} tabIndex={selectedOrderIds.size?0:-1} to={selectedOrderIds.size?`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`:'#'}>Force cancel selected ↗</Link>
         </div>
       </div>}
 
@@ -1277,7 +1277,7 @@ export function OrdersPage({ initialFiltersOpen = true, forceCancelBasePath = "/
             caption="DMA orders"
 
           />
-          <OrderDetailsDrawer order={rows.find(row=>String(row.orderId)===expandedRowId)} source={applied.source} forceCancelBasePath={forceCancelBasePath} onClose={()=>setExpandedRowId(null)}/>
+          <OrderDetailsDrawer order={rows.find(row=>String(row.orderId)===expandedRowId)} source={applied.source} onClose={()=>setExpandedRowId(null)}/>
           <nav className="orders-pagination" aria-label="Orders pages">
             <div className="orders-pagination__meta">
               <strong>Page {page} of {totalPages}</strong>

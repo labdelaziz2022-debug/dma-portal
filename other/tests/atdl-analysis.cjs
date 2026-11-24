@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),express=require('../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
+const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
 (async()=>{
  const repo=load('backend/server/src/db/atdlAnalysisRepository.ts');
  const filters=repo.atdlFilters({fromDate:'2026-10-21',toDate:'2026-10-22'});

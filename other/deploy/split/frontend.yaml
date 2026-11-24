@@ -31,6 +31,20 @@
       }
     },
     {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "dma-portal-frontend-runtime",
+        "namespace": "dma-portal",
+        "labels": {
+          "app": "dma-portal-frontend"
+        }
+      },
+      "data": {
+        "app.config.json": "{\n  \"apiBaseUrl\": \"\",\n  \"requestTimeoutMs\": 180000\n}\n"
+      }
+    },
+    {
       "apiVersion": "apps/v1",
       "kind": "Deployment",
       "metadata": {
@@ -60,7 +74,7 @@
               "app": "dma-portal-frontend"
             },
             "annotations": {
-              "checksum/config": "1006971691a5a35bc0d7c92aab864864f4d84963baf27c49e20e3062f4358c88"
+              "checksum/config": "dc6bc7dca4a540132efa6a44756019c68ff04f6d24bde65df717175cf1cb0beb"
             }
           },
           "spec": {
@@ -181,6 +195,12 @@
                   {
                     "name": "frontend-tmp",
                     "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "browser-runtime",
+                    "mountPath": "/usr/share/nginx/html/app.config.json",
+                    "subPath": "app.config.json",
+                    "readOnly": true
                   }
                 ]
               }
@@ -203,6 +223,12 @@
                 "name": "frontend-tmp",
                 "emptyDir": {
                   "sizeLimit": "128Mi"
+                }
+              },
+              {
+                "name": "browser-runtime",
+                "configMap": {
+                  "name": "dma-portal-frontend-runtime"
                 }
               }
             ]

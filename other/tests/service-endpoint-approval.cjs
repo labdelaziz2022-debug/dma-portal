@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs'),express=require('../backend/server/node_modules/express'),{EventEmitter}=require('node:events');
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs'),express=require('../../backend/server/node_modules/express'),{EventEmitter}=require('node:events');
 (async()=>{
  const previous=process.env.SERVICE_MONITOR_ALLOWED_HOSTS;process.env.SERVICE_MONITOR_ALLOWED_HOSTS='';
  const shared=new Map();let networkCalls=0;

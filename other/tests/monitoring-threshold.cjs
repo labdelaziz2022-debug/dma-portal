@@ -13,7 +13,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('nod
  monitor.updateImportedMonitoringCard('1',{notificationRules:[{column:'B2Broker',value:'Instanet',match:'equals',priority:'star'}]});await monitor.refreshMonitoringCard('1',true);rows.push(row(5));await monitor.refreshMonitoringCard('1',true);assert.equal(monitor.getMonitoringEvents().length,1);
  monitor.muteMonitoringCard('1','today');rows.push(row(6));await monitor.refreshMonitoringCard('1',true);const star=monitor.getMonitoringEvents().find(e=>e.priority==='star');assert.ok(star);assert.equal(star.muted,false);assert.equal(star.thresholdSuppressed,false);
  monitor.acknowledgeMonitoringCard('1');monitor.updateImportedMonitoringCard('1',{threshold:0,notificationRules:[]});rows=[];await monitor.refreshMonitoringCard('1',true);assert.equal(monitor.getMonitoringCard('1').pendingAlertCount,0);rows=[row(7)];await monitor.refreshMonitoringCard('1',true);assert.equal(monitor.getMonitoringCard('1').pendingAlertCount,1);
- const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup}=require('../frontend/client/node_modules/react-dom/server');
+ const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup}=require('../../frontend/client/node_modules/react-dom/server');
  global.window={};let suppressed=true,calls=0,captured;
  const {MonitoringAlertsProvider,useMonitoringAlerts}=load('frontend/client/src/context/MonitoringAlertsContext.tsx',{
   'react-router-dom':{useNavigate:()=>()=>{}},

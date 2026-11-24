@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{createRequire}=require('node:module');
-const ts=require('../frontend/client/node_modules/typescript');
+const ts=require('../../frontend/client/node_modules/typescript');
 function loadTS(relative,mocks={},cache=new Map()) {
  const filename=path.resolve(relative);if(cache.has(filename))return cache.get(filename);
  const module={exports:{}};cache.set(filename,module.exports);
@@ -21,7 +21,7 @@ function loadTS(relative,mocks={},cache=new Map()) {
  const conditions=[{column:'b2broker',value:'instanet',match:'contains',groupId:'star',priority:'star'},{column:'Reject Reason',value:'no',match:'contains',groupId:'star',priority:'star'}];
  assert.equal(rules.notificationPriority({B2Broker:'Instanet2',RejectReason:'No permission'},conditions),'star');assert.equal(rules.notificationPriority({B2Broker:'Other',RejectReason:'No permission'},conditions),'none');assert.equal(rules.notificationPriority({B2Broker:'Instanet2',RejectReason:'Accepted'},conditions),'none');
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'dma-upgrade-tests-'));process.env.TEAM_TASKS_FILE=path.join(temp,'tasks.json');process.env.MONITORING_STATE_FILE=path.join(temp,'monitoring.json');
- const tasks=require('../backend/server/dist/lib/taskService');
+ const tasks=require('../../backend/server/dist/lib/taskService');
  const base={title:'Investigate reject',description:'',assignee:'Admin',priority:'normal',status:'todo',dueAtUtc:null};
  const teamFollowUp={mode:'hourly',audience:'team',userId:null,hours:1,atUtc:null};
  const task=await tasks.createTeamTask({...base,followUp:teamFollowUp},{userId:'a',displayName:'A',email:'a@local'});

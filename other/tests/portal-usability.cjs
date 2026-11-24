@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
 (async()=>{
  const {DataTable}=load('frontend/client/src/components/DataTable.tsx');
  const columns=[{key:'value',label:'Search value',render:row=>row.value,filter:React.createElement('input',{'aria-label':'Filter values',defaultValue:'no-match'})}];

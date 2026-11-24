@@ -25,7 +25,6 @@ test.beforeEach(async({page})=>{
  await page.addInitScript(value=>{
   sessionStorage.setItem('dma-portal.token',value.token);
   localStorage.setItem('dma-portal.user',JSON.stringify({...value.user,isSuperAdmin:true}));
-  localStorage.setItem(`dma.ux.onboarding:${value.user.id}`,'done');
  },session);
  await page.route('**/api/**',async route=>{
   const url=new URL(route.request().url());

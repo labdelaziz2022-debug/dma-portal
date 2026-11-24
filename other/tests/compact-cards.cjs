@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
 const {compactDefaults}=load('frontend/client/src/components/CompactCardResults.tsx');
 assert.deepEqual(compactDefaults(['__age','Market','ClientCode','Bloomberg Code','Tag58','Side'],true),['__age','ClientCode','Bloomberg Code','Tag58']);
 assert.deepEqual(compactDefaults(['Market','ClientCode','OrderID','Side','Account'],false),['Market','ClientCode','OrderID','Side']);

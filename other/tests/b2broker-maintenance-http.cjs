@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),express=require('../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
+const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
 (async()=>{
  let writes=0,reads=0,enabled=true,live=true;
  const {b2brokerRouter}=load('backend/server/src/routes/b2broker.ts',{'../db/b2brokerMaintenance':{brokerInteger:v=>{if(!/^\d+$/.test(v)||Number(v)<1)throw Object.assign(Error('Invalid ID'),{status:400});return Number(v)},brokerMaintenanceView:async()=>{reads++;return{rows:[]}},changeBrokerConfiguration:async(id,section,operation)=>{assert.equal(id,123);assert.equal(section,'behavior');assert.equal(operation,'create');writes++;}},'../db/sqlServer':{ordersUseSqlServer:()=>live},'../db/routingRulesRepository':{routingWritesEnabled:()=>enabled},'../db/dmaReferenceRepository':{asDmaReferenceDatabaseError:()=>Object.assign(Error('Database unavailable'),{status:503})}});

@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import type { ScreenKey } from "../../api/types";
 import { useAuth } from "../../context/AuthContext";
 import { canAccessScreen } from "../../lib/permissions";
 import { preloadRoute } from "../../lib/routePreload";
 import { NAV_GROUPS, ROUTE_DEFS } from "../../routeConfig";
-import { toV2PreviewPath } from "../routes";
 
 interface V2SidebarProps {
   collapsed: boolean;
@@ -15,7 +14,6 @@ interface V2SidebarProps {
 
 export function V2Sidebar({ collapsed, mobileOpen, onNavigate }: V2SidebarProps) {
   const { user } = useAuth();
-  const preview = useLocation().pathname.startsWith('/preview/');
   const permitted = ROUTE_DEFS.filter((route) => canAccessScreen(user?.role ?? null, route.screen));
 
   return (
@@ -37,11 +35,10 @@ export function V2Sidebar({ collapsed, mobileOpen, onNavigate }: V2SidebarProps)
             <section className="v2-sidebar__group" key={group.label} aria-labelledby={`v2-nav-${group.label.replaceAll(" ", "-").toLowerCase()}`}>
               <h2 id={`v2-nav-${group.label.replaceAll(" ", "-").toLowerCase()}`}>{group.label}</h2>
               <ul>
-                {routes.map((route) => {
-                  const destination = preview ? toV2PreviewPath(route.path) : route.path;
-                  return <li key={route.path}>
+                {routes.map((route) => (
+                  <li key={route.path}>
                     <NavLink
-                      to={destination}
+                      to={route.path}
                       end={route.path === "/" || route.path === "/broker-client-analysis" || route.path === "/router"}
                       aria-label={route.label}
                       title={collapsed ? route.label : undefined}
@@ -54,8 +51,8 @@ export function V2Sidebar({ collapsed, mobileOpen, onNavigate }: V2SidebarProps)
                       <span className="v2-sidebar__icon" aria-hidden="true"><V2NavIcon screen={route.screen} /></span>
                       <span className="v2-sidebar__label">{route.label}</span>
                     </NavLink>
-                  </li>;
-                })}
+                  </li>
+                ))}
               </ul>
             </section>
           );

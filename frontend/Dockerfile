@@ -20,3 +20,4 @@ ENTRYPOINT ["/usr/local/bin/start-portal-frontend"]
 
 FROM runtime-base AS runtime
 COPY --from=build /src/client/dist/ /usr/share/nginx/html/
+COPY --chmod=644 other/deploy/split/app.config.json /usr/share/nginx/html/app.config.json

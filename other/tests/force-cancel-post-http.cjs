@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),express=require('../backend/server/node_modules/express'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs');
+const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs');
 (async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'cancel-post-http-')),file=path.join(dir,'state.json'),shared=new Map();
  const deliveryModule=load('backend/server/src/lib/forceCancelDelivery.ts',{},shared);let posts=0,sqlCalls=0,ids=[23023020],captured;

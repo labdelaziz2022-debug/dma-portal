@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
 function page(available){
  const {AnalysisPage}=load('frontend/client/src/pages/AnalysisPage.tsx',{
  './AnalysisWorkspace.css':{},'react-router-dom':{Link:({to,children})=>React.createElement('a',{href:to},children)},

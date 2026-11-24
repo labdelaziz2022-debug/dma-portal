@@ -33,6 +33,8 @@ Both ZIPs include a source-commit/file-hash manifest and the public deployment i
 
 ## Render and deploy
 
+The renderer uses `other/deploy/split/appsettings.Openshift.json` for public API settings and `other/deploy/split/app.config.json` for browser settings. Set hostnames and directory details in the release inventory. Supply connection strings and signing keys through the existing backend Secrets.
+
 Run from either extracted source root, using Node 22 or newer:
 
 ```sh

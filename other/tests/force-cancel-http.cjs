@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),express=require('../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
+const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
 (async()=>{
  let calls=0,scope;
  const repo=load('backend/server/src/db/forceCancelRepository.ts');

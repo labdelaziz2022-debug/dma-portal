@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
 const {PortalSelect,selectChoices}=load('frontend/client/src/components/PortalSelect.tsx');
 const option=(value,disabled=false)=>React.createElement('option',{key:value,value,disabled},'Security '+value);
 const children=React.createElement(React.Fragment,null,option(''),React.createElement('optgroup',{label:'Unavailable',disabled:true},option('restricted')),Array.from({length:10},(_,i)=>option(String(i))));

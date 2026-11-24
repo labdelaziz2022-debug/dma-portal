@@ -37,7 +37,7 @@ function readRecentSearches(key:string):string[]{
   catch{return [];}
 }
 
-export function GlobalSearch({ open, onClose, mapPath = (path: string) => path }: { open: boolean; onClose: () => void; mapPath?: (path: string) => string }) {
+export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [search, setSearch] = useState("");
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -140,7 +140,7 @@ export function GlobalSearch({ open, onClose, mapPath = (path: string) => path }
 
   function go(path: string) {
     if(search.trim().length>=2){const next=[search.trim(),...recent.filter(item=>item.toLowerCase()!==search.trim().toLowerCase())].slice(0,6);setRecent(next);try{localStorage.setItem(recentKey,JSON.stringify(next));}catch{/* Recent searches remain for this session. */}}
-    navigate(mapPath(path));
+    navigate(path);
     setSearch("");
     onClose();
   }

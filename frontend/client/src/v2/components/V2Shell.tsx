@@ -14,7 +14,6 @@ import "../tokens.css";
 import "../v2.css";
 import "../workspace.css";
 import { V2Sidebar } from "./V2Sidebar";
-import { toV2PreviewPath } from "../routes";
 
 const COLLAPSED_KEY = "efg-et:v2";
 
@@ -25,7 +24,6 @@ function storedCollapsed(key: string) {
 
 export function V2Shell() {
   const location = useLocation();
-  const preview = location.pathname.startsWith('/preview/');
   const { user, signOut, authMode } = useAuth();
   const { saveError } = useWorkspace();
   const sidebarKey = `${COLLAPSED_KEY}:${user?.id ?? "anonymous"}:sidebar-collapsed`;
@@ -35,7 +33,7 @@ export function V2Shell() {
   const [searchOpen, setSearchOpen] = useState(false);
   const mobileMenu = useRef<HTMLButtonElement>(null);
   const mobileWasOpen = useRef(false);
-  const routePath = portalPath(location.pathname);
+  const routePath = location.pathname;
   const title = titleForPath(routePath);
 
   useEffect(() => {
@@ -109,7 +107,7 @@ export function V2Shell() {
               <summary aria-label="Workspace tools" title="Workspace tools"><ToolsIcon /></summary>
               <div className="v2-workspace-tools__panel"><strong>My workspace</strong><DisplayPreferences /><SavedViewsMenu /><InvestigationShortcut /></div>
             </details>
-            <AlertBell ordersBasePath={preview ? '/preview/orders' : '/orders'} monitoringBasePath={preview ? '/preview/monitoring' : '/monitoring'} />
+            <AlertBell />
             <details className="v2-user-menu">
               <summary aria-label="Open user menu"><span aria-hidden="true">{initials}</span><span><strong>{user?.displayName || user?.email?.split("@")[0] || "ET operator"}</strong><small>{user?.role.replaceAll("_", " ") || "Workspace user"}</small></span><ChevronIcon /></summary>
               <div>
@@ -128,13 +126,9 @@ export function V2Shell() {
           <div className="v2-page" data-workspace={navigationCategory(routePath)} data-route={routePath}><ScreenBoundary resetKey={`${location.pathname}${location.search}`}><Outlet /></ScreenBoundary></div>
         </main>
       </div>
-      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} mapPath={preview ? toV2PreviewPath : undefined} />
+      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
-}
-
-function portalPath(pathname: string) {
-  return pathname.replace(/^\/preview(?=\/|$)/, "") || "/";
 }
 
 function titleForPath(pathname: string) {

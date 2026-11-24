@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const ts = require('../frontend/client/node_modules/typescript');
+const ts = require('../../frontend/client/node_modules/typescript');
 function load(file) {
   const module = { exports: {} };
   const output = ts.transpileModule(fs.readFileSync(`frontend/client/src/lib/${file}.ts`, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;

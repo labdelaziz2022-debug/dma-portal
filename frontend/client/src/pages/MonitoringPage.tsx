@@ -49,7 +49,7 @@ function newestEvent(events: readonly MonitoringAlertEvent[]): MonitoringAlertEv
   return [...events].sort((left, right) => right.createdAtUtc.localeCompare(left.createdAtUtc))[0];
 }
 
-export function MonitoringPage({detailBasePath='/monitoring',ordersBasePath='/orders'}:{detailBasePath?:string;ordersBasePath?:string}={}) {
+export function MonitoringPage() {
   const brokerDirectory=useBrokerIdentities();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -163,7 +163,7 @@ export function MonitoringPage({detailBasePath='/monitoring',ordersBasePath='/or
     const params = new URLSearchParams();
     if (eventId) params.set('event', eventId);
     for (const [key, value] of Object.entries(rejectionFilters)) if (value) params.set(`filter_${key}`, value);
-    return `${detailBasePath}/${encodeURIComponent(cardId)}${params.size ? `?${params}` : ''}`;
+    return `/monitoring/${encodeURIComponent(cardId)}${params.size ? `?${params}` : ''}`;
   };
   const alertingCards = cards.filter((card) => card.effectiveRowCount > 0 && !card.error).length;
   const criticalCards = cards.filter((card) => card.severity === "critical" && card.effectiveRowCount > 0 && !card.error).length;
@@ -209,7 +209,7 @@ export function MonitoringPage({detailBasePath='/monitoring',ordersBasePath='/or
 <button className="btn btn--secondary" aria-pressed={arranging} onClick={()=>setArranging(value=>!value)}>{arranging?"Done arranging":"Arrange cards"}</button>{arranging&&<><small>Drag cards or use arrows to reorder</small><button className="btn btn--ghost" onClick={()=>persistOrder([])}>Reset order</button></>}<div className="monitor-layout-switch" role="group" aria-label="Card layout"><button type="button" aria-pressed={compact} onClick={() => changeLayout(true)}>Compact</button><button type="button" aria-pressed={!compact} onClick={() => changeLayout(false)}>Expanded</button></div></div>
       <section className="monitor-primary-filters" aria-label="Rejection search filters"><div><span>REJECTION SEARCH</span><strong>Broker, security and side</strong></div><MonitoringRejectionFilters rows={allRows} filters={rejectionFilters} onChange={setRejectionFilters} embedded /></section>
       <section className={`monitor-alert-grid${compact ? " monitor-alert-grid--compact" : ""}`} aria-label="Monitoring cards">
-        <ApiRejectedOrdersCard ordersBasePath={ordersBasePath} compact={compact}/>
+        <ApiRejectedOrdersCard compact={compact}/>
         {filteredCards.map((card) => {
           const cardEvents = eventsByCard.get(card.id) ?? [];
           const event = newestEvent(cardEvents);
@@ -234,7 +234,7 @@ export function MonitoringPage({detailBasePath='/monitoring',ordersBasePath='/or
                   <b className="monitor-alert-card__count">{card.error ? "!" : card.effectiveRowCount.toLocaleString()}</b>
                   <span><strong>{card.error ? "Query error" : hasNewAlert ? "New values — acknowledge" : active ? thresholdReached ? "Acknowledged / baseline" : "Below threshold" : "Clear"}</strong><small>{hasNewAlert ? `${cardEvents.length} new alert${cardEvents.length === 1 ? "" : "s"}` : `threshold ${card.threshold}`}</small></span>
                 </span>
-                {card.error ? <p>{card.error}</p> : previewRows.length === 0 ? <p>No rows returned.</p> : compact ? <CompactCardResults card={card} rows={previewRows} userId={user?.id} ordersBasePath={ordersBasePath}/> : <MonitoringCardTable card={card} rows={previewRows} columns={columns} ordersBasePath={ordersBasePath} />}
+                {card.error ? <p>{card.error}</p> : previewRows.length === 0 ? <p>No rows returned.</p> : compact ? <CompactCardResults card={card} rows={previewRows} userId={user?.id}/> : <MonitoringCardTable card={card} rows={previewRows} columns={columns} />}
                 <span className="monitor-alert-card__meta"><span>{card.rowCount.toLocaleString()} rows</span><span>{mutedToday ? "Muted today" : <DataFreshness updatedAtUtc={card.lastSuccessfulAtUtc===undefined?card.updatedAtUtc:card.lastSuccessfulAtUtc} error={!!card.error||pollingError} enabled={card.monitoringEnabled} intervalMs={card.refreshSeconds*1000} withinWindow={inUtcWindow(card.activeFromUtc,card.activeToUtc)}/>}</span><b>Open details →</b></span>
               </div>
               <footer className="monitor-alert-card__actions">

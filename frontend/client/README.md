@@ -30,6 +30,10 @@ npm run build        # tsc -b && vite build
 npm run preview      # preview a production build
 ```
 
+## Frontend runtime configuration
+
+OpenShift serves [app.config.json](../../other/deploy/split/app.config.json) with the frontend. The browser reads it before the first API request. Vite development and standalone builds fall back to the `VITE_*` defaults when the file is absent. See the [runtime key descriptions](../README.md#runtime-settings).
+
 ## Demo users (dev-only role switcher)
 
 The header's "Dev user" selector calls `POST /api/auth/dev-login` and stores the returned

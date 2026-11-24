@@ -1,5 +1,7 @@
 # Frontend V2 phase 2 validation
 
+> Historical validation of the retired preview. See the [current rollout](frontend-v2-default-rollout.md).
+
 ## Status
 
 Phase 2 is an implementation candidate for the controlled V2 preview. It adds the Force Cancel and Card Monitor incident workflows to the V2 shell while the existing pages remain the behavior owners. It is not a production cutover and must pass the validation checklist below before promotion.

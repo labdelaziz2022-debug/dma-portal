@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const {marketPhase}=load('frontend/client/src/lib/marketSchedules.ts'),schedules=require('../backend/DmaPortal.Api/Config/market-schedules.json');
+const {marketPhase}=load('frontend/client/src/lib/marketSchedules.ts'),schedules=require('../../backend/DmaPortal.Api/Config/market-schedules.json');
 const s=id=>structuredClone(schedules.find(s=>s.marketId===id));
 const phase=(id,time)=>marketPhase(s(id),Date.parse(time));
 assert.equal(phase(3,'2026-10-09T05:30:00Z').phase,'pre-open');

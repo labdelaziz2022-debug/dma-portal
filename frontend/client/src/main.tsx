@@ -9,6 +9,7 @@ import "./PortalReadability.css";
 import "./WorkspaceModern.css";
 import "./ETWorkspace.css";
 import App from "./App";
+import { loadAppConfig } from "./appConfig";
 import "./PortalPremium.css";
 import "./IncidentPremium.css";
 import { ApiError } from "./api/client";
@@ -37,22 +38,24 @@ const queryClient = new QueryClient({
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Root element not found");
 
-createRoot(rootEl).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider><BrokerIdentityProvider>
-          <AlertsProvider>
-            <WorkspaceProvider><ExperienceProvider>
-              <MonitoringAlertsProvider>
-                <AccountCodeAlertsProvider>
-                  <ServiceMonitoringProvider><App /></ServiceMonitoringProvider>
-                </AccountCodeAlertsProvider>
-              </MonitoringAlertsProvider>
-            </ExperienceProvider></WorkspaceProvider>
-          </AlertsProvider>
-        </BrokerIdentityProvider></AuthProvider>
-      </BrowserRouter>
-    </QueryClientProvider>
-  </StrictMode>,
-);
+void loadAppConfig().then(() => {
+  createRoot(rootEl).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <AuthProvider><BrokerIdentityProvider>
+            <AlertsProvider>
+              <WorkspaceProvider><ExperienceProvider>
+                <MonitoringAlertsProvider>
+                  <AccountCodeAlertsProvider>
+                    <ServiceMonitoringProvider><App /></ServiceMonitoringProvider>
+                  </AccountCodeAlertsProvider>
+                </MonitoringAlertsProvider>
+              </ExperienceProvider></WorkspaceProvider>
+            </AlertsProvider>
+          </BrokerIdentityProvider></AuthProvider>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+});

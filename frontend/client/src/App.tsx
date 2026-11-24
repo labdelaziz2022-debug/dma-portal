@@ -1,19 +1,13 @@
-import { lazy, type ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
-import { AppShell } from "./components/AppShell";
+import { lazy } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
-import { useAuth } from "./context/AuthContext";
 const ServiceMonitoringPage = lazy(() => import("./pages/ServiceMonitoringPage").then(module => ({default:module.ServiceMonitoringPage})));
 const ServiceManagementPage = lazy(() => import("./pages/ServiceManagementPage").then(module => ({default:module.ServiceManagementPage})));
 const CommandCenterPage = lazy(() => import("./pages/CommandCenterPage").then(module => ({ default: module.CommandCenterPage })));
-const OrdersPage = lazy(() => import("./pages/OrdersPage").then(module => ({ default: module.OrdersPage })));
-const ForceCancelPage = lazy(() => import('./pages/ForceCancelPage').then(module => ({default:module.ForceCancelPage})));
 const BrokerClientAnalysisPage = lazy(() => import("./pages/BrokerClientAnalysisPage").then(module => ({ default: module.BrokerClientAnalysisPage })));
 const AtdlAnalysisPage = lazy(() => import("./pages/AtdlAnalysisPage").then(module => ({ default: module.AtdlAnalysisPage })));
 const AnalysisPage = lazy(() => import("./pages/AnalysisPage").then(module => ({ default: module.AnalysisPage })));
 const PerformancePage = lazy(() => import("./pages/PerformancePage").then(module => ({ default: module.PerformancePage })));
-const MonitoringPage = lazy(() => import("./pages/MonitoringPage").then(module => ({ default: module.MonitoringPage })));
-const MonitoringCardDetailPage = lazy(() => import("./pages/MonitoringCardDetailPage").then(module => ({ default: module.MonitoringCardDetailPage })));
 const FixParserPage = lazy(() => import("./pages/FixParserPage").then(module => ({ default: module.FixParserPage })));
 const RouterPage = lazy(() => import("./pages/RouterPage").then(module => ({ default: module.RouterPage })));
 const RoutingRulesPage = lazy(() => import("./pages/RoutingRulesPage").then(module => ({ default: module.RoutingRulesPage })));
@@ -32,27 +26,19 @@ const V2ForceCancelPage = lazy(() => import("./v2/features/force-cancel/V2ForceC
 const V2MonitoringPage = lazy(() => import("./v2/features/monitoring/V2MonitoringPage").then(module => ({default:module.V2MonitoringPage})));
 const V2MonitoringCardDetailPage = lazy(() => import("./v2/features/monitoring/V2MonitoringCardDetailPage").then(module => ({default:module.V2MonitoringCardDetailPage})));
 
-const frontendV2Enabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_FRONTEND_V2 === "true";
-const frontendV2Default = import.meta.env.VITE_FRONTEND_V2_DEFAULT !== "false";
-
-function FrontendV2Gate({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
-  if (!frontendV2Enabled || !user?.isSuperAdmin) return <Navigate to="/orders" replace />;
-  return children;
+function RedirectPreview() {
+  const { pathname, search, hash } = useLocation();
+  const path = pathname.slice("/preview".length);
+  const destination = /^\/(?:orders|force-cancel|monitoring(?:\/[^/]+)?)\/?$/i.test(path) ? path : "/orders";
+  return <Navigate to={{ pathname: destination, search, hash }} replace />;
 }
 
 export default function App() {
   return (
     <Routes>
-      <Route path="/preview" element={<ProtectedRoute screen="orders"><FrontendV2Gate><V2Shell /></FrontendV2Gate></ProtectedRoute>}>
-        <Route index element={<Navigate to="/preview/orders" replace />} />
-        <Route path="orders" element={<V2OrdersPage />} />
-        <Route path="force-cancel" element={<ProtectedRoute screen="orders"><V2ForceCancelPage /></ProtectedRoute>} />
-        <Route path="monitoring" element={<ProtectedRoute screen="monitoring"><V2MonitoringPage /></ProtectedRoute>} />
-        <Route path="monitoring/:cardId" element={<ProtectedRoute screen="monitoring"><V2MonitoringCardDetailPage /></ProtectedRoute>} />
-      </Route>
-      <Route element={frontendV2Default ? <V2Shell /> : <AppShell />}>
-        <Route path="/force-cancel" element={<ProtectedRoute screen="orders">{frontendV2Default ? <V2ForceCancelPage /> : <ForceCancelPage />}</ProtectedRoute>} />
+      <Route path="/preview/*" element={<RedirectPreview />} />
+      <Route element={<V2Shell />}>
+        <Route path="/force-cancel" element={<ProtectedRoute screen="orders"><V2ForceCancelPage /></ProtectedRoute>} />
         <Route path="/atdl-analysis" element={<ProtectedRoute screen="atdl-analysis"><AtdlAnalysisPage /></ProtectedRoute>} />
         <Route path="/service-monitoring" element={<ProtectedRoute screen="service-monitoring"><ServiceMonitoringPage /></ProtectedRoute>} />
         <Route path="/service-management" element={<ProtectedRoute screen="service-management"><ServiceManagementPage /></ProtectedRoute>} />
@@ -73,7 +59,7 @@ export default function App() {
           path="/orders"
           element={
             <ProtectedRoute screen="orders">
-              {frontendV2Default ? <V2OrdersPage /> : <OrdersPage />}
+              <V2OrdersPage />
             </ProtectedRoute>
           }
         />
@@ -130,7 +116,7 @@ export default function App() {
           path="/monitoring"
           element={
             <ProtectedRoute screen="monitoring">
-              {frontendV2Default ? <V2MonitoringPage /> : <MonitoringPage />}
+              <V2MonitoringPage />
             </ProtectedRoute>
           }
         />
@@ -138,7 +124,7 @@ export default function App() {
           path="/monitoring/:cardId"
           element={
             <ProtectedRoute screen="monitoring">
-              {frontendV2Default ? <V2MonitoringCardDetailPage /> : <MonitoringCardDetailPage />}
+              <V2MonitoringCardDetailPage />
             </ProtectedRoute>
           }
         />

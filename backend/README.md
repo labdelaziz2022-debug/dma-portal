@@ -20,3 +20,7 @@ See `../../other/docs/OPENSHIFT_SPLIT_UAT.md` for the complete release and migra
 For approved .NET base-image mirrors/digests, pass `--build-arg DOTNET_SDK_IMAGE=... --build-arg DOTNET_RUNTIME_IMAGE=...` to `backend/Dockerfile`. Corporate package access is required for NuGet, npm, OS packages and the reporting ODBC driver; retain certificate validation and use the public build CA secret where necessary.
 
 The backend handoff also includes the reporting-view definitions/verification scripts under `../../other/docs/sql/` for DBA review. Runtime never applies that DDL; use the approved DBA deployment identity.
+
+## OpenShift API settings
+
+The split renderer uses `other/deploy/split/appsettings.Openshift.json` for public ASP.NET Core settings and combines them with the deployment inventory. The inventory supplies the public hostname, CORS origin and LDAP directory details. The .NET application receives the resulting ConfigMap environment variables. Provision the Portal, Reporting and Archive connection strings and bridge credentials in the existing API Secret. The empty fields in the JSON document are references for DevOps.

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
 const {OrderIdentity}=load('frontend/client/src/components/OrderIdentity.tsx');
 const html=render(React.createElement(OrderIdentity,{id:1234,name:'Client <Example>',kind:'Client'}));
 assert(html.indexOf('1234')<html.indexOf('Client &lt;Example&gt;'));

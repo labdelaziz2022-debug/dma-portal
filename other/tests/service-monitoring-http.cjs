@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),express=require('../backend/server/node_modules/express'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs'),{EventEmitter}=require('node:events');
+const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs'),{EventEmitter}=require('node:events');
 (async()=>{
  const old=process.env.SERVICE_MONITOR_ALLOWED_HOSTS;process.env.SERVICE_MONITOR_ALLOWED_HOSTS='fds.internal';
  const secretName='SERVICE_MONITOR_TOKEN_FIXTURE',oldSecret=process.env[secretName];process.env[secretName]='fixture-not-in-output';

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const express=require('../backend/server/node_modules/express');
+const express=require('../../backend/server/node_modules/express');
 (async()=>{
  const raw=[{orderDate:'2026-10-21',broker:'JPMO',bloomberg:'COMI EY',direction:'Buy',nin:'100123',market:'EGX',currency:'EGP',dollarRate:50,system:'DMA',localAmount:5000,usdAmount:100,quantity:10},{orderDate:'2026-10-20',broker:'JPMO',bloomberg:'COMI EY',direction:'Sell',nin:'100123',market:'EGX',currency:'EGP',dollarRate:50,system:'DMA',localAmount:2000,usdAmount:40,quantity:4},{orderDate:'2026-10-21',broker:'MS',bloomberg:'EMAAR UH',direction:'Buy',nin:'200123',market:'DFM',currency:'AED',dollarRate:3.67,system:'DMA',localAmount:734,usdAmount:200,quantity:20}];
  const user={userId:'test',email:'test@example.test',role:'admin',entitlements:{desks:['egypt'],canRevealNin:false}};

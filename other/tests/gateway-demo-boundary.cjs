@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),express=require('../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
+const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
 (async()=>{
  const previous={NODE_ENV:process.env.NODE_ENV,GATEWAY_SIGNING_SECRET:process.env.GATEWAY_SIGNING_SECRET};
  const {authRouter}=load('backend/server/src/routes/auth.ts');const app=express();app.use(express.json());app.use('/api/auth',authRouter);app.use((error,_req,res,_next)=>res.status(error.status||500).json({error:error.message}));

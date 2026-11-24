@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),load=require('./helpers/load-ts.cjs');
-const express=require('../backend/server/node_modules/express');
+const express=require('../../backend/server/node_modules/express');
 (async()=>{
  const captured=[];
  const pool={request(){return {input(){return this},async query(text){captured.push(text);if(text.includes('shortnamee AS currency'))return {recordset:[{currency:'EGP',rate:50,rateCount:1}]};return {recordset:[{marketId:1,value:500},{marketId:9,value:25}]}}}}};

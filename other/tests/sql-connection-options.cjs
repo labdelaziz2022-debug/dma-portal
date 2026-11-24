@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const load=require('./helpers/load-ts.cjs');
 const {integratedSqlConnectionString:build}=load('backend/server/src/db/sqlConnectionString.ts');
-const {parse}=require('../backend/server/node_modules/@tediousjs/connection-string');
+const {parse}=require('../../backend/server/node_modules/@tediousjs/connection-string');
 const base={server:'sql-listener.company.local',database:'DMA',driver:'ODBC Driver 18 for SQL Server',encrypt:true,trustServerCertificate:false,multiSubnetFailover:true};
 const read=value=>Object.fromEntries([...parse(value)].map(([k,v])=>[k.toLowerCase(),v]));
 const strict=read(build(base));
@@ -22,7 +22,7 @@ Module._load=function(name,...args){
   return originalLoad.call(this,name,...args);
 };
 let nativeDriver;
-try{nativeDriver=require('../backend/server/node_modules/mssql/msnodesqlv8');}finally{Module._load=originalLoad;}
+try{nativeDriver=require('../../backend/server/node_modules/mssql/msnodesqlv8');}finally{Module._load=originalLoad;}
 (async()=>{
   const pool=new nativeDriver.ConnectionPool({server:base.server,database:base.database,connectionString:build({...base,trustServerCertificate:true}),options:{trustedConnection:true,encrypt:true,trustServerCertificate:true}});
   await assert.rejects(pool.connect(),/intentional offline probe/);
@@ -41,6 +41,6 @@ assert.equal(operationalCategory(new Error('private business data')),undefined);
 // Dynamic import uses Node's ESM resolver, which does not append .js to package subpaths.
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const driverSpecifier=fs.readFileSync('backend/server/src/db/sqlServer.ts','utf8').match(/import\('(mssql\/[^']+)'\)/)[1];
-const resolution=spawnSync(process.execPath,['--input-type=module','-e',`import fs from 'node:fs'; import {fileURLToPath} from 'node:url'; if(!fs.existsSync(fileURLToPath(import.meta.resolve(${JSON.stringify(driverSpecifier)}))))process.exit(1);`],{cwd:path.resolve('server'),encoding:'utf8'});
+const resolution=spawnSync(process.execPath,['--input-type=module','-e',`import fs from 'node:fs'; import {fileURLToPath} from 'node:url'; if(!fs.existsSync(fileURLToPath(import.meta.resolve(${JSON.stringify(driverSpecifier)}))))process.exit(1);`],{cwd:path.resolve('backend/server'),encoding:'utf8'});
 assert.equal(resolution.status,0,resolution.stderr||'ESM driver subpath does not resolve to an existing file');
 console.log('Passed: the actual SQL driver import resolves under Node ESM.');

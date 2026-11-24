@@ -1,11 +1,9 @@
+import { getAppConfig } from "../appConfig";
 import { requestSignal } from "../lib/requestSignal";
 import {requestTimeoutMs} from '../lib/requestTimeout';
 // Thin typed fetch wrapper. All screen modules under api/screens/* funnel through
 // this so that swapping the API base URL, auth header, or error handling only
 // needs to change here.
-
-export const API_BASE_URL: string =
-  import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "") ?? "";
 
 const TOKEN_STORAGE_KEY = "dma-portal.token";
 
@@ -83,7 +81,7 @@ export async function apiRequest<T>(
   const { method = "GET", params, body, signal } = options;
   // Serialize once; mutations run directly with existing abort/auth/server checks.
   const payload = body===undefined?undefined:JSON.stringify(body);
-  const configuredTimeout = Number(import.meta.env.VITE_REQUEST_TIMEOUT_MS ?? 180000);
+  const { apiBaseUrl, requestTimeoutMs: configuredTimeout } = getAppConfig();
   const deadline = requestSignal(requestTimeoutMs(path,params,configuredTimeout,options.timeoutMs), signal);
   try {
   const token = getStoredToken();
@@ -98,7 +96,7 @@ export async function apiRequest<T>(
   if (options.adminLogin) headers["X-DMA-Admin-Login"] = "1";
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE_URL}${path}${buildQuery(params)}`, {
+  const res = await fetch(`${apiBaseUrl}${path}${buildQuery(params)}`, {
     method,
     headers,
     body: payload,
@@ -139,14 +137,14 @@ export async function apiRequestCsv(
   params?: RequestOptions["params"],
   signal?: AbortSignal,
 ): Promise<{ csv: string; warnings: string[] }> {
-  const configuredTimeout = Number(import.meta.env.VITE_REQUEST_TIMEOUT_MS ?? 180000);
+  const { apiBaseUrl, requestTimeoutMs: configuredTimeout } = getAppConfig();
   const deadline = requestSignal(requestTimeoutMs(path,params,configuredTimeout), signal);
   try {
   const token = getStoredToken();
   const headers: Record<string, string> = { Accept: "text/csv" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE_URL}${path}${buildQuery(params)}`, {
+  const res = await fetch(`${apiBaseUrl}${path}${buildQuery(params)}`, {
     method: "GET",
     headers,
     signal:deadline.signal,

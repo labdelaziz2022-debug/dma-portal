@@ -21,8 +21,6 @@ jobs:
       # Full-screen fixtures run the real Express app with mock SQL.
       - run: npm ci --prefix backend/server --ignore-scripts
       - run: npm run build
-        env:
-          VITE_ENABLE_FRONTEND_V2: "true"
         working-directory: frontend/client
       - run: npx playwright install --with-deps chromium
         working-directory: frontend/client

@@ -7,7 +7,7 @@ const load=require('./helpers/load-ts.cjs');
  const closed=new Promise(resolve=>{finish=resolve;});
  console.error=value=>lines.push(String(value));
  try{
-  load('backend/server/src/other/scripts/checkOrdersQuery.ts',{
+  load('backend/server/src/scripts/checkOrdersQuery.ts',{
    'dotenv/config':{},
    '../lib/logging':{logOperationalError:(event)=>events.push(event)},
    '../db/ordersRepository':{findOrders:async()=>{throw Object.assign(new Error('SECRET CONNECTION DETAIL'),{number:208});}},

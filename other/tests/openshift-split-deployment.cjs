@@ -5,6 +5,11 @@ const c={...example,host:'portal.apps.corp.test',apiImage:'registry.corp.test/ba
 assert.throws(()=>build(example));const bundle=build(c),info=inspect(bundle.combined);assert.equal(info.host,c.host);
 assert.equal(bundle.frontend.items.filter(i=>i.kind==='Deployment').length,1);assert.equal(bundle.backend.items.filter(i=>i.kind==='Deployment').length,1);assert(!bundle.backend.items.some(i=>i.kind==='Route'));
 const bp=bundle.backend.items.find(i=>i.kind==='Deployment').spec.template.spec;assert.equal(bp.containers.length,3);assert.equal(bp.containers.find(i=>i.name==='compatibility').envFrom.at(-1).configMapRef.name,'dma-portal-config');assert.equal(bundle.backend.items.find(i=>i.kind==='ConfigMap'&&i.metadata.name==='dma-portal-config').data.Legacy__BaseUrl,'http://127.0.0.1:4001');
+const runtime=bundle.frontend.items.find(item=>item.metadata.name==='dma-portal-frontend-runtime').data;
+assert.deepEqual(JSON.parse(runtime['app.config.json']),{apiBaseUrl:'',requestTimeoutMs:180000});
+const apiConfig=bundle.backend.items.find(item=>item.metadata.name==='dma-portal-config').data;
+assert.equal(apiConfig.Authentication__Ldap__Server,c.ldapServer);
+assert(!Object.keys(apiConfig).some(key=>key.startsWith('ConnectionStrings__')||key==='Authentication__DemoSecret'||key==='Legacy__GatewaySecret'));
 const mutate=fn=>{const m=structuredClone(bundle.combined);fn(m);assert.throws(()=>inspect(m));};
 mutate(m=>m.items.find(i=>i.kind==='Route').spec.to.name='dma-portal-backend');
 mutate(m=>m.items.find(i=>i.kind==='Deployment'&&i.metadata.name==='dma-portal-frontend').spec.template.spec.containers[0].envFrom.push({secretRef:{name:'dma-portal-api-secrets'}}));
@@ -14,6 +19,7 @@ mutate(m=>m.items.find(i=>i.kind==='Deployment'&&i.metadata.name==='dma-portal-b
 mutate(m=>m.items.find(i=>i.kind==='Deployment'&&i.metadata.name==='dma-portal-frontend').spec.template.spec.containers[0].securityContext.runAsNonRoot=false);
 mutate(m=>m.items.push({apiVersion:'batch/v1',kind:'Job',metadata:{name:'unexpected',namespace:c.namespace}}));
 mutate(m=>m.items.find(i=>i.kind==='Deployment'&&i.metadata.name==='dma-portal-frontend').spec.template.spec.containers[0].volumeMounts[0].mountPath='/etc/portal');
+mutate(m=>m.items.find(i=>i.metadata.name==='dma-portal-frontend-runtime').data['app.config.json']='{"apiBaseUrl":"https://outside.corp.test","requestTimeoutMs":180000}');
 const nginx=fs.readFileSync('frontend/nginx.conf.template','utf8');assert(nginx.includes('proxy_ssl_verify on'));assert(nginx.includes('proxy_set_header Host ${PORTAL_PUBLIC_HOST}'));assert(nginx.includes('proxy_read_timeout 310s'));assert(nginx.includes('try_files $uri $uri/ /index.html'));assert(nginx.includes('frame-ancestors'));
 const backendDocker=fs.readFileSync('backend/Dockerfile','utf8');assert(!backendDocker.includes('COPY client'));assert(backendDocker.includes('Portal__ServeFrontend=false'));
 console.log('Passed: two workload/service split, one public Route, TLS proxy, restricted frontend, backend-only persistent state/credentials, loopback reporting and unsafe-manifest rejection.');

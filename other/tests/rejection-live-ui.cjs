@@ -16,6 +16,6 @@ assert.match(card,/monitor-broker-orders-link/);
 assert.match(card,/refreshes every \{apiRefreshSeconds\} seconds/);
 assert.match(bell,/rejectionRows\.slice\(0,20\)/);
 assert.match(bell,/rejectionAge\(row\.orderDateTime\)/);
-assert.match(bell,/rejectionOrdersPath\(\{\.\.\.row,side\},\[\],ordersBasePath\)/);
+assert.match(bell,/rejectionOrdersPath\(\{\.\.\.row,side\},\[\]\)/);
 assert.match(bell,/onClick=\{\(\)=>setOpen\(!open\)\}/);
 console.log('Rejected Orders API: 3-second refresh, inline newest-first table, time-aware alarm list and exact Orders shortcut passed.');

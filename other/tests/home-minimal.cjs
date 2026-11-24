@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup:render}=require('../../frontend/client/node_modules/react-dom/server');
 function page(failed){
  const {CommandCenterPage}=load('frontend/client/src/pages/CommandCenterPage.tsx',{
   '../components/MarketSchedulePanel':{MarketSchedulePanel:()=>React.createElement('section',null,'Market phases')},

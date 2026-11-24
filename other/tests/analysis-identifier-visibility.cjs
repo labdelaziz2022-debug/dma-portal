@@ -12,7 +12,7 @@ const masked=reportNinResolver(user,true,'analysis-fixture');assert(masked('4001
 const logic=load('backend/server/src/lib/brokerClientAnalysis.ts');
 const rows=[{orderDate:'2026-10-21',broker:'ABC',market:'EGX',direction:'Buy',nin:'100123',bloomberg:'COMI EY',quantity:1,usdAmount:100,localAmount:5000,currency:'EGP',system:'DMA'}];
 const safe=logic.protectAnalysisRecords(rows,user,true);assert.equal(safe[0].nin,'xxxxx123');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup}=require('../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup}=require('../../frontend/client/node_modules/react-dom/server');
 const {AnalysisBreakdown,AnalysisContext}=load('frontend/client/src/components/AnalysisWorkspace.tsx');
 const html=renderToStaticMarkup(React.createElement(AnalysisBreakdown,{title:'Market activity',description:'All matching results',items:[{label:'<EGX>',value:100,detail:'2 clients'}],onSelect(){}}));
 assert(html.includes('&lt;EGX&gt;'));assert(html.includes('2 clients'));assert(html.includes('Filter by'));assert(!html.includes('<EGX>'));

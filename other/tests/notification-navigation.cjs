@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
-const React=require('../frontend/client/node_modules/react'),{renderToStaticMarkup}=require('../frontend/client/node_modules/react-dom/server');
+const React=require('../../frontend/client/node_modules/react'),{renderToStaticMarkup}=require('../../frontend/client/node_modules/react-dom/server');
 let effects=[],notifications=[],routes=[],focused=0;
 global.localStorage={getItem:()=>null,setItem:()=>{}};
 global.window={Notification:{permission:'granted'},focus:()=>focused++,location:{pathname:'/',assign:()=>assert.fail('Notification must not reload the page')}};

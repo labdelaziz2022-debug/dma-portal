@@ -77,8 +77,6 @@ test('B2BBrokerCode filters reach Today and Historical DMA Orders queries',async
  await mockOrdersWorkspace(page);
  await page.goto('/orders');
  await expect(page.getByRole('heading',{name:'DMA Orders'})).toBeVisible();
- const onboarding=page.getByRole('dialog',{name:/Welcome/});
- if(await onboarding.isVisible())await onboarding.getByRole('button',{name:'Skip'}).click();
  const filterBox=await page.locator('.orders-commandbar').boundingBox();
  const tableBox=await page.locator('.data-table-scroll').boundingBox();
  expect(filterBox).not.toBeNull();expect(tableBox).not.toBeNull();
@@ -103,10 +101,10 @@ test('B2BBrokerCode filters reach Today and Historical DMA Orders queries',async
  await historicalRequest;
 });
 
-test('V2 Orders preview keeps the table first and sends broker filters through the real API adapter',async({page},testInfo)=>{
+test('V2 Orders keeps production filters visible and sends broker filters through the API adapter',async({page},testInfo)=>{
  test.skip(testInfo.project.name!=='chromium','The V2 workflow needs one desktop contract run.');
  await mockOrdersWorkspace(page);
- await page.goto('/preview/orders');
+ await page.goto('/orders');
  await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
  await expect(page.getByRole('heading',{name:'DMA Orders'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Hide filters'})).toHaveAttribute('aria-expanded','true');
@@ -134,17 +132,18 @@ test('V2 Orders preview keeps the table first and sends broker filters through t
  await expect(page.locator('.v2-shell > .portal-option-picker')).toBeVisible();
 });
 
-test('V2 preview redirects users outside the controlled super-admin audience',async({page},testInfo)=>{
- test.skip(testInfo.project.name!=='chromium','The preview gate needs one desktop contract run.');
+test('Old preview bookmarks redirect with their filters intact',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='chromium','One desktop redirect contract run.');
  await mockOrdersWorkspace(page,{...operator,id:'smoke-admin-standard',isSuperAdmin:false});
- await page.goto('/preview/orders');
- await expect(page).toHaveURL(/\/orders$/);
+ await page.goto('/preview/orders?b2bBrokerSearch=UX-908A4E7C');
+ await expect(page).toHaveURL(/\/orders\?b2bBrokerSearch=UX-908A4E7C$/);
  await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
 });
 
-test('V2 is the default for standard users at production URLs',async({page},testInfo)=>{
+test('V2 is the only shell even with an old runtime config',async({page},testInfo)=>{
  test.skip(testInfo.project.name!=='chromium','One desktop route contract run.');
  await mockOrdersWorkspace(page,{...operator,id:'standard-operator',isSuperAdmin:false});
+ await page.route("**/app.config.json", (route) => route.fulfill({json:{frontendV2Default:false,enableFrontendV2:false}}));
  await page.goto('/orders?b2bBrokerSearch=UX-908A4E7C');
  await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
  await expect(page.getByRole('heading',{name:'DMA Orders'})).toBeVisible();
@@ -156,7 +155,7 @@ test('V2 is the default for standard users at production URLs',async({page},test
 test('V2 mobile navigation keeps focus out of the obscured workspace',async({page},testInfo)=>{
  test.skip(testInfo.project.name!=='mobile-chromium','The navigation drawer contract needs the narrow viewport.');
  await mockOrdersWorkspace(page);
- await page.goto('/preview/orders');
+ await page.goto('/orders');
  const menu=page.getByRole('button',{name:'Open navigation'});
  await menu.click();
  await expect(page.locator('#v2-primary-navigation')).toBeVisible();
@@ -173,7 +172,7 @@ test('V2 Force Cancel preserves exact selected-order requests without posting',a
  await mockIncidentWorkspace(page);
  let sendCalls=0;
  await page.route('**/api/screens/force-cancel/send',route=>{sendCalls+=1;return route.fulfill({status:500,json:{message:'Unexpected send'}});});
- await page.goto('/preview/force-cancel?orderIds=101,102');
+ await page.goto('/force-cancel?orderIds=101,102');
  await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
  await expect(page.getByRole('heading',{name:'Cancellation workspace'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Selected orders',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -185,7 +184,7 @@ test('V2 Force Cancel preserves exact selected-order requests without posting',a
  await request;
  await expect(page.getByText('1 of 2 selected orders are currently eligible.')).toBeVisible();
  await expect(page.getByRole('button',{name:'Review and POST to API'})).toBeDisabled();
- await page.getByRole('button',{name:'Order ID'}).click();
+ await page.getByRole('button',{name:'Order ID',exact:true}).click();
  await page.getByRole('button',{name:'Copy JSON'}).click();
  await page.getByRole('button',{name:'Download JSON'}).click();
  if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:'../../../other/docs/screenshots/force-cancel-v2-desktop.png',fullPage:true});
@@ -197,7 +196,7 @@ test('V2 Force Cancel preserves exact selected-order requests without posting',a
 test('V2 Force Cancel keeps Active and All batch scopes explicit',async({page},testInfo)=>{
  test.skip(testInfo.project.name!=='chromium','The batch scope contract needs one desktop run.');
  await mockIncidentWorkspace(page);
- await page.goto('/preview/force-cancel');
+ await page.goto('/force-cancel');
  await page.getByLabel('B2B broker',{exact:true}).selectOption('123');
  await page.getByLabel('Market',{exact:true}).selectOption('7');
  const activeRequest=page.waitForRequest(candidate=>{const url=new URL(candidate.url());return url.pathname==='/api/screens/force-cancel/orders'&&url.searchParams.get('selectionMode')==='batch'&&url.searchParams.get('orderScope')==='active'&&url.searchParams.get('brokerId')==='123'&&url.searchParams.get('marketId')==='7';});
@@ -211,15 +210,16 @@ test('V2 Force Cancel keeps Active and All batch scopes explicit',async({page},t
  await allRequest;
 });
 
-test('V2 Monitoring keeps rejection cards and drilldowns inside the preview workflow',async({page},testInfo)=>{
+test('V2 Monitoring links rejections and cards to their main routes',async({page},testInfo)=>{
  test.skip(testInfo.project.name!=='chromium','The monitoring drilldown needs one desktop contract run.');
  const failures:string[]=[];page.on('pageerror',error=>failures.push(error.message));
  const calls=await mockIncidentWorkspace(page);
- await page.goto('/preview/monitoring');
+ await page.goto('/monitoring');
  await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
  await expect(page.getByRole('heading',{name:'Monitoring cards'})).toBeVisible();
  await expect(page.getByRole('article',{name:'Rejected Orders API monitoring card'})).toContainText('refreshes every 3 seconds');
- const latest=page.getByText('Latest API rejection',{exact:true}).first(),earlier=page.getByText('Earlier API rejection',{exact:true}).first();
+ const apiCard=page.getByRole('article',{name:'Rejected Orders API monitoring card'});
+ const latest=apiCard.getByRole('cell',{name:/^Latest API rejection\.?$/}).first(),earlier=apiCard.getByRole('cell',{name:/^Earlier API rejection\.?$/}).first();
  await expect(latest).toBeVisible();await expect(earlier).toBeVisible();
  expect((await latest.boundingBox())!.y).toBeLessThan((await earlier.boundingBox())!.y);
  const firstPollCount=calls.apiRejections;
@@ -227,20 +227,20 @@ test('V2 Monitoring keeps rejection cards and drilldowns inside the preview work
  await page.waitForTimeout(500);
  expect(calls.apiRejections).toBe(firstPollCount+1);
  if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:'../../../other/docs/screenshots/monitoring-v2-desktop.png',fullPage:true});
- await page.getByRole('link',{name:/Check subsequent orders/}).first().click();
- await expect(page).toHaveURL(url=>url.pathname==='/preview/orders'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C'&&url.searchParams.get('securitySearch')==='COMI EY'&&url.searchParams.get('orderSideId')==='2');
+ await apiCard.getByRole('link',{name:/UX-908A4E7C/}).first().click();
+ await expect(page).toHaveURL(url=>url.pathname==='/orders'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C'&&url.searchParams.get('securitySearch')==='COMI EY'&&url.searchParams.get('orderSideId')==='2');
  const requestsBeforeReturn=calls.apiRejections;
  await page.getByRole('link',{name:'Card Monitor'}).click();
- await expect(page).toHaveURL(/\/preview\/monitoring$/);
+ await expect(page).toHaveURL(/\/monitoring$/);
  await page.waitForTimeout(400);
  expect(calls.apiRejections).toBe(requestsBeforeReturn);
  await page.getByRole('link',{name:'Open Tag 58 Rejections details'}).click();
- await expect(page).toHaveURL(/\/preview\/monitoring\/tag58\?event=event-1/);
+ await expect(page).toHaveURL(/\/monitoring\/tag58\?event=event-1/);
  await expect(page.getByRole('heading',{name:'Complete alert data'})).toBeVisible();
  await expect(page.getByRole('cell',{name:'Latest rejection',exact:true}).first()).toBeVisible();
- await expect(page.getByRole('link',{name:/Open DMA Orders filtered by this row/}).first()).toHaveAttribute('href',/\/preview\/orders\?.*b2bBrokerSearch=UX-908A4E7C.*securitySearch=COMI\+EY/);
+ await expect(page.getByRole('link',{name:/Open DMA Orders filtered by this row/}).first()).toHaveAttribute('href',/\/orders\?.*b2bBrokerSearch=UX-908A4E7C.*securitySearch=COMI\+EY/);
  await page.getByRole('button',{name:'← Alert inbox'}).click();
- await expect(page).toHaveURL(/\/preview\/monitoring$/);
+ await expect(page).toHaveURL(/\/monitoring$/);
  expect(failures).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });
@@ -248,7 +248,7 @@ test('V2 Monitoring keeps rejection cards and drilldowns inside the preview work
 test('V2 incident workspaces avoid document overflow on mobile',async({page},testInfo)=>{
  test.skip(testInfo.project.name!=='mobile-chromium','This contract targets the narrow viewport.');
  await mockIncidentWorkspace(page);
- for(const path of ['/preview/force-cancel?orderIds=101,102','/preview/monitoring']){
+ for(const path of ['/force-cancel?orderIds=101,102','/monitoring']){
   await page.goto(path);
   await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
   if(path.includes('force-cancel'))await expect(page.getByRole('heading',{name:'Cancellation workspace'})).toBeVisible();
@@ -262,7 +262,7 @@ test('V2 incident workspaces keep data contained at laptop width',async({page},t
  test.skip(testInfo.project.name!=='chromium','This contract targets the laptop viewport.');
  await page.setViewportSize({width:1024,height:768});
  await mockIncidentWorkspace(page);
- for(const path of ['/preview/force-cancel?orderIds=101,102','/preview/monitoring']){
+ for(const path of ['/force-cancel?orderIds=101,102','/monitoring']){
   await page.goto(path);
   if(path.includes('force-cancel'))await expect(page.getByRole('heading',{name:'Cancellation workspace'})).toBeVisible();
   else await expect(page.getByRole('article',{name:'Rejected Orders API monitoring card'})).toBeVisible();
@@ -341,7 +341,7 @@ test('Order lifecycle combines FIX and fills, recovers zero results and preserve
 test('table columns resize directly and preserve widths after reload',async({page},testInfo)=>{
  test.skip(testInfo.project.name!=='chromium','Desktop pointer and keyboard sizing.');
  await mockOrdersWorkspace(page);
- await page.goto('/preview/orders');
+ await page.goto('/orders');
  const handle=page.getByRole('button',{name:/^Resize .+ column$/}).first();
  await expect(handle).toBeVisible();
  const header=handle.locator('..');

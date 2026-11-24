@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),express=require('../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
+const assert=require('node:assert/strict'),express=require('../../backend/server/node_modules/express'),load=require('./helpers/load-ts.cjs');
 let calls=[];
 const {b2brokerRouter}=load('backend/server/src/routes/b2broker.ts',{'../db/dmaReferenceRepository':{findB2Brokers:async(filters,warnings)=>{calls.push(filters);warnings.push('Fixture identity warning');return[{code:'CAPINV',b2bBrokerId:'1092'}];},asDmaReferenceDatabaseError:error=>error}});
 (async()=>{

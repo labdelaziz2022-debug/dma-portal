@@ -13,7 +13,7 @@ import {rejectionFixSide,rejectionOrdersPath} from '../lib/rejectionOrders';
 import {orderJourneyPath} from '../lib/orderLifecycle';
 import {brokerReportingDay} from '../lib/brokerAnalysisPeriod';
 import './PortalApis.css';
-export function ApiRejectedOrdersCard({ordersBasePath='/orders',compact=false}:{ordersBasePath?:string;compact?:boolean}={}){
+export function ApiRejectedOrdersCard({compact=false}:{compact?:boolean}={}){
  const brokerDirectory=useBrokerIdentities();
  const {user}=useAuth(),{apiRejections:report,apiRejectionsLoading,apiRejectionsError,apiRejectionPendingRows,apiRefreshSeconds,setApiRefreshSeconds,apiRejectionPendingCount,acknowledgeApiRejections,refreshApiRejections}=useMonitoringAlerts(),[params,setParams]=useSearchParams(),[open,setOpen]=useState(()=>params.get('apiRejectedOrders')==='1'),[search,setSearch]=useState(''),[broker,setBroker]=useState(''),[security,setSecurity]=useState(''),[side,setSide]=useState(''),[page,setPage]=useState(0),[inlineLimit,setInlineLimit]=useState(compact?8:25),dialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{setInlineLimit(compact?8:25);},[compact]);
@@ -31,7 +31,7 @@ export function ApiRejectedOrdersCard({ordersBasePath='/orders',compact=false}:{
  const brokers=useMemo(()=>[...new Set((report?.data??[]).map(row=>row.b2BBrokerCode).filter(Boolean))].sort(),[report?.data]);
  const securities=useMemo(()=>[...new Set((report?.data??[]).map(row=>row.bloombergCode||row.ricCode||row.isinCode).filter(Boolean))].sort(),[report?.data]);
  const sides=useMemo(()=>[...new Set((report?.data??[]).map(apiSide).filter(Boolean))].sort(),[report?.data]);
- const ordersPath=(row:ApiRejection)=>rejectionOrdersPath({...row,side:apiSide(row)},[],ordersBasePath);
+ const ordersPath=(row:ApiRejection)=>rejectionOrdersPath({...row,side:apiSide(row)},[]);
  const pageIndex=Math.min(page,Math.max(0,Math.ceil(rows.length/50)-1));
  const rejectedColumns:ColumnDef<ApiRejection>[]=[
   {key:'messageId',label:'Rejection ID',render:row=>row.dmaServiceMessageID,sortAccessor:row=>row.dmaServiceMessageID},

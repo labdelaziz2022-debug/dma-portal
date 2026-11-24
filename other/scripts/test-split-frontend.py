@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory(prefix='efg-split-proxy-') as folder:
   status,body,headers=request(port,'/api/echo',('Origin: https://portal.split.test','X-DMA-Portal-Login: 1','Authorization: Bearer isolated-smoke'))
   assert status==200;report=json.loads(body);assert report['host']=='portal.split.test' and report['origin']=='https://portal.split.test' and report['marker']=='1' and report['authorized'];assert 'no-store' in headers.lower()
   status,body,headers=request(port,'/orders');assert status==200 and 'text/html' in headers.lower();assert 'content-security-policy:' in headers.lower() and 'x-frame-options: DENY'.lower() in headers.lower()
+  status,body,headers=request(port,'/app.config.json');assert status==200 and json.loads(body)=={'apiBaseUrl':'','requestTimeoutMs':180000};assert 'no-store' in headers.lower()
   assert request(port,'/assets/does-not-exist.js')[0]==404;assert request(port,'/api/not-a-spa')[0]==404
   assert request(port,'/',('Host: unexpected.split.test',))[0]==421
   bad,bad_port=frontend('wrong.split.test')

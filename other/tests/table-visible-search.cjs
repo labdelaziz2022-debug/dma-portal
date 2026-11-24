@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),React=require('../frontend/client/node_modules/react'),load=require('./helpers/load-ts.cjs');
+const assert=require('node:assert/strict'),React=require('../../frontend/client/node_modules/react'),load=require('./helpers/load-ts.cjs');
 const {tableSearchText:text}=load('frontend/client/src/lib/tableSearchText.ts');
 const cell=React.createElement('div',null,React.createElement('strong',null,'CAPINV'),React.createElement('small',null,'ID ',1092),React.createElement('span',null,'Default'));
 assert.match(text(cell),/CAPINV/);assert.match(text(cell),/ID\s+1092/);assert.match(text(cell),/Default/);
