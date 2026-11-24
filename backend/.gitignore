@@ -1,0 +1,60 @@
+**/node_modules/
+**/*.keytab
+**/*.pfx
+**/*.p12
+deploy/*.local.json
+deploy/*.release.json
+/artifacts/
+/reports/
+/.cache/
+**/__pycache__/
+**/*.pyc
+**/bin/
+**/obj/
+**/dist/
+**/playwright-report/
+**/test-results/
+**/.lighthouseci/
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+server/data/*
+!server/data/.gitkeep
+**/appsettings.Local.json
+*.user
+*.suo
+*.bak
+*.log
+*.zip
+/data/
+**/*.json.backups/
+**/*.json.*.tmp
+
+DmaPortal.Api/wwwroot/
+
+# Keep locally supplied trust material out of source control.
+certificates/
+
+# Private daily ATDL reference snapshot (including atomic temporary files).
+**/atdl-reference-cache.json
+**/atdl-reference-cache.json.*.tmp
+
+# Private service monitor configuration/state and atomic temporary files.
+**/service-monitor.json
+**/service-monitor.json.*.tmp
+**/force-cancel-api.json
+
+# Private administrator-configured reporting API endpoints.
+**/portal-apis.json
+
+# Deployment inputs and private material
+*.key
+*.pem
+*.crt
+*.pfx
+*.keytab
+*.kubeconfig
+*.inventory.local.json
+*.release.json

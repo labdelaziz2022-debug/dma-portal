@@ -1,19 +1,40 @@
-# EFG ET Portal — frontend UAT package
+# DMA Portal frontend
 
-This package contains the React/TypeScript source under `frontend/client/`, an independent Nginx Dockerfile under `frontend/`, and the shared split-deployment release files. It contains no backend source or database/authentication secrets.
+This folder builds and deploys the V2 React interface as its own Linux OpenShift workload. Nginx serves the public HTTPS Route and forwards `/api/*` and `/health/*` to the private backend Service.
 
-Build from this package's root (or the repository root):
+## Configuration
+
+| File | Purpose |
+| --- | --- |
+| [deploy/app.config.json](deploy/app.config.json) | Public browser settings. Keep `apiBaseUrl` empty for same-origin requests. Set `requestTimeoutMs` to a positive value up to 310,000 ms. |
+| [deploy/inventory.example.json](deploy/inventory.example.json) | OpenShift namespace, public hostname, immutable frontend image digest and replica count. |
+| [deploy/openshift.example.yaml](deploy/openshift.example.yaml) | Rendered example for review. It uses placeholder hosts and image digests. |
+| [nginx.conf.template](nginx.conf.template) | HTTPS SPA hosting and verified HTTPS proxy to `dma-portal-backend:8443`. |
+
+Use the same namespace and public hostname in both service inventories. The frontend needs `dma-portal-registry` for image pulls, `dma-portal-tls` for the portal certificate and key, and `dma-portal-ca-bundle` for the public CA chain that validates the backend certificate. Provision these separately in OpenShift. SQL, AD and signing credentials belong in backend Secrets.
+
+## Build and deploy
+
+Run from this folder, or from the root of the extracted frontend package.
 
 ```sh
-docker build --platform linux/amd64 -f frontend/Dockerfile -t YOUR_REGISTRY/efg-et-frontend:UAT_RELEASE .
+docker build --platform linux/amd64 -t YOUR_REGISTRY/dma-portal-frontend:RELEASE .
+docker push YOUR_REGISTRY/dma-portal-frontend:RELEASE
+cp deploy/inventory.example.json /protected/frontend.inventory.json
 ```
 
-Use an approved Node 22 mirror/digest for `BUILD_NODE_IMAGE` and a reviewed digest for `FRONTEND_RUNTIME_IMAGE` via `--build-arg`. The default is the maintained upstream unprivileged Nginx stable Alpine tag. If a corporate build proxy is required, use the public CA with `--secret id=proxy_ca,src=/protected/build-ca.pem`; the existing build helper uses it without copying it into the release. Keep TLS verification enabled.
+Set the real values in the private inventory. Use the pushed image's digest in `frontendImage`. Once the private backend Service is available, render and deploy the frontend independently.
 
-The frontend serves HTTPS 8443. Relative `/api/*` and `/health/*` calls proxy to the private backend service over verified HTTPS. There is no browser-facing second API hostname and no frontend-held SQL, AD or signing credential. The frontend requires the portal TLS Secret and public backend-issuer CA bundle. Its proxy configuration contains `PORTAL_PUBLIC_HOST`, `PORTAL_BACKEND_HOST` and `PORTAL_BACKEND_TLS_NAME`.
+```sh
+node deploy/render.cjs /protected/frontend.inventory.json > /protected/frontend.release.json
+node deploy/preflight.cjs /protected/frontend.release.json
+oc apply --dry-run=server -f /protected/frontend.release.json
+oc apply -f /protected/frontend.release.json
+oc -n YOUR_NAMESPACE rollout status deployment/dma-portal-frontend
+```
 
-DevOps must coordinate image digests with the backend team. Follow `other/docs/OPENSHIFT_SPLIT_UAT.md` to render, check and apply the two workloads. Default frontend deployment: two replicas, RollingUpdate, no persistent volume. The readiness probe also checks backend readiness.
+Check the public Route, `/app.config.json` and `/health/ready`. The last endpoint verifies the HTTPS path to the backend. To update public settings, edit `app.config.json` and render the manifest again. Its checksum triggers a frontend rollout using the same image.
 
-## Runtime settings
+Use `BUILD_NODE_IMAGE` and `FRONTEND_RUNTIME_IMAGE` build arguments for approved registry mirrors. Supply a build proxy CA with `--secret id=proxy_ca,src=/protected/build-ca.pem` when required. Run the portable frontend checks with `sh scripts/check.sh` after installing Playwright Chromium. Run `sh scripts/lighthouse-check.sh` with Lighthouse CI installed to check the built browser bundle. Run the container smoke test with `python3 scripts/test-container.py IMAGE`.
 
-Edit `other/deploy/split/app.config.json` and render the split manifest. After the frontend rolls out, browsers load its ConfigMap at `/app.config.json` before the first API request. Leave `apiBaseUrl` empty to use the same public Route. Set `requestTimeoutMs` for browser requests and CSV exports, up to 310,000 milliseconds. The file is public and can contain browser settings only.
+[User guide](docs/USER_GUIDE.md) · [Architecture](docs/architecture.pdf)

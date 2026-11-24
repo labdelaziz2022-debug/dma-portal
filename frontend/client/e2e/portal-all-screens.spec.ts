@@ -11,7 +11,7 @@ let apiBase:string;
 let session:{token:string;user:{id:string;[key:string]:unknown}};
 const pendingRequests=new WeakMap<Page,{count:number}>();
 test.beforeAll(async()=>{
- fixture=fork(fileURLToPath(new URL('../../../other/tests/helpers/browser-demo-server.cjs',import.meta.url)),[],{stdio:['ignore','ignore','inherit','ipc']});
+ fixture=fork(fileURLToPath(new URL('../../../backend/tests/helpers/browser-demo-server.cjs',import.meta.url)),[],{stdio:['ignore','ignore','inherit','ipc']});
  apiBase=await new Promise<string>((resolve,reject)=>{
   fixture.once('message',(message:unknown)=>resolve((message as {url:string}).url));
   fixture.once('exit',code=>reject(Error(`Browser API fixture exited ${code}`)));
@@ -72,7 +72,7 @@ for(const [name,path] of screens)test(`V2 full portal: ${name}`,async({page},tes
   expect(navigation?.height,'Administration navigation must leave room for the selected section').toBeLessThan(360);
  }
  if(process.env.CAPTURE_V2_SCREENSHOTS==='1'&&['DMA Trade Analysis','B2Broker Workspace','FIX Parser','Screen permissions','Home'].includes(name)){
-  await page.screenshot({path:`../../../other/docs/screenshots/v2-all-${name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
+  await page.screenshot({path:`test-results/screenshots/v2-all-${name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
  }
 });
 

@@ -1,26 +1,58 @@
-# EFG ET Portal — backend UAT package
+# DMA Portal backend
 
-This package contains the .NET 10 API (`backend/DmaPortal.Api`), the Node 22 reporting/monitoring API (`backend/server/`), and the shared split-deployment release files. It contains no React application source or generated frontend assets.
+This folder builds and deploys the private Linux OpenShift backend. The .NET 10 API, Node reporting process and Kerberos ticket refresher share one pod. The Node listener stays on `127.0.0.1:4001`; the frontend reaches the API on `dma-portal-backend:8443`. The backend uses one replica and a private PVC for application state.
 
-Build both backend images from this package's root (or the repository root):
+## Configuration
+
+| File | Purpose |
+| --- | --- |
+| [deploy/appsettings.Openshift.json](deploy/appsettings.Openshift.json) | Public .NET API profile for LDAPS, HTTPS, private state, reporting and the loopback bridge. |
+| [deploy/inventory.example.json](deploy/inventory.example.json) | Namespace, public hostname, API and reporting image digests, AD/Kerberos settings, SQL listeners, egress and optional reporting database overrides. |
+| [deploy/openshift.example.yaml](deploy/openshift.example.yaml) | Review template generated with placeholder values. |
+
+Set the public hostname and directory values in the inventory. The renderer converts the public API settings to ConfigMap environment variables and applies the inventory values. Reporting uses the configured SQL and PostTrade listeners with Kerberos. Provision the native Reporting and Archive connection strings through `dma-portal-api-secrets`. The Portal connection is optional when the reviewed private JSON state path `/data/native` is configured. For SQL connections, use encrypted integrated authentication and certificate validation.
+
+| OpenShift prerequisite | Values |
+| --- | --- |
+| `dma-portal-api-secrets` | Reporting, Archive and optional Portal connection strings under `ConnectionStrings__*`; `Authentication__DemoSecret`, `Legacy__GatewaySecret` and the first-time `Authentication__SuperAdmin__InitialPassword` if required. |
+| `dma-portal-compat-secrets` | `SESSION_SIGNING_SECRET` and `GATEWAY_SIGNING_SECRET`, matching the corresponding API signing keys. Optional approved integration tokens also belong here. |
+| `dma-portal-kerberos` | `principal` and `service.keytab`. |
+| `dma-portal-tls`, `dma-portal-registry` | Portal certificate and key matching the public hostname, plus registry pull credentials. |
+| `dma-portal-ad-ca`, `dma-portal-ca-bundle` | Public AD and company CA certificates. |
+
+Apply the approved [reporting views](docs/sql/PORTAL_REPORTING_VIEWS.sql) and verify them with the DBA. Back up the existing private state PVC before replacing a deployment. Keep one running state owner.
+
+## Build and deploy
+
+Run from this folder, or from the root of the extracted backend package.
 
 ```sh
-docker build --platform linux/amd64 -f backend/Dockerfile -t YOUR_REGISTRY/efg-et-backend:UAT_RELEASE .
-docker build --platform linux/amd64 -f Dockerfile.compat -t YOUR_REGISTRY/efg-et-reporting:UAT_RELEASE .
+docker build --platform linux/amd64 -t YOUR_REGISTRY/dma-portal-backend:RELEASE .
+docker build --platform linux/amd64 -f Dockerfile.compat -t YOUR_REGISTRY/dma-portal-compat:RELEASE .
+docker push YOUR_REGISTRY/dma-portal-backend:RELEASE
+docker push YOUR_REGISTRY/dma-portal-compat:RELEASE
+cp deploy/inventory.example.json /protected/backend.inventory.json
 ```
 
-The backend is **one deployment/service**. Its pod keeps .NET HTTPS 8443, the Node API on private loopback 4001, and the existing Kerberos init/refresher helpers. This preserves the gateway's loopback/signature security boundary and existing monitoring scheduler. It uses one replica, Recreate rollout and the private `/data` persistent volume for JSON configuration, audited account state and encrypted short-lived cache.
+Set the real values in the private inventory. Use the pushed image digests in `apiImage` and `compatImage`. Use the same namespace and public hostname as the frontend inventory.
 
-`Portal__ServeFrontend=false` disables static SPA hosting in this image. `/api/*`, `/health/live` and `/health/ready` remain available. Only the frontend workload can reach backend HTTPS under the supplied NetworkPolicies; no public backend Route is created.
+```sh
+node deploy/render.cjs /protected/backend.inventory.json > /protected/backend.release.json
+node deploy/preflight.cjs /protected/backend.release.json
+node deploy/preflight.cjs /protected/backend.release.json --cluster
+oc apply --dry-run=server -f /protected/backend.release.json
+oc apply -f /protected/backend.release.json
+oc -n YOUR_NAMESPACE rollout status deployment/dma-portal-backend
+```
 
-DevOps must provision SQL/AD/Kerberos connectivity, existing Secrets, public trust bundles and persistent storage. Authentication/signing credentials and the service keytab stay in the backend workload. Keep the reviewed strong emergency-admin Secret and existing account registry; no reset or weak production password is introduced.
+Deploy the frontend after backend readiness. In staging, verify corporate LDAP sign-in, SQL access, current and archive Orders, PostTrade, and a compatibility screen. Remove the bootstrap password Secret key after first-time setup and restart the backend.
 
-See `../../other/docs/OPENSHIFT_SPLIT_UAT.md` for the complete release and migration procedure, exact Secret names and UAT checks.
+Use `DOTNET_SDK_IMAGE` and `DOTNET_RUNTIME_IMAGE` build arguments for approved .NET base-image mirrors. If required, pass the public proxy CA with `--secret id=proxy_ca,src=/protected/build-ca.pem`.
 
-For approved .NET base-image mirrors/digests, pass `--build-arg DOTNET_SDK_IMAGE=... --build-arg DOTNET_RUNTIME_IMAGE=...` to `backend/Dockerfile`. Corporate package access is required for NuGet, npm, OS packages and the reporting ODBC driver; retain certificate validation and use the public build CA secret where necessary.
+## Validation and release checks
 
-The backend handoff also includes the reporting-view definitions/verification scripts under `../../other/docs/sql/` for DBA review. Runtime never applies that DDL; use the approved DBA deployment identity.
+Run `sh scripts/check.sh` for local backend checks. With both service folders present and dependencies installed, it also runs the integration suite. Run `python3 scripts/test-container-compat.py IMAGE` for the compatibility image smoke test.
 
-## OpenShift API settings
+The repository checks run through these scripts in the DevOps pipeline. Run `sh scripts/security-check.sh FRONTEND_IMAGE API_IMAGE COMPATIBILITY_IMAGE REPORT_DIRECTORY` with Trivy for image scans, SBOMs, redacted secret evidence and the severity gate. Use `sh scripts/codeql-check.sh OUTPUT_DIRECTORY` with an authorized CodeQL CLI for source analysis. From the repository root, `node backend/scripts/stage-service.cjs frontend|backend /path/to/output` stages an independent source package from a clean commit.
 
-The split renderer uses `other/deploy/split/appsettings.Openshift.json` for public ASP.NET Core settings and combines them with the deployment inventory. The inventory supplies the public hostname, CORS origin and LDAP directory details. The .NET application receives the resulting ConfigMap environment variables. Provision the Portal, Reporting and Archive connection strings and bridge credentials in the existing API Secret. The empty fields in the JSON document are references for DevOps.
+[Architecture](docs/architecture.pdf) · [Identity administration](docs/IDENTITY_ADMINISTRATION.md) · [Private JSON state](docs/JSON_STORAGE.md)

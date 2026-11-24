@@ -1,0 +1,17 @@
+{
+  "name": "dma-portal-backend",
+  "private": true,
+  "scripts": {
+    "build": "dotnet build DmaPortal.Api/DmaPortal.Api.csproj -c Release && npm run build --prefix server",
+    "dev": "node scripts/dev.cjs",
+    "test:native": "dotnet run --project DmaPortal.Tests",
+    "test:integration": "node tests/run.cjs",
+    "lint": "npm run lint --prefix server",
+    "deploy:render": "node deploy/render.cjs",
+    "deploy:preflight": "node deploy/preflight.cjs",
+    "dev:share": "node scripts/dev.cjs --share",
+    "dev:sql": "node scripts/dev.cjs --sql",
+    "dev:ldap": "node scripts/ldap.cjs",
+    "git:check": "node scripts/git-worktree.cjs"
+  }
+}

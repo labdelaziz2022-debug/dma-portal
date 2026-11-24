@@ -1,0 +1,6 @@
+{
+  "namespace": "dma-portal",
+  "host": "portal.apps.example.invalid",
+  "frontendImage": "registry.example.invalid/dma-portal-frontend@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "frontendReplicas": 2
+}

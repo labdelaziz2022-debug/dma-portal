@@ -187,7 +187,7 @@ test('V2 Force Cancel preserves exact selected-order requests without posting',a
  await page.getByRole('button',{name:'Order ID',exact:true}).click();
  await page.getByRole('button',{name:'Copy JSON'}).click();
  await page.getByRole('button',{name:'Download JSON'}).click();
- if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:'../../../other/docs/screenshots/force-cancel-v2-desktop.png',fullPage:true});
+ if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:'test-results/screenshots/force-cancel-v2-desktop.png',fullPage:true});
  expect(sendCalls).toBe(0);
  expect(failures).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
@@ -226,7 +226,7 @@ test('V2 Monitoring links rejections and cards to their main routes',async({page
  await expect.poll(()=>calls.apiRejections,{timeout:3750,intervals:[250]}).toBe(firstPollCount+1);
  await page.waitForTimeout(500);
  expect(calls.apiRejections).toBe(firstPollCount+1);
- if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:'../../../other/docs/screenshots/monitoring-v2-desktop.png',fullPage:true});
+ if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:'test-results/screenshots/monitoring-v2-desktop.png',fullPage:true});
  await apiCard.getByRole('link',{name:/UX-908A4E7C/}).first().click();
  await expect(page).toHaveURL(url=>url.pathname==='/orders'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C'&&url.searchParams.get('securitySearch')==='COMI EY'&&url.searchParams.get('orderSideId')==='2');
  const requestsBeforeReturn=calls.apiRejections;
@@ -254,7 +254,7 @@ test('V2 incident workspaces avoid document overflow on mobile',async({page},tes
   if(path.includes('force-cancel'))await expect(page.getByRole('heading',{name:'Cancellation workspace'})).toBeVisible();
   else await expect(page.getByRole('article',{name:'Rejected Orders API monitoring card'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-  if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`../../../other/docs/screenshots/${path.includes('force-cancel')?'force-cancel':'monitoring'}-v2-mobile.png`,fullPage:true});
+  if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`test-results/screenshots/${path.includes('force-cancel')?'force-cancel':'monitoring'}-v2-mobile.png`,fullPage:true});
  }
 });
 
@@ -318,7 +318,7 @@ test('Order lifecycle combines FIX and fills, recovers zero results and preserve
  await timeline.getByRole('button',{name:'Export timeline',exact:true}).click();
  expect((await download).suggestedFilename()).toBe('dma-order-101-timeline.csv');
  await page.evaluate(()=>{(document.activeElement as HTMLElement)?.blur();window.scrollTo(0,0);});
- if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`../../../other/docs/screenshots/order-lifecycle-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
+ if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`test-results/screenshots/order-lifecycle-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
  await page.route('**/api/screens/orders/101/fix-messages**',route=>route.fulfill({status:503,json:{error:'FIX unavailable'}}));
  await page.getByRole('button',{name:'Refresh',exact:true}).click();
  await expect(timeline.getByRole('button',{name:'Retry FIX'})).toBeVisible();
@@ -333,7 +333,7 @@ test('Order lifecycle combines FIX and fills, recovers zero results and preserve
  const request=calls.filter(url=>url.pathname==='/api/screens/orders').at(-1)!;
  expect(request.searchParams.get('source')).toBe('historical');expect(request.searchParams.get('fromUtc')).toBe('2020-01-01T00:00:00.000Z');expect(request.searchParams.get('toUtc')).toBe('2020-01-02T00:00:00.000Z');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
- if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`../../../other/docs/screenshots/order-lifecycle-archive-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
+ if(process.env.CAPTURE_V2_SCREENSHOTS==='1')await page.screenshot({path:`test-results/screenshots/order-lifecycle-archive-${testInfo.project.name}.png`,fullPage:true,scale:'css'});
  if(testInfo.project.name==='mobile-chromium')expect(await page.locator('.journey-context dl').evaluate(element=>getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
 });
 

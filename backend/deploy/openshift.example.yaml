@@ -1,0 +1,712 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "ServiceAccount",
+      "metadata": {
+        "name": "dma-portal-backend",
+        "namespace": "dma-portal",
+        "labels": {
+          "app": "dma-portal-backend"
+        }
+      },
+      "automountServiceAccountToken": false
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "dma-portal-config",
+        "namespace": "dma-portal",
+        "labels": {
+          "app": "dma-portal-backend"
+        }
+      },
+      "data": {
+        "ASPNETCORE_ENVIRONMENT": "Production",
+        "Authentication__Mode": "Ldap",
+        "Authentication__DemoEnabled": "false",
+        "Authentication__Ldap__Server": "dc01.corp.example.invalid",
+        "Authentication__Ldap__Domain": "CORP",
+        "Authentication__Ldap__BaseDn": "DC=corp,DC=example,DC=invalid",
+        "Authentication__Ldap__CertificateFolder": "/etc/ad-ca",
+        "Authentication__Windows__AllowedDomains__0": "CORP",
+        "AllowedHosts": "portal.apps.example.invalid",
+        "Cors__Origins__0": "https://portal.apps.example.invalid",
+        "Legacy__Enabled": "true",
+        "Legacy__BaseUrl": "http://127.0.0.1:4001",
+        "Migration__NativeOrders": "false",
+        "Reporting__DataSource": "SqlServer",
+        "Reporting__ReferenceDatabase": "DMA",
+        "Reporting__ArchiveCommandTimeoutSeconds": "180",
+        "Kestrel__Endpoints__Https__Url": "https://0.0.0.0:8443",
+        "Kestrel__Endpoints__Https__Certificate__Path": "/etc/portal-tls/tls.crt",
+        "Kestrel__Endpoints__Https__Certificate__KeyPath": "/etc/portal-tls/tls.key",
+        "NODE_ENV": "production",
+        "HOST": "127.0.0.1",
+        "PORT": "4001",
+        "SQL_AUTH_MODE": "kerberos",
+        "SQL_TRUSTED_CONNECTION": "true",
+        "SQL_ENCRYPT": "true",
+        "SQL_TRUST_SERVER_CERTIFICATE": "false",
+        "SQL_UPDATES_ENABLED": "false",
+        "ROUTING_WRITES_ENABLED": "false",
+        "SQL_REPORTING_VIEWS_ENABLED": "true",
+        "ORDERS_DATA_SOURCE": "sqlserver",
+        "TRADE_ANALYSIS_DATA_SOURCE": "sqlserver",
+        "STREAM_ANALYSIS_DATA_SOURCE": "sqlserver",
+        "ATDL_DATA_SOURCE": "sqlserver",
+        "SQL_SERVER": "sql-listener.corp.example.invalid",
+        "SQL_PORT": "1433",
+        "SQL_DATABASE": "DMA",
+        "SQL_DATABASE_ORDERS": "DMA",
+        "SQL_DATABASE_ORDERS_ARCHIVE": "Arch_dma",
+        "SQL_DATABASE_TRADE_TODAY": "DMA",
+        "SQL_DATABASE_TRADE_ARCHIVE": "Arch_dma",
+        "SQL_DATABASE_STREAM_TODAY": "DMAstream",
+        "SQL_DATABASE_STREAM_ARCHIVE": "Arch_dmastream",
+        "SQL_ATDL_SERVER": "posttrade-listener.corp.example.invalid",
+        "SQL_ATDL_PORT": "1433",
+        "SQL_ATDL_DATABASE": "PostTrade",
+        "SQL_CLIENTS_LOCAL_DATABASE": "BS",
+        "SQL_ARCHIVE_REQUEST_TIMEOUT_MS": "180000",
+        "PORTAL_DATA_DIR": "/data",
+        "Portal__StateDirectory": "/data/native",
+        "Authentication__SuperAdmin__Username": "admin",
+        "MONITORING_PORTAL_URL": "https://portal.apps.example.invalid",
+        "KRB5_CONFIG": "/etc/kerberos/krb5.conf",
+        "KRB5CCNAME": "FILE:/var/run/krb5/ccache",
+        "SSL_CERT_FILE": "/etc/company-ca/ca-bundle.crt",
+        "NODE_EXTRA_CA_CERTS": "/etc/company-ca/ca-bundle.crt",
+        "Portal__ServeFrontend": "false",
+        "SERVICE_MONITOR_ALLOWED_HOSTS": "",
+        "ALLOW_DEMO_AUTH": "false"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "dma-portal-kerberos-config",
+        "namespace": "dma-portal",
+        "labels": {
+          "app": "dma-portal-backend"
+        }
+      },
+      "data": {
+        "krb5.conf": "[libdefaults]\n default_realm = CORP.EXAMPLE.INVALID\n dns_lookup_realm = false\n dns_lookup_kdc = false\n rdns = false\n forwardable = false\n udp_preference_limit = 1\n[realms]\n CORP.EXAMPLE.INVALID = {\n  kdc = dc01.corp.example.invalid\n }\n"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "dma-portal-data",
+        "namespace": "dma-portal",
+        "labels": {
+          "app": "dma-portal-backend"
+        }
+      },
+      "spec": {
+        "accessModes": [
+          "ReadWriteOnce"
+        ],
+        "resources": {
+          "requests": {
+            "storage": "5Gi"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "dma-portal-backend",
+        "namespace": "dma-portal",
+        "labels": {
+          "app": "dma-portal-backend"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "dma-portal-backend"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "dma-portal-backend"
+            },
+            "annotations": {
+              "checksum/config": "1b43a30868b7f89627aad33f9f6d0f1d9056d70652fcba4a9f2d7a5ff0b1d4c8"
+            }
+          },
+          "spec": {
+            "nodeSelector": {
+              "kubernetes.io/os": "linux",
+              "kubernetes.io/arch": "amd64"
+            },
+            "imagePullSecrets": [
+              {
+                "name": "dma-portal-registry"
+              }
+            ],
+            "serviceAccountName": "dma-portal-backend",
+            "automountServiceAccountToken": false,
+            "enableServiceLinks": false,
+            "terminationGracePeriodSeconds": 150,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "initContainers": [
+              {
+                "name": "initial-ticket",
+                "image": "registry.example.invalid/dma-portal-compat@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "command": [
+                  "/usr/local/bin/kerberos-ticket.sh"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "dma-portal-config"
+                    }
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "KRB5_PRINCIPAL",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "dma-portal-kerberos",
+                        "key": "principal"
+                      }
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "runAsNonRoot": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "32Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "128Mi"
+                  }
+                },
+                "volumeMounts": [
+                  {
+                    "name": "kerberos-config",
+                    "mountPath": "/etc/kerberos",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "tickets",
+                    "mountPath": "/var/run/krb5"
+                  },
+                  {
+                    "name": "ca-bundle",
+                    "mountPath": "/etc/company-ca",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "keytab",
+                    "mountPath": "/run/kerberos-key",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "ticket-tmp",
+                    "mountPath": "/tmp"
+                  }
+                ],
+                "args": [
+                  "once"
+                ]
+              }
+            ],
+            "containers": [
+              {
+                "name": "portal",
+                "image": "registry.example.invalid/dma-portal@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "ports": [
+                  {
+                    "name": "https",
+                    "containerPort": 8443
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "dma-portal-api-secrets"
+                    }
+                  },
+                  {
+                    "configMapRef": {
+                      "name": "dma-portal-config"
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "runAsNonRoot": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "256Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "1Gi"
+                  }
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/health/live",
+                    "port": "https",
+                    "scheme": "HTTPS"
+                  },
+                  "timeoutSeconds": 5,
+                  "periodSeconds": 10,
+                  "failureThreshold": 30
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/health/ready",
+                    "port": "https",
+                    "scheme": "HTTPS"
+                  },
+                  "timeoutSeconds": 5,
+                  "periodSeconds": 10,
+                  "failureThreshold": 3
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/health/live",
+                    "port": "https",
+                    "scheme": "HTTPS"
+                  },
+                  "timeoutSeconds": 5,
+                  "periodSeconds": 10,
+                  "failureThreshold": 3
+                },
+                "volumeMounts": [
+                  {
+                    "name": "kerberos-config",
+                    "mountPath": "/etc/kerberos",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "tickets",
+                    "mountPath": "/var/run/krb5"
+                  },
+                  {
+                    "name": "ca-bundle",
+                    "mountPath": "/etc/company-ca",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "ad-ca",
+                    "mountPath": "/etc/ad-ca",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "tls",
+                    "mountPath": "/etc/portal-tls",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "data",
+                    "mountPath": "/data"
+                  },
+                  {
+                    "name": "api-tmp",
+                    "mountPath": "/tmp"
+                  }
+                ]
+              },
+              {
+                "name": "compatibility",
+                "image": "registry.example.invalid/dma-portal-compat@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "dma-portal-compat-secrets"
+                    }
+                  },
+                  {
+                    "configMapRef": {
+                      "name": "dma-portal-config"
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "runAsNonRoot": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "256Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "1Gi"
+                  }
+                },
+                "startupProbe": {
+                  "exec": {
+                    "command": [
+                      "node",
+                      "-e",
+                      "fetch('http://127.0.0.1:4001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+                    ]
+                  },
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 5,
+                  "failureThreshold": 30
+                },
+                "volumeMounts": [
+                  {
+                    "name": "kerberos-config",
+                    "mountPath": "/etc/kerberos",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "tickets",
+                    "mountPath": "/var/run/krb5"
+                  },
+                  {
+                    "name": "ca-bundle",
+                    "mountPath": "/etc/company-ca",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "data",
+                    "mountPath": "/data"
+                  },
+                  {
+                    "name": "compat-tmp",
+                    "mountPath": "/tmp"
+                  }
+                ]
+              },
+              {
+                "name": "kerberos",
+                "image": "registry.example.invalid/dma-portal-compat@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "command": [
+                  "/usr/local/bin/kerberos-ticket.sh"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "dma-portal-config"
+                    }
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "KRB5_PRINCIPAL",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "dma-portal-kerberos",
+                        "key": "principal"
+                      }
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "runAsNonRoot": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "32Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "128Mi"
+                  }
+                },
+                "volumeMounts": [
+                  {
+                    "name": "kerberos-config",
+                    "mountPath": "/etc/kerberos",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "tickets",
+                    "mountPath": "/var/run/krb5"
+                  },
+                  {
+                    "name": "ca-bundle",
+                    "mountPath": "/etc/company-ca",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "keytab",
+                    "mountPath": "/run/kerberos-key",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "ticket-tmp",
+                    "mountPath": "/tmp"
+                  }
+                ],
+                "readinessProbe": {
+                  "exec": {
+                    "command": [
+                      "klist",
+                      "-s"
+                    ]
+                  },
+                  "periodSeconds": 30,
+                  "timeoutSeconds": 5
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "name": "data",
+                "persistentVolumeClaim": {
+                  "claimName": "dma-portal-data"
+                }
+              },
+              {
+                "name": "tickets",
+                "emptyDir": {
+                  "medium": "Memory",
+                  "sizeLimit": "8Mi"
+                }
+              },
+              {
+                "name": "kerberos-config",
+                "configMap": {
+                  "name": "dma-portal-kerberos-config"
+                }
+              },
+              {
+                "name": "keytab",
+                "secret": {
+                  "secretName": "dma-portal-kerberos",
+                  "items": [
+                    {
+                      "key": "service.keytab",
+                      "path": "service.keytab"
+                    }
+                  ],
+                  "defaultMode": 288
+                }
+              },
+              {
+                "name": "tls",
+                "secret": {
+                  "secretName": "dma-portal-tls",
+                  "defaultMode": 288
+                }
+              },
+              {
+                "name": "ad-ca",
+                "configMap": {
+                  "name": "dma-portal-ad-ca"
+                }
+              },
+              {
+                "name": "ca-bundle",
+                "configMap": {
+                  "name": "dma-portal-ca-bundle"
+                }
+              },
+              {
+                "name": "api-tmp",
+                "emptyDir": {
+                  "sizeLimit": "128Mi"
+                }
+              },
+              {
+                "name": "compat-tmp",
+                "emptyDir": {
+                  "sizeLimit": "128Mi"
+                }
+              },
+              {
+                "name": "ticket-tmp",
+                "emptyDir": {
+                  "sizeLimit": "128Mi"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "dma-portal-backend",
+        "namespace": "dma-portal",
+        "labels": {
+          "app": "dma-portal-backend"
+        }
+      },
+      "spec": {
+        "selector": {
+          "app": "dma-portal-backend"
+        },
+        "ports": [
+          {
+            "name": "https",
+            "port": 8443,
+            "targetPort": "https"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "dma-portal-backend",
+        "namespace": "dma-portal",
+        "labels": {
+          "app": "dma-portal-backend"
+        }
+      },
+      "spec": {
+        "podSelector": {
+          "matchLabels": {
+            "app": "dma-portal-backend"
+          }
+        },
+        "policyTypes": [
+          "Ingress",
+          "Egress"
+        ],
+        "ingress": [
+          {
+            "from": [
+              {
+                "podSelector": {
+                  "matchLabels": {
+                    "app": "dma-portal-frontend"
+                  }
+                }
+              }
+            ],
+            "ports": [
+              {
+                "protocol": "TCP",
+                "port": 8443
+              }
+            ]
+          }
+        ],
+        "egress": [
+          {
+            "to": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "openshift-dns"
+                  }
+                }
+              }
+            ],
+            "ports": [
+              {
+                "protocol": "UDP",
+                "port": 53
+              },
+              {
+                "protocol": "TCP",
+                "port": 53
+              },
+              {
+                "protocol": "UDP",
+                "port": 5353
+              },
+              {
+                "protocol": "TCP",
+                "port": 5353
+              }
+            ]
+          },
+          {
+            "to": [
+              {
+                "ipBlock": {
+                  "cidr": "192.0.2.10/32"
+                }
+              }
+            ],
+            "ports": [
+              {
+                "protocol": "TCP",
+                "port": 1433
+              }
+            ]
+          },
+          {
+            "to": [
+              {
+                "ipBlock": {
+                  "cidr": "192.0.2.20/32"
+                }
+              }
+            ],
+            "ports": [
+              {
+                "protocol": "TCP",
+                "port": 88
+              },
+              {
+                "protocol": "TCP",
+                "port": 636
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
