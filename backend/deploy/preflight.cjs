@@ -2,6 +2,7 @@ const fs=require('node:fs'),crypto=require('node:crypto'),{spawnSync}=require('n
 const fail=message=>{const error=Error(message);error.safe=true;throw error;};
 function inspect(manifest){
  const items=manifest?.items;if(manifest?.kind!=='List'||!Array.isArray(items))fail('Render an OpenShift resource List first.');
+ if(JSON.stringify(manifest).includes('##{'))fail('Resolve deployment tokens before applying the backend manifest.');
  const expected=new Set(['ServiceAccount/dma-portal-backend','ConfigMap/dma-portal-config','ConfigMap/dma-portal-kerberos-config','PersistentVolumeClaim/dma-portal-data','Deployment/dma-portal-backend','Service/dma-portal-backend','NetworkPolicy/dma-portal-backend']);
  const seen=new Set();
  for(const item of items){
@@ -45,7 +46,7 @@ function checkCluster(info,get){
  const apiKeys=['ConnectionStrings__Portal','ConnectionStrings__Reporting','ConnectionStrings__Archive','Authentication__DemoSecret','Legacy__GatewaySecret','Authentication__SuperAdmin__InitialPassword','Authentication__SuperAdmin__Username'];
  if(Object.keys(api).some(key=>!apiKeys.includes(key))||Object.keys(compat).some(key=>!['SESSION_SIGNING_SECRET','GATEWAY_SIGNING_SECRET'].includes(key)&&!/^(?:PORTAL_API|FORCE_CANCEL|SERVICE_MONITOR)_TOKEN_[A-Z0-9_]+$/.test(key)))fail('Remove unexpected runtime/debug/security settings from Secrets; use the reviewed public configuration.');
  for(const [left,right] of [['Authentication__DemoSecret','SESSION_SIGNING_SECRET'],['Legacy__GatewaySecret','GATEWAY_SIGNING_SECRET']])if(!api[left]||api[left].length<32||!compat[right]||!api[left].equals(compat[right]))fail('Compatibility signing secrets are missing, short or mismatched.');
- for(const key of ['ConnectionStrings__Portal','ConnectionStrings__Reporting']){
+ for(const key of ['ConnectionStrings__Portal','ConnectionStrings__Reporting','ConnectionStrings__Archive']){
   if(key==='ConnectionStrings__Portal'&&!api[key]&&info.config.Portal__StateDirectory==='/data/native')continue;
   const value=api[key]?.toString()??'';
   if(!/(?:^|;)\s*(?:Integrated Security|Trusted_Connection)\s*=\s*(?:true|yes|sspi)(?:;|$)/i.test(value)||!/(?:^|;)\s*Encrypt\s*=\s*(?:true|yes|mandatory|strict)(?:;|$)/i.test(value)||/(?:^|;)\s*(?:User ID|UID|Password|PWD)\s*=/i.test(value)||/(?:^|;)\s*TrustServerCertificate\s*=\s*(?:true|yes)(?:;|$)/i.test(value))fail('Native SQL connection strings must use encrypted integrated authentication with certificate validation, without SQL credentials.');

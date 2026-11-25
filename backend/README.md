@@ -8,11 +8,33 @@ Reporting source is in `src/`, and the .NET API project is in `DmaPortal.Api/`. 
 
 | File | Purpose |
 | --- | --- |
-| [deploy/appsettings.Openshift.json](deploy/appsettings.Openshift.json) | Public .NET API profile for LDAPS, HTTPS, private state, reporting and the loopback bridge. |
+| [deploy/appsettings.Openshift.json](deploy/appsettings.Openshift.json) | Tokenized .NET API template for LDAPS, HTTPS, private state, reporting and the loopback bridge. |
 | [deploy/inventory.example.json](deploy/inventory.example.json) | Namespace, public hostname, API and reporting image digests, AD/Kerberos settings, SQL listeners, egress and optional reporting database overrides. |
 | [deploy/openshift.example.yaml](deploy/openshift.example.yaml) | Review template generated with placeholder values. |
 
-Set the public hostname and directory values in the inventory. The renderer converts the public API settings to ConfigMap environment variables and applies the inventory values. Reporting uses the configured SQL and PostTrade listeners with Kerberos. Provision the native Reporting and Archive connection strings through `dma-portal-api-secrets`. The Portal connection is optional when the reviewed private JSON state path `/data/native` is configured. For SQL connections, use encrypted integrated authentication and certificate validation.
+Set the UAT inventory and substitute public values in a copy of the settings template. The inventory provides the portal hostname and LDAP topology. The renderer accepts the matching values or the original tokens for those inventory-backed fields. Reporting uses the SQL and PostTrade listeners in the inventory with Kerberos.
+
+| Pipeline token | Environment value |
+| --- | --- |
+| `##{PortalHost}##` | Portal Route hostname without the scheme. Matches inventory `host` and also sets the HTTPS CORS origin. |
+| `##{LdapServer}##` | LDAPS server FQDN from inventory `ldapServer`. |
+| `##{AdDomain}##` | AD short name from inventory `domain`. Also sets the allowed domain. |
+| `##{LdapBaseDn}##` | Directory search base from inventory `baseDn`. |
+| `##{ReferenceDatabase}##` | Native SQL reference database name. Use letters, digits and underscores. |
+| `##{ArchiveCommandTimeoutSeconds}##` | Native archive database query timeout in seconds, between 1 and 600. The renderer accepts quoted digits from token substitution. |
+
+Keep the following tokens in the settings copy used for manifest rendering. Bind their pipeline values to keys of the same name inside the namespace's `dma-portal-api-secrets` Secret. The renderer publishes only the public settings.
+
+| Secret token | Purpose |
+| --- | --- |
+| `##{ConnectionStrings__Reporting}##` | Required native reporting SQL connection. |
+| `##{ConnectionStrings__Archive}##` | Required native archive SQL connection. |
+| `##{ConnectionStrings__Portal}##` | Optional native portal SQL connection. Omit the Secret key when using the private JSON state path `/data/native`. |
+| `##{Authentication__DemoSecret}##` | Session signing key shared with `SESSION_SIGNING_SECRET` in the compatibility Secret. |
+| `##{Legacy__GatewaySecret}##` | Gateway signing key shared with `GATEWAY_SIGNING_SECRET` in the compatibility Secret. |
+| `##{Authentication__SuperAdmin__InitialPassword}##` | Bootstrap password for first-time administrator setup. Omit after setup. |
+
+SQL connection strings use encrypted integrated authentication with certificate validation. Provision separate Secret values for each environment.
 
 | OpenShift prerequisite | Values |
 | --- | --- |
@@ -36,10 +58,10 @@ docker push YOUR_REGISTRY/dma-portal-compat:RELEASE
 cp deploy/inventory.example.json /protected/backend.inventory.json
 ```
 
-Set the real values in the private inventory. Use the pushed image digests in `apiImage` and `compatImage`. Use the same namespace and public hostname as the frontend inventory.
+Use the pushed image digests in `apiImage` and `compatImage`. Use the same UAT namespace and public hostname as the frontend inventory.
 
 ```sh
-node deploy/render.cjs /protected/backend.inventory.json > /protected/backend.release.json
+node deploy/render.cjs /protected/backend.inventory.json /protected/appsettings.Openshift.json > /protected/backend.release.json
 node deploy/preflight.cjs /protected/backend.release.json
 node deploy/preflight.cjs /protected/backend.release.json --cluster
 oc apply --dry-run=server -f /protected/backend.release.json
@@ -47,7 +69,7 @@ oc apply -f /protected/backend.release.json
 oc -n YOUR_NAMESPACE rollout status deployment/dma-portal-backend
 ```
 
-Deploy the frontend after backend readiness. In staging, verify corporate LDAP sign-in, SQL access, current and archive Orders, PostTrade, and a compatibility screen. Remove the bootstrap password Secret key after first-time setup and restart the backend.
+Deploy the frontend after backend readiness. In UAT, verify corporate LDAP sign-in, SQL access, current and archive Orders, PostTrade, and a compatibility screen. Remove the bootstrap password Secret key after first-time setup and restart the backend. After UAT approval, render separately with the production inventory, settings and Secrets using the same image digests.
 
 Use `DOTNET_SDK_IMAGE` and `DOTNET_RUNTIME_IMAGE` build arguments for approved .NET base-image mirrors. If required, pass the public proxy CA with `--secret id=proxy_ca,src=/protected/build-ca.pem`.
 

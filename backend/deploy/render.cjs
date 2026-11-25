@@ -1,12 +1,28 @@
 const fs=require('node:fs'),net=require('node:net'),crypto=require('node:crypto');
-const apiSettings=require('./appsettings.Openshift.json');
-const inventoryKeys=new Set(['AllowedHosts','Cors__Origins__0','Authentication__Ldap__Server','Authentication__Ldap__Domain','Authentication__Ldap__BaseDn','Authentication__Windows__AllowedDomains__0']);
+const inventoryTokens=new Map([
+ ['AllowedHosts','##{PortalHost}##'],
+ ['Cors__Origins__0','https://##{PortalHost}##'],
+ ['Authentication__Ldap__Server','##{LdapServer}##'],
+ ['Authentication__Ldap__Domain','##{AdDomain}##'],
+ ['Authentication__Ldap__BaseDn','##{LdapBaseDn}##'],
+ ['Authentication__Windows__AllowedDomains__0','##{AdDomain}##']
+]);
 
-function applyApiSettings(config, settings, prefix=''){
+function readJson(file){
+ try{return JSON.parse(fs.readFileSync(file,'utf8'));}
+ catch{throw Error('Could not read valid backend inventory or settings JSON.');}
+}
+
+function applyApiSettings(config, settings, check, prefix=''){
  for(const [name,value] of Object.entries(settings)){
   const key=prefix?prefix+'__'+name:name;
-  if(value && typeof value==='object')applyApiSettings(config,value,key);
-  else if(key.includes('__')&&Object.hasOwn(config,key)&&!inventoryKeys.has(key))config[key]=String(value);
+  if(value && typeof value==='object')applyApiSettings(config,value,check,key);
+  else if(inventoryTokens.has(key)){
+   if(check&&value!==inventoryTokens.get(key)&&value!==config[key])throw Error(`Match ${key} to the backend inventory.`);
+  }else if(key.includes('__')&&Object.hasOwn(config,key)){
+   if(!check&&typeof value==='string'&&value.startsWith('##{'))continue;
+   config[key]=String(value);
+  }
  }
 }
 function validate(c){
@@ -21,7 +37,7 @@ function validate(c){
  for(const rule of c.egress){const [ip,bits]=String(rule.cidr).split('/'),family=net.isIP(ip);if(!family||!/^\d+$/.test(bits??'')||Number(bits)<1||Number(bits)>(family===4?32:128)||!Array.isArray(rule.ports)||!rule.ports.length||rule.ports.some(p=>!['TCP','UDP'].includes(p.protocol)||!Number.isInteger(p.port)||p.port<1||p.port>65535))throw Error('Egress entries require a bounded IP CIDR and explicit TCP/UDP ports; unrestricted egress is rejected.');}
 }
 const security={allowPrivilegeEscalation:false,readOnlyRootFilesystem:true,runAsNonRoot:true,capabilities:{drop:['ALL']}};
-function build(c,check=true){
+function build(c,check=true,settings=readJson(__dirname+'/appsettings.Openshift.json')){
  if(check)validate(c);
  const name='dma-portal-backend',labels={app:name},meta={name,namespace:c.namespace,labels};
  const mount=(name,mountPath)=>({name,mountPath,readOnly:true});
@@ -30,7 +46,13 @@ function build(c,check=true){
  const resources=(memory,limit)=>({requests:{cpu:'100m',memory},limits:{cpu:'1',memory:limit}});
  const ticket={name:'kerberos',image:c.compatImage,command:['/usr/local/bin/kerberos-ticket.sh'],envFrom:envFrom(),env:[{name:'KRB5_PRINCIPAL',valueFrom:{secretKeyRef:{name:'dma-portal-kerberos',key:'principal'}}}],securityContext:security,resources:resources('32Mi','128Mi'),volumeMounts:[...shared,mount('keytab','/run/kerberos-key'),{name:'ticket-tmp',mountPath:'/tmp'}]};
  const config={ASPNETCORE_ENVIRONMENT:'Production',Authentication__Mode:'Ldap',Authentication__DemoEnabled:'false',Authentication__Ldap__Server:c.ldapServer,Authentication__Ldap__Domain:c.domain,Authentication__Ldap__BaseDn:c.baseDn,Authentication__Ldap__CertificateFolder:'/etc/ad-ca',Authentication__Windows__AllowedDomains__0:c.domain,AllowedHosts:c.host,Cors__Origins__0:`https://${c.host}`,Legacy__Enabled:'true',Legacy__BaseUrl:'http://127.0.0.1:4001',Migration__NativeOrders:'false',Reporting__DataSource:'SqlServer',Reporting__ReferenceDatabase:'DMA',Reporting__ArchiveCommandTimeoutSeconds:'180',Kestrel__Endpoints__Https__Url:'https://0.0.0.0:8443',Kestrel__Endpoints__Https__Certificate__Path:'/etc/portal-tls/tls.crt',Kestrel__Endpoints__Https__Certificate__KeyPath:'/etc/portal-tls/tls.key',NODE_ENV:'production',HOST:'127.0.0.1',PORT:'4001',SQL_AUTH_MODE:'kerberos',SQL_TRUSTED_CONNECTION:'true',SQL_ENCRYPT:'true',SQL_TRUST_SERVER_CERTIFICATE:'false',SQL_UPDATES_ENABLED:'false',ROUTING_WRITES_ENABLED:'false',SQL_REPORTING_VIEWS_ENABLED:'true',ORDERS_DATA_SOURCE:'sqlserver',TRADE_ANALYSIS_DATA_SOURCE:'sqlserver',STREAM_ANALYSIS_DATA_SOURCE:'sqlserver',ATDL_DATA_SOURCE:'sqlserver',SQL_SERVER:c.sqlServer,SQL_PORT:String(c.sqlPort),SQL_DATABASE:'DMA',SQL_DATABASE_ORDERS:'DMA',SQL_DATABASE_ORDERS_ARCHIVE:'Arch_dma',SQL_DATABASE_TRADE_TODAY:'DMA',SQL_DATABASE_TRADE_ARCHIVE:'Arch_dma',SQL_DATABASE_STREAM_TODAY:'DMAStream',SQL_DATABASE_STREAM_ARCHIVE:'Arch_DMAStream',SQL_ATDL_SERVER:c.atdlServer,SQL_ATDL_PORT:String(c.atdlPort),SQL_ATDL_DATABASE:'PostTrade',SQL_CLIENTS_LOCAL_DATABASE:'BS',SQL_ARCHIVE_REQUEST_TIMEOUT_MS:'180000',PORTAL_DATA_DIR:'/data',Portal__StateDirectory:'/data/native',Authentication__SuperAdmin__Username:'admin',MONITORING_PORTAL_URL:`https://${c.host}`,KRB5_CONFIG:'/etc/kerberos/krb5.conf',KRB5CCNAME:'FILE:/var/run/krb5/ccache',SSL_CERT_FILE:'/etc/company-ca/ca-bundle.crt',NODE_EXTRA_CA_CERTS:'/etc/company-ca/ca-bundle.crt'};
- applyApiSettings(config,apiSettings);
+ applyApiSettings(config,settings,check);
+ if(check){
+  const reference=settings?.Reporting?.ReferenceDatabase;
+  if(typeof reference!=='string'||!/^[A-Za-z0-9_]+$/.test(reference))throw Error('Set ReferenceDatabase to a SQL database identifier using letters, digits and underscores.');
+  const timeout=settings.Reporting.ArchiveCommandTimeoutSeconds;
+  if((!Number.isInteger(timeout)&&(typeof timeout!=='string'||!/^[0-9]+$/.test(timeout)))||Number(timeout)<1||Number(timeout)>600)throw Error('Set ArchiveCommandTimeoutSeconds to an integer between 1 and 600.');
+ }
  config.Portal__ServeFrontend='false';
  config.SERVICE_MONITOR_ALLOWED_HOSTS=(c.serviceMonitorAllowedHosts??[]).join(',');
  Object.assign(config,c.reporting??{});
@@ -54,5 +76,11 @@ function build(c,check=true){
   {apiVersion:'networking.k8s.io/v1',kind:'NetworkPolicy',metadata:meta,spec:{podSelector:{matchLabels:labels},policyTypes:['Ingress','Egress'],ingress:[{from:[{podSelector:{matchLabels:{app:'dma-portal-frontend'}}}],ports:[{protocol:'TCP',port:8443}]}],egress:[{to:[{namespaceSelector:{matchLabels:{'kubernetes.io/metadata.name':'openshift-dns'}}}],ports:[{protocol:'UDP',port:53},{protocol:'TCP',port:53},{protocol:'UDP',port:5353},{protocol:'TCP',port:5353}]},...c.egress.map(rule=>({to:[{ipBlock:{cidr:rule.cidr}}],ports:rule.ports}))]}}
  ]};
 }
-if(require.main===module){try{const file=process.argv[2];if(!file)throw Error('Usage: node deploy/render.cjs /protected/backend.inventory.json > release.json');console.log(JSON.stringify(build(JSON.parse(fs.readFileSync(file,'utf8'))),null,2));}catch(error){console.error(error.message);process.exitCode=1;}}
+if(require.main===module){try{
+ const [inventoryFile,settingsFile]=process.argv.slice(2);
+ if(!inventoryFile)throw Error('Usage: node deploy/render.cjs /protected/backend.inventory.json [/protected/appsettings.Openshift.json]');
+ const inventory=readJson(inventoryFile);
+ const settings=settingsFile?readJson(settingsFile):undefined;
+ console.log(JSON.stringify(build(inventory,true,settings),null,2));
+}catch(error){console.error(error.message);process.exitCode=1;}}
 module.exports={build,validate};

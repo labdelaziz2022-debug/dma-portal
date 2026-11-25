@@ -6,10 +6,17 @@ const frontendPreflight=require('../../frontend/deploy/preflight.cjs');
 const backendPreflight=require('../deploy/preflight.cjs');
 const frontendExample=require('../../frontend/deploy/inventory.example.json');
 const backendExample=require('../deploy/inventory.example.json');
+const frontendTemplate=require('../../frontend/deploy/app.config.json');
+const backendTemplate=require('../deploy/appsettings.Openshift.json');
 
-const host='portal.apps.corp.test';
-const frontend=frontendRenderer.build({...frontendExample,host,frontendImage:'registry.corp.test/frontend@sha256:'+'a'.repeat(64)});
-const backend=backendRenderer.build({...backendExample,host,apiImage:'registry.corp.test/api@sha256:'+'b'.repeat(64),compatImage:'registry.corp.test/compat@sha256:'+'c'.repeat(64),ldapServer:'dc.corp.test',sqlServer:'sql.corp.test',atdlServer:'atdl.corp.test'});
+const host='portal-uat.apps.corp.test';
+const frontendInventory={...frontendExample,host,frontendImage:'registry.corp.test/frontend@sha256:'+'a'.repeat(64)};
+const backendInventory={...backendExample,host,apiImage:'registry.corp.test/api@sha256:'+'b'.repeat(64),compatImage:'registry.corp.test/compat@sha256:'+'c'.repeat(64),ldapServer:'dc.corp.test',sqlServer:'sql.corp.test',atdlServer:'atdl.corp.test'};
+const substitute=(template,values)=>JSON.parse(JSON.stringify(template).replace(/##\{(\w+)\}##/g,(token,key)=>values[key]??token));
+const frontendSettings=substitute(frontendTemplate,{RequestTimeoutMs:'95000'});
+const backendSettings=substitute(backendTemplate,{PortalHost:host,ReferenceDatabase:'DMA_UAT',ArchiveCommandTimeoutSeconds:'120',ConnectionStrings__Reporting:'synthetic-secret-fixture'});
+const frontend=frontendRenderer.build(frontendInventory,true,frontendSettings);
+const backend=backendRenderer.build(backendInventory,true,backendSettings);
 const front=frontendPreflight.inspect(frontend);
 const back=backendPreflight.inspect(backend);
 assert.equal(front.host,back.host);
@@ -19,9 +26,17 @@ assert.equal(frontend.items.find(item=>item.kind==='Route').spec.to.name,'dma-po
 const apiConfig=backend.items.find(item=>item.metadata.name==='dma-portal-config').data;
 assert.equal(apiConfig.Authentication__Ldap__Server,'dc.corp.test');
 assert.equal(apiConfig.Legacy__BaseUrl,'http://127.0.0.1:4001');
+assert.equal(apiConfig.Reporting__ReferenceDatabase,'DMA_UAT');
+assert.equal(apiConfig.Reporting__ArchiveCommandTimeoutSeconds,'120');
+assert(!JSON.stringify(backend).includes('synthetic-secret-fixture'));
 assert(!Object.keys(apiConfig).some(key=>key.startsWith('ConnectionStrings__')||key==='Authentication__DemoSecret'||key==='Legacy__GatewaySecret'));
 const runtime=frontend.items.find(item=>item.metadata.name==='dma-portal-frontend-runtime').data;
-assert.deepEqual(JSON.parse(runtime['app.config.json']),require('../../frontend/deploy/app.config.json'));
+assert.deepEqual(JSON.parse(runtime['app.config.json']),{apiBaseUrl:'',requestTimeoutMs:95000});
+assert.throws(()=>frontendRenderer.build(frontendInventory),/RequestTimeoutMs/);
+assert.throws(()=>frontendRenderer.build(frontendInventory,true,{...frontendSettings,password:'fixture'}),/browser settings/);
+assert.throws(()=>backendRenderer.build(backendInventory),/ReferenceDatabase/);
+assert.throws(()=>backendRenderer.build(backendInventory,true,substitute(backendTemplate,{ReferenceDatabase:'DMA_UAT'})),/ArchiveCommandTimeoutSeconds/);
+assert.throws(()=>backendRenderer.build(backendInventory,true,{...backendSettings,AllowedHosts:'prod.apps.corp.test'}),/backend inventory/);
 
 function rejects(manifest,preflight,change){
  const candidate=structuredClone(manifest);
@@ -34,6 +49,7 @@ rejects(frontend,frontendPreflight,items=>items.find(item=>item.kind==='Deployme
 rejects(frontend,frontendPreflight,items=>items.find(item=>item.metadata.name==='dma-portal-frontend-runtime').data['app.config.json']='{"apiBaseUrl":"https://external.corp.test","requestTimeoutMs":180000}');
 rejects(backend,backendPreflight,items=>items.find(item=>item.kind==='NetworkPolicy').spec.ingress=[{}]);
 rejects(backend,backendPreflight,items=>items.find(item=>item.kind==='Deployment').spec.replicas=2);
+rejects(backend,backendPreflight,items=>items.find(item=>item.metadata.name==='dma-portal-config').data.Reporting__ArchiveCommandTimeoutSeconds='##{ArchiveCommandTimeoutSeconds}##');
 
 const nginx=fs.readFileSync('frontend/deploy/nginx.conf.template','utf8');
 assert(nginx.includes('proxy_ssl_verify on'));

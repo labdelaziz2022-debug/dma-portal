@@ -11,7 +11,8 @@ function stage(root,out,service,tracked,commit){
  if(!['frontend','backend'].includes(service))throw Error('Choose frontend or backend.');
  if(fs.existsSync(out)&&fs.readdirSync(out).length)throw Error('Use an empty release output directory.');
  const sources=tracked.filter(file=>selected(service,file));
- const required=['README.md','deploy/Dockerfile','deploy/render.cjs','deploy/preflight.cjs','deploy/inventory.example.json',service==='frontend'?'deploy/app.config.json':'deploy/appsettings.Openshift.json'];
+ const settings=service==='frontend'?['deploy/app.config.json','deploy/app.config.defaults.json']:['deploy/appsettings.Openshift.json'];
+ const required=['README.md','deploy/Dockerfile','deploy/render.cjs','deploy/preflight.cjs','deploy/inventory.example.json',...settings];
  for(const file of required)if(!sources.includes(service+'/'+file))throw Error(`Required service source is missing: ${file}`);
  const files=[];
  for(const file of sources){
