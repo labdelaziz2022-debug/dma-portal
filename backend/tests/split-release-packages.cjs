@@ -6,7 +6,7 @@ try{
  const names=['frontend','backend'];
  const tracked=names.flatMap(service=>[
   'README.md','deploy/Dockerfile','deploy/render.cjs','deploy/preflight.cjs','deploy/inventory.example.json',
-  service==='frontend'?'deploy/app.config.json':'deploy/appsettings.Openshift.json'
+  ...(service==='frontend'?['deploy/app.config.json','deploy/app.config.defaults.json']:['deploy/appsettings.Openshift.json'])
  ].map(file=>service+'/'+file));
  for(const file of tracked){
   const location=path.join(base,'source',file);
@@ -19,7 +19,7 @@ try{
   const manifest=JSON.parse(fs.readFileSync(path.join(out,'manifest.json'),'utf8'));
   assert.equal(manifest.service,service);
   assert.equal(manifest.sourceCommit,'reviewed-sha');
-  assert.equal(files.length,6);
+  assert.equal(files.length,service==='frontend'?7:6);
   assert.equal(manifest.files.find(file=>file.path==='README.md').sha256,crypto.createHash('sha256').update(service+'/README.md').digest('hex'));
   assert(!fs.existsSync(path.join(out,'frontend'))&&!fs.existsSync(path.join(out,'backend')));
   assert.throws(()=>stage(path.join(base,'source'),out,service,tracked,'reviewed-sha'),/empty/);

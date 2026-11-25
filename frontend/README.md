@@ -8,7 +8,8 @@ The React source is in `src/`. The image build, proxy configuration, runtime set
 
 | File | Purpose |
 | --- | --- |
-| [deploy/app.config.json](deploy/app.config.json) | Public browser settings. Keep `apiBaseUrl` empty for same-origin requests. Set `requestTimeoutMs` to a positive value up to 310,000 ms. |
+| [deploy/app.config.json](deploy/app.config.json) | Public runtime template. Keep `apiBaseUrl` empty for same-origin requests. Replace `##{RequestTimeoutMs}##` with the default HTTP timeout in milliseconds, between 1 and 310,000. |
+| [deploy/app.config.defaults.json](deploy/app.config.defaults.json) | Public defaults baked into the image. OpenShift mounts the resolved browser settings over this file. |
 | [deploy/inventory.example.json](deploy/inventory.example.json) | OpenShift namespace, public hostname, immutable frontend image digest and replica count. |
 | [deploy/openshift.example.yaml](deploy/openshift.example.yaml) | Rendered example for review. It uses placeholder hosts and image digests. |
 | [deploy/nginx.conf.template](deploy/nginx.conf.template) | HTTPS SPA hosting and verified HTTPS proxy to `dma-portal-backend:8443`. |
@@ -25,17 +26,17 @@ docker push YOUR_REGISTRY/dma-portal-frontend:RELEASE
 cp deploy/inventory.example.json /protected/frontend.inventory.json
 ```
 
-Set the real values in the private inventory. Use the pushed image's digest in `frontendImage`. Once the private backend Service is available, render and deploy the frontend independently.
+Prepare the UAT inventory and a copy of `deploy/app.config.json` for the pipeline to substitute. Keep the token quotes in the template. The renderer converts the substituted timeout to a JSON number before mounting the file. Use the pushed image's digest in `frontendImage`. Once the private backend Service is ready, render and deploy the frontend in UAT.
 
 ```sh
-node deploy/render.cjs /protected/frontend.inventory.json > /protected/frontend.release.json
+node deploy/render.cjs /protected/frontend.inventory.json /protected/app.config.json > /protected/frontend.release.json
 node deploy/preflight.cjs /protected/frontend.release.json
 oc apply --dry-run=server -f /protected/frontend.release.json
 oc apply -f /protected/frontend.release.json
 oc -n YOUR_NAMESPACE rollout status deployment/dma-portal-frontend
 ```
 
-Check the public Route, `/app.config.json` and `/health/ready`. The last endpoint verifies the HTTPS path to the backend. To update public settings, edit `deploy/app.config.json` and render the manifest again. Its checksum triggers a frontend rollout using the same image.
+Check the UAT Route, `/app.config.json` and `/health/ready`. The last endpoint verifies the HTTPS path to the backend. After UAT approval, use the same image digest with the production inventory and token values. A change to the resolved settings triggers an OpenShift rollout using the existing image. The browser configuration is public.
 
 Use `BUILD_NODE_IMAGE` and `FRONTEND_RUNTIME_IMAGE` build arguments for approved registry mirrors. Supply a build proxy CA with `--secret id=proxy_ca,src=/protected/build-ca.pem` when required. Run the portable frontend checks with `sh scripts/check.sh` after installing Playwright Chromium. Run `sh scripts/lighthouse-check.sh` with Lighthouse CI installed to check the built browser bundle. Run the container smoke test with `python3 scripts/test-container.py IMAGE`.
 

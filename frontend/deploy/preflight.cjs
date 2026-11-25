@@ -3,6 +3,7 @@ const frontendName='dma-portal-frontend',backendName='dma-portal-backend';
 const fail=message=>{throw Object.assign(Error(message),{safe:true});};
 function inspect(manifest){
  const items=manifest?.items;if(manifest?.kind!=='List'||!Array.isArray(items))fail('Render the frontend deployment List first.');
+ if(JSON.stringify(manifest).includes('##{'))fail('Resolve deployment tokens before applying the frontend manifest.');
  const expected=new Set(['ServiceAccount/dma-portal-frontend','ConfigMap/dma-portal-frontend-config','ConfigMap/dma-portal-frontend-runtime','Deployment/dma-portal-frontend','Service/dma-portal-frontend','Route/dma-portal-frontend','NetworkPolicy/dma-portal-frontend']);
  const seen=new Set();for(const item of items){const key=`${item.kind}/${item.metadata?.name}`;if(!expected.has(key)||seen.has(key))fail('Unexpected or duplicate frontend resource.');seen.add(key);}
  if(seen.size!==expected.size)fail('The frontend release is incomplete.');

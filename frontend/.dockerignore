@@ -2,7 +2,7 @@
 !deploy/
 !deploy/Dockerfile
 !deploy/build-with-ca.sh
-!deploy/app.config.json
+!deploy/app.config.defaults.json
 !deploy/nginx.conf.template
 !deploy/start.sh
 !package*.json

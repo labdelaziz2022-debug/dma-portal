@@ -1,4 +1,4 @@
 {
   "apiBaseUrl": "",
-  "requestTimeoutMs": 180000
+  "requestTimeoutMs": "##{RequestTimeoutMs}##"
 }
