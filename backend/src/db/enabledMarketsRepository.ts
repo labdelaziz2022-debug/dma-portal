@@ -1,4 +1,4 @@
-import { getSqlPool, ordersDatabase,reportingViewsEnabled } from './sqlServer';
+import { getSqlPool, ordersDatabase, dmaEtViewsEnabled } from './sqlServer';
 import { markets } from '../mockData/reference';
 
 export interface EnabledDmaMarkets {
@@ -28,8 +28,10 @@ export async function getEnabledDmaMarkets(force = false): Promise<EnabledDmaMar
 
   inFlight = (async () => {
     const pool = await getSqlPool(ordersDatabase());
-    const result = await pool.request().query<EnabledMarketRow>(reportingViewsEnabled?.()?`
-      SELECT MarketID AS marketId,MarketCode AS marketCode FROM reporting.vw_EnabledDmaMarket
+    const result = await pool.request().query<EnabledMarketRow>(dmaEtViewsEnabled?.()?`
+      SELECT enabledMarket.MarketID AS marketId, marketCode.Value AS marketCode
+      FROM (SELECT DISTINCT MarketID FROM dbo.ET_vw_EnabledDmaMarket) enabledMarket
+      LEFT JOIN DMA.MarketCodes marketCode ON marketCode.MarketID = enabledMarket.MarketID
     `:`
       SELECT enabledMarket.MarketID AS marketId, marketCode.Value AS marketCode
       FROM DMA.Markets enabledMarket

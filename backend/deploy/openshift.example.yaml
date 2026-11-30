@@ -53,7 +53,9 @@
         "SQL_TRUST_SERVER_CERTIFICATE": "false",
         "SQL_UPDATES_ENABLED": "false",
         "ROUTING_WRITES_ENABLED": "false",
-        "SQL_REPORTING_VIEWS_ENABLED": "true",
+        "SQL_DMA_ET_VIEWS_ENABLED": "true",
+        "SQL_DMA_STREAM_ET_VIEW_ENABLED": "true",
+        "SQL_DMA_ARCHIVE_EXECUTION_VIEW_ENABLED": "true",
         "ORDERS_DATA_SOURCE": "sqlserver",
         "TRADE_ANALYSIS_DATA_SOURCE": "sqlserver",
         "STREAM_ANALYSIS_DATA_SOURCE": "sqlserver",
@@ -146,7 +148,7 @@
               "app": "dma-portal-backend"
             },
             "annotations": {
-              "checksum/config": "1b43a30868b7f89627aad33f9f6d0f1d9056d70652fcba4a9f2d7a5ff0b1d4c8"
+              "checksum/config": "6a7f9617bfc650ddae0eba5886672d1b4ce341884916f0abebc9f1841c546651"
             }
           },
           "spec": {

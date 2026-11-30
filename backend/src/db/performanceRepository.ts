@@ -4,7 +4,7 @@ import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError } from '../lib/errors';
 import type { LatencyFact } from '../mockData/performance';
-import { getSqlPool, orderHistoryDatabase, ordersDatabase, streamAnalysisDatabase } from './sqlServer';
+import { dmaStreamEtViewEnabled, getSqlPool, orderHistoryDatabase, ordersDatabase, streamAnalysisDatabase } from './sqlServer';
 
 export type PerformanceSqlSource = 'today' | 'historical';
 
@@ -61,6 +61,9 @@ async function queryPerformanceFacts(
   factLimit = 250_000
 ): Promise<PerformanceSqlResult> {
   const pool = await getSqlPool(streamAnalysisDatabase(source));
+  const messages = source === 'today' && dmaStreamEtViewEnabled?.()
+    ? 'dbo.ET_vw_DmaMessagePerformanceFact'
+    : 'DMAStream.DMAServicesMessages';
   const ordersDb = quotedDatabase(orderHistoryDatabase(source));
   const liveReferenceDb = quotedDatabase(ordersDatabase());
   const result = await archiveRequest(pool.request(),source)
@@ -82,14 +85,14 @@ async function queryPerformanceFacts(
             PARTITION BY CONVERT(date, t1.[Timestamp]), CAST(t1.ReceivedClOrdID AS varchar(510))
             ORDER BY DATEDIFF(millisecond, t1.[Timestamp], t2.[Timestamp]) + t1.ProcessingTime ASC
           ) AS rn
-        FROM DMAStream.DMAServicesMessages t1
-        INNER JOIN DMAStream.DMAServicesMessages m
+        FROM ${messages} t1
+        INNER JOIN ${messages} m
           ON m.MessageCorrelationID = t1.MessageCorrelationID
           AND m.ReceivedMsgDirection = 'Request'
           AND m.ServiceSequenece = 3
           AND m.[Timestamp] >= CONVERT(datetime2, @FromUtc, 127)
           AND m.[Timestamp] < CONVERT(datetime2, @ToUtc, 127)
-        INNER JOIN DMAStream.DMAServicesMessages t2
+        INNER JOIN ${messages} t2
           ON t1.ReceivedClOrdID COLLATE SQL_Latin1_General_CP1_CS_AS = t2.ReceivedClOrdID COLLATE SQL_Latin1_General_CP1_CS_AS
           AND t2.[Timestamp] >= CONVERT(datetime2, @FromUtc, 127)
           AND t2.[Timestamp] < CONVERT(datetime2, @ToUtc, 127)
@@ -114,14 +117,14 @@ async function queryPerformanceFacts(
             PARTITION BY CONVERT(date, t1.[Timestamp]), CAST(t1.ReceivedClOrdID AS varchar(510))
             ORDER BY DATEDIFF(millisecond, m.[Timestamp], t2.[Timestamp]) - t2.ProcessingTime ASC
           ) AS rn
-        FROM DMAStream.DMAServicesMessages t1
-        INNER JOIN DMAStream.DMAServicesMessages m
+        FROM ${messages} t1
+        INNER JOIN ${messages} m
           ON m.MessageCorrelationID = t1.MessageCorrelationID
           AND m.ReceivedMsgDirection = 'Request'
           AND m.ServiceSequenece = 3
           AND m.[Timestamp] >= CONVERT(datetime2, @FromUtc, 127)
           AND m.[Timestamp] < CONVERT(datetime2, @ToUtc, 127)
-        INNER JOIN DMAStream.DMAServicesMessages t2
+        INNER JOIN ${messages} t2
           ON m.ReceivedClOrdID COLLATE SQL_Latin1_General_CP1_CS_AS = t2.ReceivedClOrdID COLLATE SQL_Latin1_General_CP1_CS_AS
           AND t2.[Timestamp] >= CONVERT(datetime2, @FromUtc, 127)
           AND t2.[Timestamp] < CONVERT(datetime2, @ToUtc, 127)

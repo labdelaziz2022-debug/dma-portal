@@ -1,3 +1,4 @@
+import { routerDatabase } from './sqlSourceNames';
 import {loadEtBrokerIdentities,type EtBrokerIdentity} from './etBrokerGroups';
 import {brokerSearchTerms,brokerIdentityMatches,brokerIdentityQuery,brokerLikeValue} from '../lib/brokerWorkspaceSearch';
 import {brokerNameSearch} from './etIdentitySql';
@@ -5,7 +6,7 @@ import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError,badRequest } from '../lib/errors';
 import { marketCodeOf,markets } from '../mockData/reference';
-import { getSqlPool, ordersDatabase } from './sqlServer';
+import { getSqlPool, ordersDatabase, dmaEtViewsEnabled } from './sqlServer';
 
 interface UnknownRow {
   [key: string]: unknown;
@@ -44,19 +45,20 @@ function normalizedRouter(value: unknown): 'BlpIn' | 'FdsIn' | 'RorIn' {
 /** Resolves the three router databases directly. The legacy reporting view also
  * joins a remote brokerage-market server, which makes a broker lookup take
  * 30-45 seconds even though this screen does not use those remote market names. */
-const ROUTING_CONFIGURATION_CTE = `
+function routingConfigurationCte() {
+  return `
   ;WITH Main AS (
     SELECT 'OrderRouter_BlpIn' AS Router, B2BBrokerCode, MarketCode, SecurityCode,
       HandleInstruction, AccountCode, TargetSystemID
-    FROM OrderRouter_BlpIn.OrderRouter.RoutingConfigurations
+    FROM ${routerDatabase('BlpIn')}.OrderRouter.RoutingConfigurations
     UNION ALL
     SELECT 'OrderRouter_FdsIn', B2BBrokerCode, MarketCode, SecurityCode,
       HandleInstruction, AccountCode, TargetSystemID
-    FROM OrderRouter_FdsIn.OrderRouter.RoutingConfigurations
+    FROM ${routerDatabase('FdsIn')}.OrderRouter.RoutingConfigurations
     UNION ALL
     SELECT 'OrderRouter_RorIn', B2BBrokerCode, MarketCode, SecurityCode,
       HandleInstruction, AccountCode, TargetSystemID
-    FROM OrderRouter_RorIn.OrderRouter.RoutingConfigurations
+    FROM ${routerDatabase('RorIn')}.OrderRouter.RoutingConfigurations
   ), Resolved AS (
     SELECT
       main.Router,
@@ -86,7 +88,7 @@ const ROUTING_CONFIGURATION_CTE = `
         ELSE 'Not Matched'
       END AS MarketCodeValidationWithB2bbroker
     FROM Main main
-    LEFT JOIN OrderRouter_BlpIn.OrderRouter.TradingSystems target
+    LEFT JOIN ${routerDatabase('BlpIn')}.OrderRouter.TradingSystems target
       ON target.TradingSystemID = main.TargetSystemID
     LEFT JOIN DMA.B2BBrokers broker
       ON broker.Code = main.B2BBrokerCode COLLATE SQL_Latin1_General_CP1_CI_AS
@@ -101,6 +103,7 @@ const ROUTING_CONFIGURATION_CTE = `
     LEFT JOIN DMA._MarketCodeTypes marketCodeType
       ON marketCodeType.MarketCodeTypeID = marketCode.MarketCodeTypeID
   )`;
+}
 
 export interface RouterFilters {
   pageSize: number;
@@ -250,7 +253,7 @@ export async function findRouterMappings(filters: RouterMappingFilters) {
   }
 
   const result = await request.query<UnknownRow>(`
-    ${ROUTING_CONFIGURATION_CTE}
+    ${routingConfigurationCte()}
     SELECT TOP (@PageSize)
       Router AS router,
       B2BBrokerCode AS b2bBrokerCode,
@@ -320,6 +323,7 @@ export async function findB2Brokers(filters: B2BrokerFilters,warnings:string[] =
     warnings.push('IB and fund-manager names are unavailable. Results match connection IDs/codes only; verify the identity database read access.');
   }
   const pool = await getSqlPool(ordersDatabase()),request=pool.request(),predicates:string[]=[];
+  const useViews = dmaEtViewsEnabled?.();
   const textPredicate=(column:string,value:string,prefix:string)=>brokerSearchTerms(value).map((term,index)=>{const key=`${prefix}${index}`;request.input(key,sql.NVarChar(512),brokerLikeValue(term));return `${column} COLLATE DATABASE_DEFAULT LIKE @${key} COLLATE DATABASE_DEFAULT ESCAPE '~'`;}).join(' OR ');
   if(filters.query){
     const terms=brokerSearchTerms(filters.query);
@@ -340,7 +344,7 @@ export async function findB2Brokers(filters: B2BrokerFilters,warnings:string[] =
   }
   if (filters.marketCodeType) {
     request.input('MarketCodeType', sql.NVarChar(100), filters.marketCodeType);
-    predicates.push('mct.Name = @MarketCodeType');
+    predicates.push(useViews ? 'b.MarketCodeType = @MarketCodeType' : 'mct.Name = @MarketCodeType');
   }
 
   const result = await request.query<UnknownRow>(`
@@ -349,15 +353,16 @@ export async function findB2Brokers(filters: B2BrokerFilters,warnings:string[] =
       b.Code AS code,
       b.IsSuspended AS suspended,
       b.B2BHubID AS hubId,
-      h.Name AS hub,
-      h.Code AS hubCode,
-      mct.Name AS marketCodeType,
-      pv.Name AS fixProtocolVersion,
+      ${useViews ? "b.HubName" : "h.Name"} AS hub,
+      ${useViews ? "b.HubCode" : "h.Code"} AS hubCode,
+      ${useViews ? "b.MarketCodeType" : "mct.Name"} AS marketCodeType,
+      ${useViews ? "b.FIXProtocolVersion" : "pv.Name"} AS fixProtocolVersion,
       b.ReplyWithCurrencyISOCode AS replyWithCurrencyIsoCode
+    ${useViews ? 'FROM dbo.ET_vw_B2BBrokerProfile b' : `
     FROM DMA.B2BBrokers b
     LEFT JOIN DMA.B2BHubs h ON h.B2BHubID = b.B2BHubID
     LEFT JOIN DMA._MarketCodeTypes mct ON mct.MarketCodeTypeID = b.MarketCodeTypeID
-    LEFT JOIN DMA._ProtocolVersions pv ON pv.FIXProtocolVersionID = b.FIXProtocolVersionID
+    LEFT JOIN DMA._ProtocolVersions pv ON pv.FIXProtocolVersionID = b.FIXProtocolVersionID`}
     ${predicates.length ? `WHERE ${predicates.join('\n      AND ')}` : ''}
     ORDER BY b.Code, b.B2BBrokerID
   `);
@@ -426,14 +431,14 @@ export async function findB2BrokerDetail(b2bBrokerId: number) {
     SELECT k.[Key] AS keyName,
       COALESCE(c.Value, k.DefaultValue) AS value,
       k.DefaultValue AS defaultValue,
-      CASE WHEN c.B2BBrokerConfigurationID IS NULL THEN 0 ELSE 1 END AS isOverride
+      CASE WHEN c.B2BBrokerConfigurationKeyID IS NULL THEN 0 ELSE 1 END AS isOverride
     FROM DMA.B2BBrokerConfigurationKeys k
-    LEFT JOIN DMA.B2BBrokerConfigurations c
+    LEFT JOIN ${dmaEtViewsEnabled?.() ? 'dbo.ET_vw_B2BBrokerConfiguration' : 'DMA.B2BBrokerConfigurations'} c
       ON c.B2BBrokerConfigurationKeyID = k.B2BBrokerConfigurationKeyID AND c.B2BBrokerID = @B2BBrokerID
     ORDER BY k.[Key];
 
     SELECT behavior.MarketID AS marketId, keys.Name AS behavior
-    FROM DMA.B2BBrokerMarketCustomBehaviors behavior
+    FROM ${dmaEtViewsEnabled?.() ? 'dbo.ET_vw_B2BBrokerBehavior' : 'DMA.B2BBrokerMarketCustomBehaviors'} behavior
     INNER JOIN DMA.Markets enabledMarket
       ON enabledMarket.MarketID = behavior.MarketID AND enabledMarket.IsDMAEnabled = 1
     INNER JOIN DMA._B2BBrokerMarketCustomBehaviorKeys keys
@@ -452,7 +457,7 @@ export async function findB2BrokerDetail(b2bBrokerId: number) {
     WHERE matching.B2BBrokerID = @B2BBrokerID
     ORDER BY matching.MarketID;
 
-    ${ROUTING_CONFIGURATION_CTE}
+    ${routingConfigurationCte()}
     SELECT TOP (1000)
       Router AS router, MarketCode AS marketCode, TargetSystem AS targetSystem,
       MarketCodeValidationWithB2bbroker AS routeStatus
@@ -462,14 +467,14 @@ export async function findB2BrokerDetail(b2bBrokerId: number) {
 
     SELECT limits.MarketID AS marketId, MaxQuantityPerTrade AS maxQuantityPerTrade,
       MaxAmountPerTrade AS maxAmountPerTrade, UseMinorCurrency AS useMinorCurrency
-    FROM DMA.B2BBrokerMarketLimits limits
+    FROM ${dmaEtViewsEnabled?.() ? 'dbo.ET_vw_B2BBrokerLimit' : 'DMA.B2BBrokerMarketLimits'} limits
     INNER JOIN DMA.Markets enabledMarket
       ON enabledMarket.MarketID = limits.MarketID AND enabledMarket.IsDMAEnabled = 1
     WHERE limits.B2BBrokerID = @B2BBrokerID
     ORDER BY limits.MarketID;
 
     SELECT config.MarketID AS marketId, keys.[Key] AS setting
-    FROM DMA.B2BBrokerMarketConfigurations config
+    FROM ${dmaEtViewsEnabled?.() ? 'dbo.ET_vw_B2BBrokerMarketConfiguration' : 'DMA.B2BBrokerMarketConfigurations'} config
     INNER JOIN DMA.Markets enabledMarket
       ON enabledMarket.MarketID = config.MarketID AND enabledMarket.IsDMAEnabled = 1
     INNER JOIN DMA.B2BBrokerMarketConfigurationKeys keys
@@ -687,8 +692,9 @@ export async function findSecurities(filters: SecurityFilters):Promise<{rows:Sec
       codes.ordersIdentifier,
       codes.other
     FROM DMA.Securities s
-    INNER JOIN DMA.Markets enabledMarket
-      ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1
+    ${dmaEtViewsEnabled?.()
+      ? 'INNER JOIN dbo.ET_vw_DmaSecurityDetail detail ON detail.SecurityID = s.SecurityID AND detail.MarketID = s.MarketID'
+      : 'INNER JOIN DMA.Markets enabledMarket ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1'}
     LEFT JOIN DMA.Currencies currency ON currency.CurrencyID = s.CurrencyID
     OUTER APPLY (
       SELECT
@@ -744,13 +750,15 @@ export async function loadSecuritiesReference() {
   const result = await pool.request().query<UnknownRow>(`
     SELECT DISTINCT s.MarketID AS id
     FROM DMA.Securities s
-    INNER JOIN DMA.Markets enabledMarket
-      ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1
+    ${dmaEtViewsEnabled?.()
+      ? 'INNER JOIN dbo.ET_vw_DmaSecurityDetail detail ON detail.SecurityID = s.SecurityID AND detail.MarketID = s.MarketID'
+      : 'INNER JOIN DMA.Markets enabledMarket ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1'}
     ORDER BY s.MarketID;
     SELECT DISTINCT c.ISOCode AS code
     FROM DMA.Securities s
-    INNER JOIN DMA.Markets enabledMarket
-      ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1
+    ${dmaEtViewsEnabled?.()
+      ? 'INNER JOIN dbo.ET_vw_DmaSecurityDetail detail ON detail.SecurityID = s.SecurityID AND detail.MarketID = s.MarketID'
+      : 'INNER JOIN DMA.Markets enabledMarket ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1'}
     INNER JOIN DMA.Currencies c ON c.CurrencyID = s.CurrencyID
     WHERE NULLIF(LTRIM(RTRIM(c.ISOCode)), '') IS NOT NULL
     ORDER BY c.ISOCode;
@@ -758,8 +766,9 @@ export async function loadSecuritiesReference() {
       SUM(CASE WHEN Suspended = 0 THEN 1 ELSE 0 END) AS active,
       SUM(CASE WHEN Suspended = 1 THEN 1 ELSE 0 END) AS suspended
     FROM DMA.Securities s
-    INNER JOIN DMA.Markets enabledMarket
-      ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1;
+    ${dmaEtViewsEnabled?.()
+      ? 'INNER JOIN dbo.ET_vw_DmaSecurityDetail detail ON detail.SecurityID = s.SecurityID AND detail.MarketID = s.MarketID'
+      : 'INNER JOIN DMA.Markets enabledMarket ON enabledMarket.MarketID = s.MarketID AND enabledMarket.IsDMAEnabled = 1'};
   `);
   const [marketRows = [], currencyRows = [], totalsRows = []] = result.recordsets as unknown as UnknownRow[][];
   const totals = totalsRows[0] ?? {};

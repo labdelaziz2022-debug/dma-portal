@@ -44,7 +44,17 @@ SQL connection strings use encrypted integrated authentication with certificate 
 | `dma-portal-tls`, `dma-portal-registry` | Portal certificate and key matching the public hostname, plus registry pull credentials. |
 | `dma-portal-ad-ca`, `dma-portal-ca-bundle` | Public AD and company CA certificates. |
 
-Apply the approved [reporting views](docs/sql/PORTAL_REPORTING_VIEWS.sql) and verify them with the DBA. Back up the existing private state PVC before replacing a deployment. Keep one running state owner.
+The OpenShift backend enables the following `dbo.ET_vw_*` reads. Grant object-level `SELECT` to the compatibility service identity and run the matching [read-only probes](docs/sql/PORTAL_REPORTING_VIEWS_VERIFY.sql) before rollout.
+
+| Listener | Database | Schema | Enabled views |
+| --- | --- | --- | --- |
+| DMA | `DMA` | `dbo` | `ET_vw_EnabledDmaMarket`, `ET_vw_LocalBrokerMarketMapping`, `ET_vw_DmaSecurityDetail`, `ET_vw_DmaExecutionDetail`, `ET_vw_AccountCodeDetail`, `ET_vw_AccountCodeDuplicateGroup`, `ET_vw_B2BBrokerProfile`, `ET_vw_B2BBrokerConfiguration`, `ET_vw_B2BBrokerBehavior`, `ET_vw_B2BBrokerLimit`, `ET_vw_B2BBrokerMarketConfiguration`, `ET_vw_B2BBrokerFixAssignment` |
+| DMA | `DMAstream` | `dbo` | `ET_vw_DmaMessagePerformanceFact` |
+| DMA | `Arch_dma` | `dbo` | `ET_vw_DmaExecutionDetail` |
+
+The existing DMA views `dbo.VW_MIS_DMA_TradesAnalysis`, `dbo.VW_DMA_B2BBrokerMatchingCriterias`, and `DMA.VW_DMAPortal_SecurityCodes` and the linked `Brok-H.dbo.VW_BS_LatestCurrencyRates` and `Brok-H.dbo.VW_BS_KSASpecialRouting` also require `SELECT`. The linked alias defaults to `EGY-BROKDBN3`. Keep existing direct-table grants. Monitoring reads `DMA.Monitoring.Cards` and executes stored card queries. Horizon, archive stream, BS and router queries use their existing table sources. Historical client analysis can use a DBA-verified override via `SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW`.
+
+The [view deployment script](docs/sql/PORTAL_REPORTING_VIEWS.sql) defines the optional `dbo` views. Back up the existing private state PVC before replacing a deployment. Keep one running state owner.
 
 ## Build and deploy
 

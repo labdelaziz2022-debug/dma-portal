@@ -1,27 +1,23 @@
 import sql from 'mssql';
-import { getSqlPool, ordersDatabase,reportingViewsEnabled } from './sqlServer';
+import { getSqlPool, ordersDatabase } from './sqlServer';
 import { AppError, badRequest } from '../lib/errors';
 import { markets as knownMarkets } from '../mockData/reference';
+import { brokerageView, routerDatabase, type RoutingRouter } from './sqlSourceNames';
 
-const tables = { RorIn: 'OrderRouter_RorIn', BlpIn: 'OrderRouter_BlpIn', FdsIn: 'OrderRouter_FdsIn' } as const;
+export { routerDatabase };
+export type { RoutingRouter };
 // Live SQL maintenance is disabled unless the deployment explicitly enables it.
 export function routingWritesEnabled(): boolean {
   return process.env.SQL_UPDATES_ENABLED === 'true' && process.env.ROUTING_WRITES_ENABLED !== 'false';
 }
-export type RoutingRouter = keyof typeof tables;
 export interface RoutingRule { brokerCode: string; marketCode: string; securityCode: string; handleInstruction: number; targetSystemId: number; accountCode: string }
 export interface RoutingBroker { brokerId: number; brokerCode: string; marketIdentifierTypeId: number; securityIdentifierTypeId: number }
-export function routerDatabase(value: unknown): string {
-  if (typeof value !== 'string' || !Object.hasOwn(tables, value)) throw badRequest('Choose RorIn, BlpIn or FdsIn.');
-  return tables[value as RoutingRouter];
-}
 export function routerForHub(hub: number): RoutingRouter {
   if ([1, 8, 4010].includes(hub)) return 'RorIn';
   if ([2, 9, 4012].includes(hub)) return 'BlpIn';
   if ([3, 10, 4011].includes(hub)) return 'FdsIn';
   throw badRequest('Unsupported B2B hub. No router was selected.');
 }
-const specialView = '[EGY-BROKDBN3].[brok-H].dbo.VW_BS_KSASpecialRouting';
 export async function routingLookups() {
   const pool = await getSqlPool(ordersDatabase());
   const result = await pool.request().query(`
@@ -32,6 +28,7 @@ export async function routingLookups() {
   return { brokers: sets[0], markets: sets[1].map(row => ({ id: row.id, name: knownMarkets.find(m => m.marketId === Number(row.id))?.name ?? `Market ${row.id}` })), writesEnabled: routingWritesEnabled() };
 }
 export async function routingBrokerSource(id: number) {
+  const specialView = brokerageView('SQL_SPECIAL_ROUTING_VIEW', 'VW_BS_KSASpecialRouting');
   const pool = await getSqlPool(ordersDatabase());
   const result = await pool.request().input('BrokerID', sql.Int, id).query(`
     SELECT DISTINCT Code AS brokerCode, _IDSourceID AS securityIdentifierTypeId,
@@ -59,12 +56,12 @@ export async function routingRecords(router: unknown, kind: 'rules' | 'brokers',
     SELECT TOP (1001) B2BBrokerCode AS brokerCode, MarketCode AS marketCode,
       CONVERT(varchar(50),SecurityCode) AS securityCode, HandleInstruction AS handleInstruction,
       TargetSystemID AS targetSystemId, CONVERT(varchar(50),AccountCode) AS accountCode
-    FROM ${database}.${reportingViewsEnabled?.()?'reporting.vw_RouterMappings':'OrderRouter.RoutingConfigurations'}
+    FROM ${database}.OrderRouter.RoutingConfigurations
     WHERE @Code IS NULL OR B2BBrokerCode = @Code ORDER BY B2BBrokerCode, MarketCode, HandleInstruction;
   ` : `
     SELECT TOP (1001) BrokerID AS brokerId, BrokerCode AS brokerCode,
       MatchingMarketCodeTypeID AS marketIdentifierTypeId, MatchingSecurityCodeTypeID AS securityIdentifierTypeId
-    FROM ${database}.${reportingViewsEnabled?.()?'reporting.vw_RouterBrokers':'OrderRouter.B2BBrokers'}
+    FROM ${database}.OrderRouter.B2BBrokers
     WHERE @Code IS NULL OR BrokerCode = @Code ORDER BY BrokerCode, BrokerID;
   `);
   return { rows: result.recordset.slice(0, 1000), truncated: result.recordset.length > 1000 };

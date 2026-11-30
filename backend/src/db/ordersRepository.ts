@@ -5,7 +5,7 @@ import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError } from '../lib/errors';
 import { marketCodeOf, markets } from '../mockData/reference';
-import { getSqlPool, orderHistoryDatabase, ordersDatabase } from './sqlServer';
+import { getSqlPool, orderHistoryDatabase, ordersDatabase, dmaEtViewsEnabled, dmaArchiveExecutionViewEnabled } from './sqlServer';
 
 export type OrdersSource = 'today' | 'historical';
 export type OrderTextFilterMode = 'contains' | 'in' | 'exclude';
@@ -478,9 +478,16 @@ export async function findOrderAccess(orderId: number, source: OrdersSource): Pr
 /** Loads e.Price as the execution/fill price, not the parent order price. */
 export async function findOrderExecutions(orderId: number, source: OrdersSource): Promise<SqlExecutionRow[]> {
   const pool = await getSqlPool(orderHistoryDatabase(source));
+  const useExecutionView = source === 'today' ? dmaEtViewsEnabled?.() : dmaArchiveExecutionViewEnabled?.();
   const result = await archiveRequest(pool.request(),source)
     .input('OrderID', sql.Int, orderId)
-    .query<UnknownRow>(`
+    .query<UnknownRow>(useExecutionView ? `
+      SELECT ExecutionID AS executionId, OperationNumber AS operationNumber, OperationTime AS operationTime,
+        LastShares AS lastShares, Price AS price, CumulativeQuantity AS cumulativeQuantity, FillNumber AS fillNumber
+      FROM dbo.ET_vw_DmaExecutionDetail
+      WHERE OrderID = @OrderID
+      ORDER BY OperationTime, ExecutionID
+    ` : `
       SELECT
         e.ExecutionID AS executionId,
         e.OperationNumber AS operationNumber,

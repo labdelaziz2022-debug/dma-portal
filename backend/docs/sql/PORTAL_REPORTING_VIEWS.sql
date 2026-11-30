@@ -16,10 +16,8 @@
 
 USE [DMA];
 GO
-IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
-GO
 
-CREATE OR ALTER VIEW reporting.vw_EnabledDmaMarket AS
+CREATE OR ALTER VIEW dbo.ET_vw_EnabledDmaMarket AS
 SELECT m.MarketID,
        MAX(CASE WHEN mc.MarketCodeTypeID=1 THEN mc.Value END) AS MarketCode
 FROM DMA.Markets m
@@ -28,7 +26,20 @@ WHERE m.IsDMAEnabled=1
 GROUP BY m.MarketID;
 GO
 
-CREATE OR ALTER VIEW reporting.vw_DmaSecurityDetail AS
+CREATE OR ALTER VIEW dbo.ET_vw_LocalBrokerMarketMapping AS
+SELECT lbm.LocalBrokerMarketID,lbm.MarketID,marketCode.MarketCode,lb.LocalBrokerID,lb.Code AS LocalBrokerCode,
+ lb.Suspended AS LocalBrokerSuspended,lbm.B2BBrokerID,b.Code AS B2BBrokerCode,lbm.DefaultForDMA,
+ lb.SecurityCodeTypeID,lb.SymbolCodeTypeID,lb.MarketCodeTypeID,lb.AccountCodeTypeID,
+ lb.DestinationHubID,lb.FIXProtocolVersionID
+FROM DMA.LocalBrokerMarkets lbm
+JOIN DMA.Markets m ON m.MarketID=lbm.MarketID AND m.IsDMAEnabled=1
+JOIN DMA.LocalBrokers lb ON lb.LocalBrokerID=lbm.LocalBrokerID
+LEFT JOIN DMA.B2BBrokers b ON b.B2BBrokerID=lbm.B2BBrokerID
+OUTER APPLY(SELECT MAX(mc.Value) AS MarketCode FROM DMA.MarketCodes mc
+ WHERE mc.MarketID=lbm.MarketID AND mc.MarketCodeTypeID=1) marketCode;
+GO
+
+CREATE OR ALTER VIEW dbo.ET_vw_DmaSecurityDetail AS
 SELECT s.SecurityID,s.MarketID,s.CurrencyID,
  MAX(CASE WHEN sc.SecurityCodeTypeID=2 THEN sc.Value END) AS SEDOL,
  MAX(CASE WHEN sc.SecurityCodeTypeID=4 THEN sc.Value END) AS ISIN,
@@ -41,14 +52,14 @@ LEFT JOIN DMA.SecurityCodes sc ON sc.SecurityID=s.SecurityID
 GROUP BY s.SecurityID,s.MarketID,s.CurrencyID;
 GO
 
-CREATE OR ALTER VIEW reporting.vw_DmaExecutionDetail AS
+CREATE OR ALTER VIEW dbo.ET_vw_DmaExecutionDetail AS
 SELECT e.ExecutionID,e.OrderID,e.OperationNumber,e.OperationDate AS OperationTime,e.LastShares,e.Price,
  SUM(CONVERT(bigint,ISNULL(e.LastShares,0))) OVER(PARTITION BY e.OrderID ORDER BY e.OperationDate,e.ExecutionID ROWS UNBOUNDED PRECEDING) AS CumulativeQuantity,
  ROW_NUMBER() OVER(PARTITION BY e.OrderID ORDER BY e.OperationDate,e.ExecutionID) AS FillNumber
 FROM DMA.Executions e;
 GO
 
-CREATE OR ALTER VIEW reporting.vw_DmaOrderDetail AS
+CREATE OR ALTER VIEW dbo.ET_vw_DmaOrderDetail AS
 SELECT o.OrderID,o.OrderDateTime,o.B2BBrokerID,b.Code AS B2BBrokerCode,b.B2BHubID,h.Name AS HubName,
  o.SecurityID,s.MarketID,o.LocalBrokerID,localBroker.Code AS LocalBrokerCode,
  o.RequestAccountCode,o.OrderSideID,side.NameE AS OrderSide,o.OrderStatusID,
@@ -58,7 +69,7 @@ SELECT o.OrderID,o.OrderDateTime,o.B2BBrokerID,b.Code AS B2BBrokerCode,b.B2BHubI
  o.OrderExpireTermID,expiry.NameE AS OrderExpiryTerm,o.ExpireDate,o.ExecutionTermID,term.NameE AS ExecutionTerm,
  o.CurrencyID,o.RejectReason,o.NewOrderFIXMessage,s.BloombergCode,s.ReutersID,s.SEDOL,s.ISIN,s.ExchangeSymbol
 FROM DMA.Orders o
-JOIN reporting.vw_DmaSecurityDetail s ON s.SecurityID=o.SecurityID
+JOIN dbo.ET_vw_DmaSecurityDetail s ON s.SecurityID=o.SecurityID
 JOIN DMA.B2BBrokers b ON b.B2BBrokerID=o.B2BBrokerID
 LEFT JOIN DMA.B2BHubs h ON h.B2BHubID=b.B2BHubID
 JOIN DMA._OrderStatus os ON os._OrderStatusID=o.OrderStatusID
@@ -75,32 +86,32 @@ OUTER APPLY(SELECT SUM(CONVERT(bigint,ISNULL(e.LastShares,0))) AS ExecutedQuanti
  FROM DMA.Executions e WHERE e.OrderID=o.OrderID) executions;
 GO
 
-CREATE OR ALTER VIEW reporting.vw_ForceCancelEligibleOrder AS
+CREATE OR ALTER VIEW dbo.ET_vw_ForceCancelEligibleOrder AS
 SELECT d.*
-FROM reporting.vw_DmaOrderDetail d
+FROM dbo.ET_vw_DmaOrderDetail d
 WHERE d.B2BBrokerID<>40333 AND d.OrderStatus=N'Active' AND d.ExecutedQuantity<>d.Quantity
   AND d.SEDOL IS NOT NULL AND d.ISIN IS NOT NULL AND d.ExchangeSymbol IS NOT NULL AND d.BloombergCode IS NOT NULL;
 GO
 
-CREATE OR ALTER VIEW reporting.vw_DmaTradeExecutionFact AS
+CREATE OR ALTER VIEW dbo.ET_vw_DmaTradeExecutionFact AS
 SELECT o.OrderID,o.OrderDateTime,o.RequestAccountCode,o.B2BBrokerID,b.Code AS B2BBrokerCode,
  s.SecurityID,s.MarketID,o.OrderSideID,side.NameE AS Direction,c.ISOCode AS CurrencyCode,
  s.BloombergCode,eq.CummulativeQuantity,eq.CummulativeAmount
 FROM DMA.ExecutedQuantities eq
 JOIN DMA.Orders o ON o.OrderID=eq.OrderID
-JOIN reporting.vw_DmaSecurityDetail s ON s.SecurityID=o.SecurityID
+JOIN dbo.ET_vw_DmaSecurityDetail s ON s.SecurityID=o.SecurityID
 JOIN DMA.B2BBrokers b ON b.B2BBrokerID=o.B2BBrokerID
 JOIN DMA._OrderSide side ON side._OrderSideID=o.OrderSideID
 JOIN DMA.Currencies c ON c.CurrencyID=o.CurrencyID;
 GO
 
-CREATE OR ALTER VIEW reporting.vw_AccountCodeDetail AS
+CREATE OR ALTER VIEW dbo.ET_vw_AccountCodeDetail AS
 SELECT ac.AccountCodeID,ac.AccountID,ac.MarketID,ac.AccountCodeTypeID,t.Name AS AccountCodeType,ac.Value
 FROM DMA.AccountCodes ac
 LEFT JOIN DMA._AccountCodeTypes t ON t.AccountCodeTypeID=ac.AccountCodeTypeID;
 GO
 
-CREATE OR ALTER VIEW reporting.vw_AccountCodeDuplicateGroup AS
+CREATE OR ALTER VIEW dbo.ET_vw_AccountCodeDuplicateGroup AS
 SELECT ac.AccountID AS ClientID,ac.MarketID,ac.AccountCodeTypeID,t.Name AS AccountCodeType,
  COUNT_BIG(*) AS DuplicateCount,COUNT_BIG(DISTINCT ac.Value) AS DistinctValueCount,
  MIN(ac.Value) AS SampleValue,MAX(ac.AccountCodeID) AS LastAccountCodeID
@@ -113,20 +124,7 @@ GROUP BY ac.AccountID,ac.MarketID,ac.AccountCodeTypeID,t.Name,
 HAVING COUNT_BIG(*)>1;
 GO
 
-CREATE OR ALTER VIEW reporting.vw_LocalBrokerMarketMapping AS
-SELECT lbm.LocalBrokerMarketID,lbm.MarketID,marketCode.MarketCode,lb.LocalBrokerID,lb.Code AS LocalBrokerCode,
- lb.Suspended AS LocalBrokerSuspended,lbm.B2BBrokerID,b.Code AS B2BBrokerCode,lbm.DefaultForDMA,
- lb.SecurityCodeTypeID,lb.SymbolCodeTypeID,lb.MarketCodeTypeID,lb.AccountCodeTypeID,
- lb.DestinationHubID,lb.FIXProtocolVersionID
-FROM DMA.LocalBrokerMarkets lbm
-JOIN DMA.Markets m ON m.MarketID=lbm.MarketID AND m.IsDMAEnabled=1
-JOIN DMA.LocalBrokers lb ON lb.LocalBrokerID=lbm.LocalBrokerID
-LEFT JOIN DMA.B2BBrokers b ON b.B2BBrokerID=lbm.B2BBrokerID
-OUTER APPLY(SELECT MAX(mc.Value) AS MarketCode FROM DMA.MarketCodes mc
- WHERE mc.MarketID=lbm.MarketID AND mc.MarketCodeTypeID=1) marketCode;
-GO
-
-CREATE OR ALTER VIEW reporting.vw_B2BBrokerProfile AS
+CREATE OR ALTER VIEW dbo.ET_vw_B2BBrokerProfile AS
 SELECT b.B2BBrokerID,b.Code,b.B2BHubID,h.Name AS HubName,h.Code AS HubCode,b.IsSuspended,
  b.MarketCodeTypeID,mct.Name AS MarketCodeType,b.FIXProtocolVersionID,pv.Name AS FIXProtocolVersion,
  b.ReplyWithCurrencyISOCode
@@ -135,34 +133,32 @@ LEFT JOIN DMA.B2BHubs h ON h.B2BHubID=b.B2BHubID
 LEFT JOIN DMA._MarketCodeTypes mct ON mct.MarketCodeTypeID=b.MarketCodeTypeID
 LEFT JOIN DMA._ProtocolVersions pv ON pv.FIXProtocolVersionID=b.FIXProtocolVersionID;
 GO
-CREATE OR ALTER VIEW reporting.vw_B2BBrokerConfiguration AS
+CREATE OR ALTER VIEW dbo.ET_vw_B2BBrokerConfiguration AS
 SELECT B2BBrokerID,B2BBrokerConfigurationKeyID,Value FROM DMA.B2BBrokerConfigurations;
 GO
-CREATE OR ALTER VIEW reporting.vw_B2BBrokerMarketConfiguration AS
+CREATE OR ALTER VIEW dbo.ET_vw_B2BBrokerMarketConfiguration AS
 SELECT B2BBrokerID,MarketID,B2BBrokerMarketConfigurationKeyID FROM DMA.B2BBrokerMarketConfigurations;
 GO
-CREATE OR ALTER VIEW reporting.vw_B2BBrokerBehavior AS
+CREATE OR ALTER VIEW dbo.ET_vw_B2BBrokerBehavior AS
 SELECT B2BBrokerID,MarketID,B2BBrokerMarketCustomBehaviorKeyID FROM DMA.B2BBrokerMarketCustomBehaviors;
 GO
-CREATE OR ALTER VIEW reporting.vw_B2BBrokerLimit AS
+CREATE OR ALTER VIEW dbo.ET_vw_B2BBrokerLimit AS
 SELECT B2BBrokerID,MarketID,MaxQuantityPerTrade,MaxAmountPerTrade,UseMinorCurrency FROM DMA.B2BBrokerMarketLimits;
 GO
-CREATE OR ALTER VIEW reporting.vw_B2BBrokerFixAssignment AS
+CREATE OR ALTER VIEW dbo.ET_vw_B2BBrokerFixAssignment AS
 SELECT B2BBrokerID,FIXMessageTemplateTypeID,FIXMessageTemplateID FROM DMA.B2BBrokerFIXTemplates;
 GO
 
 /* Historical Orders. Run in Arch_dma; reference labels remain in live DMA. */
 USE [Arch_dma];
 GO
-IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
-GO
-CREATE OR ALTER VIEW reporting.vw_DmaExecutionDetail AS
+CREATE OR ALTER VIEW dbo.ET_vw_DmaExecutionDetail AS
 SELECT e.ExecutionID,e.OrderID,e.OperationNumber,e.OperationDate AS OperationTime,e.LastShares,e.Price,
  SUM(CONVERT(bigint,ISNULL(e.LastShares,0))) OVER(PARTITION BY e.OrderID ORDER BY e.OperationDate,e.ExecutionID ROWS UNBOUNDED PRECEDING) AS CumulativeQuantity,
  ROW_NUMBER() OVER(PARTITION BY e.OrderID ORDER BY e.OperationDate,e.ExecutionID) AS FillNumber
 FROM DMA.Executions e;
 GO
-CREATE OR ALTER VIEW reporting.vw_DmaOrderDetail AS
+CREATE OR ALTER VIEW dbo.ET_vw_DmaOrderDetail AS
 SELECT o.OrderID,o.OrderDateTime,o.B2BBrokerID,b.Code AS B2BBrokerCode,b.B2BHubID,h.Name AS HubName,
  o.SecurityID,s.MarketID,o.LocalBrokerID,lb.Code AS LocalBrokerCode,o.RequestAccountCode,
  o.OrderSideID,side.NameE AS OrderSide,o.OrderStatusID,
@@ -172,7 +168,7 @@ SELECT o.OrderID,o.OrderDateTime,o.B2BBrokerID,b.Code AS B2BBrokerCode,b.B2BHubI
  o.ExpireDate,o.ExecutionTermID,term.NameE AS ExecutionTerm,o.CurrencyID,o.RejectReason,o.NewOrderFIXMessage,
  s.BloombergCode,s.ReutersID,s.SEDOL,s.ISIN,s.ExchangeSymbol
 FROM DMA.Orders o
-JOIN [DMA].reporting.vw_DmaSecurityDetail s ON s.SecurityID=o.SecurityID
+JOIN [DMA].dbo.ET_vw_DmaSecurityDetail s ON s.SecurityID=o.SecurityID
 JOIN [DMA].DMA.B2BBrokers b ON b.B2BBrokerID=o.B2BBrokerID
 LEFT JOIN [DMA].DMA.B2BHubs h ON h.B2BHubID=b.B2BHubID
 JOIN [DMA].DMA._OrderStatus os ON os._OrderStatusID=o.OrderStatusID
@@ -188,25 +184,21 @@ GO
 /* ET identity views. Run this section in BS. */
 USE [BS];
 GO
-IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
-GO
-CREATE OR ALTER VIEW reporting.vw_EtBrokerIdentity AS
+CREATE OR ALTER VIEW dbo.ET_vw_EtBrokerIdentity AS
 SELECT DISTINCT eb.Code,eb.B2BBrokerID,eb.AccountsBrokerID,ib.NameE AS InternationalBrokerName,
  eb.AccountsAdviserID,adv.NameE AS AdviserName
 FROM dbo.ETB2bbrokers eb
 LEFT JOIN dbo.ETAccountsBrokers ib ON ib.AccountsBrokerID=eb.AccountsBrokerID
 LEFT JOIN dbo.ETAccountsAdvisers adv ON adv.AccountsAdviserID=eb.AccountsAdviserID;
 GO
-CREATE OR ALTER VIEW reporting.vw_EtClientIdentity AS
+CREATE OR ALTER VIEW dbo.ET_vw_EtClientIdentity AS
 SELECT ClientID,NameE AS ClientName FROM dbo.ETclients;
 GO
 
 /* ATDL. Run this section in PostTrade. */
 USE [PostTrade];
 GO
-IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
-GO
-CREATE OR ALTER VIEW reporting.vw_AtdlExecutionDetail AS
+CREATE OR ALTER VIEW dbo.ET_vw_AtdlExecutionDetail AS
 SELECT o.OrderID,o.OrderDateTime,o.B2BBrokerCode,o.Currency,o.AccessCode,o.TradingCode,o.MarketCode,
  o.SecurityCodeValue,o.SecurityCodeTypeID,o.OrderSideID,e.LastShares,e.Price,
  CONVERT(decimal(38,8),e.LastShares)*CONVERT(decimal(38,10),e.Price) AS LocalAmount
@@ -216,9 +208,7 @@ GO
 /* DMA stream performance. */
 USE [DMAstream];
 GO
-IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
-GO
-CREATE OR ALTER VIEW reporting.vw_DmaMessagePerformanceFact AS
+CREATE OR ALTER VIEW dbo.ET_vw_DmaMessagePerformanceFact AS
 SELECT [Timestamp],ReceivedClOrdID,MessageCorrelationID,ReceivedMessageType,OrderID,ServiceName,
  ProcessingTime,ServiceSequenece,ReceivedMsgDirection,GeneratedExecutionType
 FROM DMAStream.DMAServicesMessages;
@@ -226,9 +216,7 @@ GO
 
 USE [Arch_dmastream];
 GO
-IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
-GO
-CREATE OR ALTER VIEW reporting.vw_DmaMessagePerformanceFact AS
+CREATE OR ALTER VIEW dbo.ET_vw_DmaMessagePerformanceFact AS
 SELECT [Timestamp],ReceivedClOrdID,MessageCorrelationID,ReceivedMessageType,OrderID,ServiceName,
  ProcessingTime,ServiceSequenece,ReceivedMsgDirection,GeneratedExecutionType
 FROM DMAStream.DMAServicesMessages;
@@ -238,54 +226,41 @@ GO
    OrderRouter_BlpIn and OrderRouter_FdsIn database. */
 USE [OrderRouter_RorIn];
 GO
-IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
-GO
-CREATE OR ALTER VIEW reporting.vw_RouterMappings AS
+CREATE OR ALTER VIEW dbo.ET_vw_RouterMappings AS
 SELECT B2BBrokerCode,MarketCode,CONVERT(varchar(50),SecurityCode) AS SecurityCode,
  HandleInstruction,TargetSystemID,CONVERT(varchar(50),AccountCode) AS AccountCode
 FROM OrderRouter.RoutingConfigurations;
 GO
-CREATE OR ALTER VIEW reporting.vw_RouterBrokers AS
+CREATE OR ALTER VIEW dbo.ET_vw_RouterBrokers AS
 SELECT BrokerID,BrokerCode,MatchingMarketCodeTypeID,MatchingSecurityCodeTypeID
 FROM OrderRouter.B2BBrokers;
 GO
 
 USE [OrderRouter_BlpIn];
 GO
-IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
-GO
-CREATE OR ALTER VIEW reporting.vw_RouterMappings AS
+CREATE OR ALTER VIEW dbo.ET_vw_RouterMappings AS
 SELECT B2BBrokerCode,MarketCode,CONVERT(varchar(50),SecurityCode) AS SecurityCode,HandleInstruction,
  TargetSystemID,CONVERT(varchar(50),AccountCode) AS AccountCode FROM OrderRouter.RoutingConfigurations;
 GO
-CREATE OR ALTER VIEW reporting.vw_RouterBrokers AS
+CREATE OR ALTER VIEW dbo.ET_vw_RouterBrokers AS
 SELECT BrokerID,BrokerCode,MatchingMarketCodeTypeID,MatchingSecurityCodeTypeID FROM OrderRouter.B2BBrokers;
 GO
 
 USE [OrderRouter_FdsIn];
 GO
-IF SCHEMA_ID(N'reporting') IS NULL EXEC(N'CREATE SCHEMA reporting AUTHORIZATION dbo');
-GO
-CREATE OR ALTER VIEW reporting.vw_RouterMappings AS
+CREATE OR ALTER VIEW dbo.ET_vw_RouterMappings AS
 SELECT B2BBrokerCode,MarketCode,CONVERT(varchar(50),SecurityCode) AS SecurityCode,HandleInstruction,
  TargetSystemID,CONVERT(varchar(50),AccountCode) AS AccountCode FROM OrderRouter.RoutingConfigurations;
 GO
-CREATE OR ALTER VIEW reporting.vw_RouterBrokers AS
+CREATE OR ALTER VIEW dbo.ET_vw_RouterBrokers AS
 SELECT BrokerID,BrokerCode,MatchingMarketCodeTypeID,MatchingSecurityCodeTypeID FROM OrderRouter.B2BBrokers;
 GO
 
-/* Optional monitoring definition wrapper, when DMA.Monitoring.Cards exists. */
-USE [DMA];
-GO
-IF OBJECT_ID(N'DMA.Monitoring.Cards',N'U') IS NOT NULL
- EXEC(N'CREATE OR ALTER VIEW reporting.vw_MonitoringCardDefinition AS SELECT Id,CardTitle,Threshold,StatusId,IsFrequentlySchedule,ScheduleFrequency,FrequantlyFromDateTime,FrequantlyToDateTime,ScheduleDateTime,ScheduleQuery,DetailedQuery FROM Monitoring.Cards');
-GO
-
 /* Run after replacing DOMAIN\PortalService with the approved service identity. */
--- GRANT SELECT ON SCHEMA::reporting TO [DOMAIN\PortalService];
+-- GRANT SELECT ON OBJECT::dbo.ET_vw_EnabledDmaMarket TO [DOMAIN\PortalService];
 
 /* Validation examples (run in the owning database):
-   SELECT TOP(10) * FROM reporting.vw_DmaOrderDetail ORDER BY OrderDateTime DESC;
-   SELECT TOP(10) * FROM reporting.vw_ForceCancelEligibleOrder ORDER BY OrderID DESC;
-   SELECT TOP(10) * FROM reporting.vw_AtdlExecutionDetail ORDER BY OrderDateTime DESC;
+   SELECT TOP(10) * FROM dbo.ET_vw_DmaOrderDetail ORDER BY OrderDateTime DESC;
+   SELECT TOP(10) * FROM dbo.ET_vw_ForceCancelEligibleOrder ORDER BY OrderID DESC;
+   SELECT TOP(10) * FROM dbo.ET_vw_AtdlExecutionDetail ORDER BY OrderDateTime DESC;
 */

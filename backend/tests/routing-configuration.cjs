@@ -18,7 +18,7 @@ const assert=require('node:assert/strict'),load=require('./helpers/load-ts.cjs')
  const commitsBeforeDelete=committed,rollbacksBeforeDelete=rolledBack;
  const batch=await repository.deleteRoutingRules('BlpIn',[rule,{...rule,marketCode:'US'}]);
  assert.equal(batch.deleted,2);assert.equal(committed,commitsBeforeDelete+1);
- assert.ok(queries.at(-1).includes('DELETE FROM OrderRouter_BlpIn.OrderRouter.RoutingConfigurations'));
+ assert.ok(queries.at(-1).includes('DELETE FROM [OrderRouter_BlpIn].OrderRouter.RoutingConfigurations'));
  assert.ok(queries.at(-1).includes('COUNT_BIG(*)'));assert.ok(!queries.at(-1).includes("'ABC'"));
  await assert.rejects(repository.deleteRoutingRules('BlpIn',[]));
  await assert.rejects(repository.deleteRoutingRules('BlpIn',[rule,rule]));

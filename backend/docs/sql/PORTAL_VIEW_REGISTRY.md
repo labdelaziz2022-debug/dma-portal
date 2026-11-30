@@ -4,28 +4,27 @@ This registry is the durable contract for future query changes. The deployment d
 
 | Portal screen or feature | View contract | Owning database |
 | --- | --- | --- |
-| DMA Orders, Historical Orders, Orders export, single-order authorization | `reporting.vw_DmaOrderDetail` | `DMA`, repeat compatible definition in `Arch_dma` |
-| Order executions and journey | `reporting.vw_DmaExecutionDetail` | `DMA`, `Arch_dma` |
-| Force Cancel filters and eligible rows | `reporting.vw_ForceCancelEligibleOrder` | `DMA` |
-| Securities | `reporting.vw_DmaSecurityDetail` | `DMA` |
-| Trade Analysis and market turnover | `reporting.vw_DmaTradeExecutionFact` | `DMA`, archive-compatible source |
+| DMA Orders, Historical Orders, Orders export, single-order authorization | `dbo.ET_vw_DmaOrderDetail` | `DMA`, repeat compatible definition in `Arch_dma` |
+| Order executions and journey | `dbo.ET_vw_DmaExecutionDetail` | `DMA`, `Arch_dma` |
+| Force Cancel filters and eligible rows | `dbo.ET_vw_ForceCancelEligibleOrder` | `DMA` |
+| Enabled Markets | `dbo.ET_vw_EnabledDmaMarket` | `DMA` |
+| Local Brokers | `dbo.ET_vw_LocalBrokerMarketMapping` | `DMA` |
+| Securities | `dbo.ET_vw_DmaSecurityDetail` | `DMA` |
+| Trade Analysis and market turnover | `dbo.ET_vw_DmaTradeExecutionFact` | `DMA`, archive-compatible source |
 | Broker & Client Analysis | existing `dbo.VW_MIS_DMA_TradesAnalysis`; archive equivalent | configured analysis DB |
-| Account Codes | `reporting.vw_AccountCodeDetail` | `DMA` |
-| Account-code coverage and duplicate alert | `reporting.vw_AccountCodeDuplicateGroup` | `DMA` |
-| Local Brokers | `reporting.vw_LocalBrokerMarketMapping` | `DMA` |
-| B2B Broker list/detail | `reporting.vw_B2BBrokerProfile` | `DMA` |
-| B2B connection overrides | `reporting.vw_B2BBrokerConfiguration` | `DMA` |
-| B2B market configuration | `reporting.vw_B2BBrokerMarketConfiguration` | `DMA` |
-| B2B behavior | `reporting.vw_B2BBrokerBehavior` | `DMA` |
-| B2B limits | `reporting.vw_B2BBrokerLimit` | `DMA` |
-| B2B FIX assignments | `reporting.vw_B2BBrokerFixAssignment` | `DMA` |
-| Enabled-market scope | `reporting.vw_EnabledDmaMarket` | `DMA` |
-| ET broker groups and labels | `reporting.vw_EtBrokerIdentity` | `BS` |
-| ET end-client names | `reporting.vw_EtClientIdentity` | `BS` |
-| ATDL Analysis | `reporting.vw_AtdlExecutionDetail` | `PostTrade` |
-| Performance and latency | `reporting.vw_DmaMessagePerformanceFact` | `DMAstream`, `Arch_dmastream` |
-| Router configuration | `reporting.vw_RouterMappings`, `reporting.vw_RouterBrokers` | each `OrderRouter_*` DB |
-| Monitoring definitions | `reporting.vw_MonitoringCardDefinition` | `DMA`, only when `DMA.Monitoring.Cards` exists |
+| Account Codes | `dbo.ET_vw_AccountCodeDetail` | `DMA` |
+| Account-code coverage and duplicate alert | `dbo.ET_vw_AccountCodeDuplicateGroup` | `DMA` |
+| B2B Broker list/detail | `dbo.ET_vw_B2BBrokerProfile` | `DMA` |
+| B2B connection overrides | `dbo.ET_vw_B2BBrokerConfiguration` | `DMA` |
+| B2B market configuration | `dbo.ET_vw_B2BBrokerMarketConfiguration` | `DMA` |
+| B2B behavior | `dbo.ET_vw_B2BBrokerBehavior` | `DMA` |
+| B2B limits | `dbo.ET_vw_B2BBrokerLimit` | `DMA` |
+| B2B FIX assignments | `dbo.ET_vw_B2BBrokerFixAssignment` | `DMA` |
+| ET broker groups and labels | `dbo.ET_vw_EtBrokerIdentity` | `BS` |
+| ET end-client names | `dbo.ET_vw_EtClientIdentity` | `BS` |
+| ATDL Analysis | `dbo.ET_vw_AtdlExecutionDetail` | `PostTrade` |
+| Performance and latency | `dbo.ET_vw_DmaMessagePerformanceFact` | `DMAstream`, `Arch_dmastream` |
+| Router configuration | `dbo.ET_vw_RouterMappings`, `dbo.ET_vw_RouterBrokers` | each `OrderRouter_*` DB |
 
 No SQL view applies to FIX Parser (browser-local files), Rejected Orders/FIX Messages API cards (HTTPS APIs), tasks/preferences/access-control state (portal persistence), or administrator-imported monitoring queries. Writes for B2B, router and local-broker maintenance remain parameterized transactions or should become stored procedures; a view cannot preserve their locking and revision guarantees.
 

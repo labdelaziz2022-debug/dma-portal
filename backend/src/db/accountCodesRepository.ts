@@ -3,7 +3,7 @@ import { logOperationalError } from '../lib/logging';
 import sql from 'mssql';
 import { AppError } from '../lib/errors';
 import { marketCodeOf, markets } from '../mockData/reference';
-import { getSqlPool, ordersDatabase } from './sqlServer';
+import { getSqlPool, ordersDatabase, dmaEtViewsEnabled } from './sqlServer';
 
 export type AccountCodeSearchKind = 'codes' | 'client';
 export type AccountCodeMatchMode = 'exact' | 'contains' | 'starts-with' | 'ends-with';
@@ -332,11 +332,10 @@ export async function searchAccountCodes(filters: AccountCodeSearchFilters): Pro
           code.AccountCodeID AS accountCodeId,
           code.Value AS accountCodeValue,
           code.AccountCodeTypeID AS accountCodeTypeId,
-          codeType.Name AS accountCodeType,
+          ${dmaEtViewsEnabled?.() ? 'code.AccountCodeType' : 'codeType.Name'} AS accountCodeType,
           code.AccountID AS clientId,
           code.MarketID AS marketId
-        FROM dma.AccountCodes code
-        LEFT JOIN dma._AccountCodeTypes codeType ON codeType.AccountCodeTypeID = code.AccountCodeTypeID
+        FROM ${dmaEtViewsEnabled?.() ? 'dbo.ET_vw_AccountCodeDetail code' : 'dma.AccountCodes code LEFT JOIN dma._AccountCodeTypes codeType ON codeType.AccountCodeTypeID = code.AccountCodeTypeID'}
         LEFT JOIN dma.Markets enabledMarket ON enabledMarket.MarketID = code.MarketID AND enabledMarket.IsDMAEnabled = 1
         WHERE (code.MarketID IS NULL OR enabledMarket.MarketID IS NOT NULL)
           AND (
@@ -498,7 +497,11 @@ function mapCoverageIssue(row: UnknownRow): AccountCodeCoverageIssueRow {
 
 // MarketCode is unique per client/market. CPA can have different values;
 // only a repeated identical CPA value is a duplicate.
-const duplicateCodeGroupsSql = `
+const duplicateCodeGroupsSql = () => dmaEtViewsEnabled?.() ? `
+ SELECT ClientID AS clientId, MarketID AS marketId, AccountCodeTypeID AS accountCodeTypeId,
+        AccountCodeType AS accountCodeType, DuplicateCount AS duplicateCount, DistinctValueCount AS distinctValueCount,
+        SampleValue AS sampleValue, LastAccountCodeID AS lastAccountCodeId
+ FROM dbo.ET_vw_AccountCodeDuplicateGroup` : `
  SELECT code.AccountID AS clientId, code.MarketID AS marketId,
         code.AccountCodeTypeID AS accountCodeTypeId, codeType.Name AS accountCodeType,
         COUNT_BIG(*) AS duplicateCount, COUNT(DISTINCT code.Value) AS distinctValueCount,
@@ -520,7 +523,7 @@ export async function loadAccountCodeCoverage(filters: AccountCodeCoverageFilter
     .input('PageSize', sql.Int, filters.pageSize)
     .query<UnknownRow>(`
       SET NOCOUNT ON;
-      SELECT * INTO #Duplicates FROM (${duplicateCodeGroupsSql}) groups;
+      SELECT * INTO #Duplicates FROM (${duplicateCodeGroupsSql()}) groups;
       SELECT * INTO #Filtered FROM #Duplicates
       WHERE (@MarketID IS NULL OR marketId = @MarketID)
         AND (@ClientSearch = '' OR CONVERT(nvarchar(30), clientId) LIKE @ClientSearch);
@@ -552,7 +555,7 @@ export async function loadAccountCodeDuplicateAlert(): Promise<AccountCodeDuplic
       COUNT_BIG(*) AS duplicateGroups,
       ISNULL(SUM(grouped.duplicateCount - 1), 0) AS extraRows,
       ISNULL(MAX(grouped.lastAccountCodeId), 0) AS lastAccountCodeId
-    FROM (${duplicateCodeGroupsSql}) grouped
+    FROM (${duplicateCodeGroupsSql()}) grouped
     OPTION (MAXDOP 1);
   `);
   const row = result.recordset[0] ?? {};

@@ -8,7 +8,18 @@ function readBoolean(name: string, fallback: boolean): boolean {
   if (value === undefined) return fallback;
   return value.toLowerCase() === 'true';
 }
-export function reportingViewsEnabled():boolean{return readBoolean('SQL_REPORTING_VIEWS_ENABLED',false);}
+
+export function dmaEtViewsEnabled(): boolean {
+  return readBoolean('SQL_DMA_ET_VIEWS_ENABLED', false);
+}
+
+export function dmaStreamEtViewEnabled(): boolean {
+  return readBoolean('SQL_DMA_STREAM_ET_VIEW_ENABLED', false);
+}
+
+export function dmaArchiveExecutionViewEnabled(): boolean {
+  return readBoolean('SQL_DMA_ARCHIVE_EXECUTION_VIEW_ENABLED', false);
+}
 
 function readPositiveInteger(name: string, fallback: number): number {
   const value = Number(process.env[name]);

@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import sql from 'mssql';
-import { getSqlPool, ordersDatabase } from './sqlServer';
+import { getSqlPool, ordersDatabase, dmaEtViewsEnabled } from './sqlServer';
 import { AppError, badRequest, notFound } from '../lib/errors';
 import { markets } from '../mockData/reference';
 
@@ -45,7 +45,10 @@ export function brokerValues(section:Section,raw:unknown):Record<string,string> 
 }
 export async function brokerMaintenanceView(brokerId:number,name:string){
   const section=brokerSection(name),pool=await getSqlPool(ordersDatabase());
-  const result=await pool.request().input('Broker',sql.Int,brokerId).query<Row>(`SELECT ${select(section)} FROM DMA.[${section.table}] WHERE B2BBrokerID=@Broker;`);
+  const source = name === 'fix-templates' && dmaEtViewsEnabled?.()
+    ? 'dbo.ET_vw_B2BBrokerFixAssignment'
+    : `DMA.[${section.table}]`;
+  const result=await pool.request().input('Broker',sql.Int,brokerId).query<Row>(`SELECT ${select(section)} FROM ${source} WHERE B2BBrokerID=@Broker;`);
   const options:Record<string,Row[]>={};
   for(const key of new Set(section.fields.flatMap(f=>f.lookup?[f.lookup]:[]))){const item=lookups[key];options[key]=(await pool.request().query<Row>(`SELECT [${item.id}] AS id,${item.label} AS label FROM DMA.[${item.table}] ${item.where?`WHERE ${item.where}`:''} ORDER BY ${item.label},[${item.id}]`)).recordset.map(row=>key==='markets'?{...row,label:markets.find(m=>m.marketId===Number(row.id))?.name??`Market ${row.id}`}:row);}
   return{label:section.label,fields:section.fields.map(({name,label,kind,lookup})=>({name,label,kind,lookup})),singleton:!!section.singleton,options,rows:result.recordset.map(row=>({values:row,revision:revision(row)}))};

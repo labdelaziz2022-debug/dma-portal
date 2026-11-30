@@ -1,3 +1,4 @@
+import { brokerageView } from './sqlSourceNames';
 import {clientListGroupsState} from '../mockData/accessControl';
 import {brokerIdentityApply,clientIdentityApply} from './etIdentitySql';
 import { logOperationalError } from '../lib/logging';
@@ -64,15 +65,7 @@ function quotedDatabase(name: string): string {
 
 /** Only quoted identifiers may enter the SQL text; values remain bound parameters. */
 export function currencyRatesView(): string {
-  // Same live SQL source as the established Trade Analysis report. Overrides
-  // support other deployments without making this existing source opt-in.
-  const configured = process.env.SQL_CURRENCY_RATES_VIEW?.trim()
-    || '[EGY-BROKDBN3].[Brok-H].dbo.VW_BS_LatestCurrencyRates';
-  const parts = configured.split('.').map(part => part.startsWith('[') && part.endsWith(']') ? part.slice(1, -1) : part);
-  if (parts.length < 2 || parts.length > 4 || parts.some(part => !/^[A-Za-z0-9_-]+$/.test(part))) {
-    throw new AppError(503, 'SQL_CURRENCY_RATES_VIEW must be a two-, three- or four-part SQL view name.');
-  }
-  return parts.map(part => `[${part}]`).join('.');
+  return brokerageView('SQL_CURRENCY_RATES_VIEW', 'VW_BS_LatestCurrencyRates');
 }
 
 /**
