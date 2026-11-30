@@ -26,6 +26,18 @@ assert.equal(frontend.items.find(item=>item.kind==='Route').spec.to.name,'dma-po
 const apiConfig=backend.items.find(item=>item.metadata.name==='dma-portal-config').data;
 assert.equal(apiConfig.Authentication__Ldap__Server,'dc.corp.test');
 assert.equal(apiConfig.Legacy__BaseUrl,'http://127.0.0.1:4001');
+assert.equal(apiConfig.SQL_SERVER,backendInventory.sqlServer);
+assert.equal(apiConfig.SQL_ATDL_SERVER,backendInventory.atdlServer);
+assert.equal(apiConfig.SQL_DATABASE_ROUTER_BLPIN,'OrderRouter_BlpIn');
+assert.equal(apiConfig.SQL_DATABASE_STREAM_ARCHIVE,'Arch_dmastream');
+assert.equal(apiConfig.SQL_BROKERAGE_LINKED_SERVER,'EGY-BROKDBN3');
+assert.equal(apiConfig.SQL_BROKERAGE_DATABASE,'Brok-H');
+assert.throws(()=>backendRenderer.build(backendInventory,true,{
+ ...backendSettings,LegacySql:{...backendSettings.LegacySql,SQL_SERVER:'different.sql.test'}
+}),/backend inventory/);
+assert.throws(()=>backendRenderer.build(backendInventory,true,{
+ ...backendSettings,LegacySql:{...backendSettings.LegacySql,SQL_PASSWORD:'fixture'}
+}),/invalid LegacySql setting/);
 assert.equal(apiConfig.Reporting__ReferenceDatabase,'DMA_UAT');
 assert.equal(apiConfig.Reporting__ArchiveCommandTimeoutSeconds,'120');
 assert(!JSON.stringify(backend).includes('synthetic-secret-fixture'));

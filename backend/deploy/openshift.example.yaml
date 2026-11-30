@@ -82,6 +82,17 @@
         "KRB5CCNAME": "FILE:/var/run/krb5/ccache",
         "SSL_CERT_FILE": "/etc/company-ca/ca-bundle.crt",
         "NODE_EXTRA_CA_CERTS": "/etc/company-ca/ca-bundle.crt",
+        "SQL_DATABASE_ROUTER_RORIN": "OrderRouter_RorIn",
+        "SQL_DATABASE_ROUTER_BLPIN": "OrderRouter_BlpIn",
+        "SQL_DATABASE_ROUTER_FDSIN": "OrderRouter_FdsIn",
+        "SQL_BROKERAGE_LINKED_SERVER": "EGY-BROKDBN3",
+        "SQL_BROKERAGE_DATABASE": "Brok-H",
+        "SQL_CLIENT_ANALYSIS_DATABASE": "DMA",
+        "SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE": "Arch_dma",
+        "SQL_CLIENT_ANALYSIS_VIEW": "dbo.VW_MIS_DMA_TradesAnalysis",
+        "SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW": "",
+        "SQL_CURRENCY_RATES_VIEW": "",
+        "SQL_SPECIAL_ROUTING_VIEW": "",
         "Portal__ServeFrontend": "false",
         "SERVICE_MONITOR_ALLOWED_HOSTS": "",
         "ALLOW_DEMO_AUTH": "false"
@@ -148,7 +159,7 @@
               "app": "dma-portal-backend"
             },
             "annotations": {
-              "checksum/config": "6a7f9617bfc650ddae0eba5886672d1b4ce341884916f0abebc9f1841c546651"
+              "checksum/config": "324c9da1ce55723b921a740ee1ded6a1f6422a263553cceeee265d63714cf111"
             }
           },
           "spec": {

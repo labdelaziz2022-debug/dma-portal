@@ -8,7 +8,7 @@ Reporting source is in `src/`, and the .NET API project is in `DmaPortal.Api/`. 
 
 | File | Purpose |
 | --- | --- |
-| [deploy/appsettings.Openshift.json](deploy/appsettings.Openshift.json) | Tokenized .NET API template for LDAPS, HTTPS, private state, reporting and the loopback bridge. |
+| [deploy/appsettings.Openshift.json](deploy/appsettings.Openshift.json) | Tokenized .NET API and Node SQL template for LDAPS, HTTPS, private state, reporting and the loopback bridge. |
 | [deploy/inventory.example.json](deploy/inventory.example.json) | Namespace, public hostname, API and reporting image digests, AD/Kerberos settings, SQL listeners, egress and optional reporting database overrides. |
 | [deploy/openshift.example.yaml](deploy/openshift.example.yaml) | Review template generated with placeholder values. |
 
@@ -23,13 +23,23 @@ Set the UAT inventory and substitute public values in a copy of the settings tem
 | `##{ReferenceDatabase}##` | Native SQL reference database name. Use letters, digits and underscores. |
 | `##{ArchiveCommandTimeoutSeconds}##` | Native archive database query timeout in seconds, between 1 and 600. The renderer accepts quoted digits from token substitution. |
 
+The `LegacySql` section sets database names, view overrides, and view switches for the Node service. The renderer takes `SqlServer`, `SqlPort`, `AtdlServer`, and `AtdlPort` from the matching inventory fields. For production, use `EFGDMADB-DAG.UAE.EFG-Hermes.local` for DMA and `EFGHorizonDB-AG.uae.efg-Hermes.local` for ATDL, with the ports confirmed by the DBA. The `Brok-H` database is reached through the `EGY-BROKDBN3` linked-server alias established on the DMA listener.
+
+For the native connection tokens below, use these integrated-authentication templates after replacing `<DMA-port>`:
+
+```text
+ConnectionStrings__Reporting=Server=tcp:EFGDMADB-DAG.UAE.EFG-Hermes.local,<DMA-port>;Database=DMA;Integrated Security=True;Encrypt=True;TrustServerCertificate=False;MultiSubnetFailover=True
+ConnectionStrings__Archive=Server=tcp:EFGDMADB-DAG.UAE.EFG-Hermes.local,<DMA-port>;Database=Arch_dma;Integrated Security=True;Encrypt=True;TrustServerCertificate=False;MultiSubnetFailover=True
+```
+
+The Node compatibility service builds its connections using Kerberos and the template's listener and catalog settings. Portal state uses JSON under `/data/native`.
+
 Keep the following tokens in the settings copy used for manifest rendering. Bind their pipeline values to keys of the same name inside the namespace's `dma-portal-api-secrets` Secret. The renderer publishes only the public settings.
 
 | Secret token | Purpose |
 | --- | --- |
 | `##{ConnectionStrings__Reporting}##` | Required native reporting SQL connection. |
 | `##{ConnectionStrings__Archive}##` | Required native archive SQL connection. |
-| `##{ConnectionStrings__Portal}##` | Optional native portal SQL connection. Omit the Secret key when using the private JSON state path `/data/native`. |
 | `##{Authentication__DemoSecret}##` | Session signing key shared with `SESSION_SIGNING_SECRET` in the compatibility Secret. |
 | `##{Legacy__GatewaySecret}##` | Gateway signing key shared with `GATEWAY_SIGNING_SECRET` in the compatibility Secret. |
 | `##{Authentication__SuperAdmin__InitialPassword}##` | Bootstrap password for first-time administrator setup. Omit after setup. |
