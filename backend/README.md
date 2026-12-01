@@ -21,7 +21,7 @@ Set the UAT inventory and substitute public values in a copy of the settings tem
 | `##{AdDomain}##` | AD short name from inventory `domain`. Also sets the allowed domain. |
 | `##{LdapBaseDn}##` | Directory search base from inventory `baseDn`. |
 | `##{ReferenceDatabase}##` | Native SQL reference database name. Use letters, digits and underscores. |
-| `##{ArchiveCommandTimeoutSeconds}##` | Native archive database query timeout in seconds, between 1 and 600. The renderer accepts quoted digits from token substitution. |
+
 
 The `LegacySql` section sets database names, view overrides, and view switches for the Node service. The renderer takes `SqlServer`, `SqlPort`, `AtdlServer`, and `AtdlPort` from the matching inventory fields. For production, use `EFGDMADB-DAG.UAE.EFG-Hermes.local` for DMA and `EFGHorizonDB-AG.uae.efg-Hermes.local` for ATDL, with the ports confirmed by the DBA. The `Brok-H` database is reached through the `EGY-BROKDBN3` linked-server alias established on the DMA listener.
 
@@ -33,6 +33,8 @@ ConnectionStrings__Archive=Server=tcp:EFGDMADB-DAG.UAE.EFG-Hermes.local,<DMA-por
 ```
 
 The Node compatibility service builds its connections using Kerberos and the template's listener and catalog settings. Portal state uses JSON under `/data/native`.
+
+The OpenShift template sets `Reporting.ArchiveCommandTimeoutSeconds` to `900` (15 minutes). The renderer accepts overrides from 1 to 900 seconds.
 
 Keep the following tokens in the settings copy used for manifest rendering. Bind their pipeline values to keys of the same name inside the namespace's `dma-portal-api-secrets` Secret. The renderer publishes only the public settings.
 

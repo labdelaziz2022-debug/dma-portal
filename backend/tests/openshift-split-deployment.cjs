@@ -14,7 +14,7 @@ const frontendInventory={...frontendExample,host,frontendImage:'registry.corp.te
 const backendInventory={...backendExample,host,apiImage:'registry.corp.test/api@sha256:'+'b'.repeat(64),compatImage:'registry.corp.test/compat@sha256:'+'c'.repeat(64),ldapServer:'dc.corp.test',sqlServer:'sql.corp.test',atdlServer:'atdl.corp.test'};
 const substitute=(template,values)=>JSON.parse(JSON.stringify(template).replace(/##\{(\w+)\}##/g,(token,key)=>values[key]??token));
 const frontendSettings=substitute(frontendTemplate,{RequestTimeoutMs:'95000'});
-const backendSettings=substitute(backendTemplate,{PortalHost:host,ReferenceDatabase:'DMA_UAT',ArchiveCommandTimeoutSeconds:'120',ConnectionStrings__Reporting:'synthetic-secret-fixture'});
+const backendSettings=substitute(backendTemplate,{PortalHost:host,ReferenceDatabase:'DMA_UAT',ConnectionStrings__Reporting:'synthetic-secret-fixture'});
 const frontend=frontendRenderer.build(frontendInventory,true,frontendSettings);
 const backend=backendRenderer.build(backendInventory,true,backendSettings);
 const front=frontendPreflight.inspect(frontend);
@@ -39,7 +39,7 @@ assert.throws(()=>backendRenderer.build(backendInventory,true,{
  ...backendSettings,LegacySql:{...backendSettings.LegacySql,SQL_PASSWORD:'fixture'}
 }),/invalid LegacySql setting/);
 assert.equal(apiConfig.Reporting__ReferenceDatabase,'DMA_UAT');
-assert.equal(apiConfig.Reporting__ArchiveCommandTimeoutSeconds,'120');
+assert.equal(apiConfig.Reporting__ArchiveCommandTimeoutSeconds,'900');
 assert(!JSON.stringify(backend).includes('synthetic-secret-fixture'));
 assert(!Object.keys(apiConfig).some(key=>key.startsWith('ConnectionStrings__')||key==='Authentication__DemoSecret'||key==='Legacy__GatewaySecret'));
 const runtime=frontend.items.find(item=>item.metadata.name==='dma-portal-frontend-runtime').data;
@@ -47,7 +47,7 @@ assert.deepEqual(JSON.parse(runtime['app.config.json']),{apiBaseUrl:'',requestTi
 assert.throws(()=>frontendRenderer.build(frontendInventory),/RequestTimeoutMs/);
 assert.throws(()=>frontendRenderer.build(frontendInventory,true,{...frontendSettings,password:'fixture'}),/browser settings/);
 assert.throws(()=>backendRenderer.build(backendInventory),/ReferenceDatabase/);
-assert.throws(()=>backendRenderer.build(backendInventory,true,substitute(backendTemplate,{ReferenceDatabase:'DMA_UAT'})),/ArchiveCommandTimeoutSeconds/);
+assert.throws(()=>backendRenderer.build(backendInventory,true,{...backendSettings,Reporting:{...backendSettings.Reporting,ArchiveCommandTimeoutSeconds:901}}),/ArchiveCommandTimeoutSeconds/);
 assert.throws(()=>backendRenderer.build(backendInventory,true,{...backendSettings,AllowedHosts:'prod.apps.corp.test'}),/backend inventory/);
 
 function rejects(manifest,preflight,change){

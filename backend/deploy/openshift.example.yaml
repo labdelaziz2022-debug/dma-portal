@@ -40,7 +40,7 @@
         "Migration__NativeOrders": "false",
         "Reporting__DataSource": "SqlServer",
         "Reporting__ReferenceDatabase": "DMA",
-        "Reporting__ArchiveCommandTimeoutSeconds": "180",
+        "Reporting__ArchiveCommandTimeoutSeconds": "900",
         "Kestrel__Endpoints__Https__Url": "https://0.0.0.0:8443",
         "Kestrel__Endpoints__Https__Certificate__Path": "/etc/portal-tls/tls.crt",
         "Kestrel__Endpoints__Https__Certificate__KeyPath": "/etc/portal-tls/tls.key",
@@ -159,7 +159,7 @@
               "app": "dma-portal-backend"
             },
             "annotations": {
-              "checksum/config": "324c9da1ce55723b921a740ee1ded6a1f6422a263553cceeee265d63714cf111"
+              "checksum/config": "ffb0a7ff5587a1c5733dc45272dd2eb95e7f67aac7e89ba47202166221277270"
             }
           },
           "spec": {

@@ -28,7 +28,7 @@ Filtering, count/summary calculations and sorting precede pagination. Window tot
 | --- | --- | --- |
 | Compatibility archive SQL | `SQL_ARCHIVE_REQUEST_TIMEOUT_MS` | 180000 ms |
 | Analysis-specific override | `SQL_ANALYSIS_REQUEST_TIMEOUT_MS` | Optional; overrides the archive analysis default if explicitly set |
-| Native archive SQL | `Reporting__ArchiveCommandTimeoutSeconds` | 180 seconds |
+| Native archive SQL | `Reporting__ArchiveCommandTimeoutSeconds` | 180 seconds generally, 900 seconds in the OpenShift template |
 | Native regular SQL | `Reporting__CommandTimeoutSeconds` | 30 seconds |
 | Archive browser / compatibility proxy | request policy / dedicated HTTP client | 300 seconds |
 

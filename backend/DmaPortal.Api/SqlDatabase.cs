@@ -26,7 +26,8 @@ public sealed class SqlDatabase(IConfiguration configuration)
     {
         await using var connection = await Open(kind, ct);
         var configured=configuration.GetValue<int>(kind=="Archive"?"Reporting:ArchiveCommandTimeoutSeconds":"Reporting:CommandTimeoutSeconds",kind=="Archive"?180:30);
-        var timeout=configured is >=1 and <=600?configured:kind=="Archive"?180:30;
+        var maxTimeout = kind == "Archive" ? 900 : 600;
+        var timeout = configured >= 1 && configured <= maxTimeout ? configured : kind == "Archive" ? 180 : 30;
         using var command = new SqlCommand(sql, connection) { CommandTimeout = timeout };
         foreach (var (key, value) in parameters) {
             var p = command.Parameters.AddWithValue("@" + key, value ?? DBNull.Value);
