@@ -26,6 +26,9 @@ assert.equal(frontend.items.find(item=>item.kind==='Route').spec.to.name,'dma-po
 const apiConfig=backend.items.find(item=>item.metadata.name==='dma-portal-config').data;
 assert.equal(apiConfig.Authentication__Ldap__Server,'dc.corp.test');
 assert.equal(apiConfig.Legacy__BaseUrl,'http://127.0.0.1:4001');
+assert.equal(backendTemplate.LegacySql.SQL_PORT,'1433');
+assert.equal(apiConfig.SQL_PORT,'1433');
+assert.throws(()=>backendRenderer.build({...backendInventory,sqlPort:1434},true,backendSettings),/Match SQL_PORT/);
 assert.equal(apiConfig.SQL_SERVER,backendInventory.sqlServer);
 assert.equal(apiConfig.SQL_ATDL_SERVER,backendInventory.atdlServer);
 assert.equal(apiConfig.SQL_DATABASE_ROUTER_BLPIN,'OrderRouter_BlpIn');

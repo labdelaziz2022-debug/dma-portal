@@ -23,7 +23,7 @@ Set the UAT inventory and substitute public values in a copy of the settings tem
 | `##{ReferenceDatabase}##` | Native SQL reference database name. Use letters, digits and underscores. |
 
 
-The `LegacySql` section sets database names, view overrides, and view switches for the Node service. The renderer takes `SqlServer`, `SqlPort`, `AtdlServer`, and `AtdlPort` from the matching inventory fields. For production, use `EFGDMADB-DAG.UAE.EFG-Hermes.local` for DMA and `EFGHorizonDB-AG.uae.efg-Hermes.local` for ATDL, with the ports confirmed by the DBA. The `Brok-H` database is reached through the `EGY-BROKDBN3` linked-server alias established on the DMA listener.
+The `LegacySql` section sets database names, view overrides, and view switches for the Node service. The template sets the DMA `SQL_PORT` to `1433`. Set inventory `sqlPort` to match. The renderer takes `SqlServer`, `AtdlServer`, and `AtdlPort` from their matching inventory fields. For production, use `EFGDMADB-DAG.UAE.EFG-Hermes.local` for DMA and `EFGHorizonDB-AG.uae.efg-Hermes.local` for ATDL, with the ports confirmed by the DBA. The `Brok-H` database is reached through the `EGY-BROKDBN3` linked-server alias established on the DMA listener.
 
 For the native connection tokens below, use these integrated-authentication templates after replacing `<DMA-port>`:
 
