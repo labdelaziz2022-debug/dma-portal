@@ -23,7 +23,30 @@ Set the UAT inventory and substitute public values in a copy of the settings tem
 | `##{ReferenceDatabase}##` | Native SQL reference database name. Use letters, digits and underscores. |
 
 
-The `LegacySql` section sets the Node service’s listeners, ports, database names, and SQL linked-server alias. The backend resolves the view names within those databases. OpenShift deployment defaults enable the three DMA view paths. The template sets the DMA `SQL_PORT` to `1433`. Set inventory `sqlPort` to match. The renderer takes `SqlServer`, `AtdlServer`, and `AtdlPort` from their matching inventory fields. For production, use `EFGDMADB-DAG.UAE.EFG-Hermes.local` for DMA and `EFGHorizonDB-AG.uae.efg-Hermes.local` for ATDL, with the ports confirmed by the DBA. The `Brok-H` database is reached through the `EGY-BROKDBN3` linked-server alias established on the DMA listener.
+Set the following keys in each environment's `dma-portal-compat-secrets` Secret. Resolve the tokens before provisioning the Secret. The OpenShift renderer keeps these values out of the public ConfigMap. Match the Secret listener and port values to the deployment inventory used for network egress.
+
+| Secret key | Pipeline token | Production value |
+| --- | --- | --- |
+| `SQL_SERVER` | `##{SQL_SERVER}##` | `EFGDMADB-DAG.UAE.EFG-Hermes.local` |
+| `SQL_PORT` | `##{SQL_PORT}##` | `1433` |
+| `SQL_DATABASE` | `##{SQL_DATABASE}##` | `DMA` |
+| `SQL_DATABASE_ORDERS` | `##{SQL_DATABASE_ORDERS}##` | `DMA` |
+| `SQL_DATABASE_ORDERS_ARCHIVE` | `##{SQL_DATABASE_ORDERS_ARCHIVE}##` | `Arch_dma` |
+| `SQL_DATABASE_TRADE_TODAY` | `##{SQL_DATABASE_TRADE_TODAY}##` | `DMA` |
+| `SQL_DATABASE_TRADE_ARCHIVE` | `##{SQL_DATABASE_TRADE_ARCHIVE}##` | `Arch_dma` |
+| `SQL_DATABASE_STREAM_TODAY` | `##{SQL_DATABASE_STREAM_TODAY}##` | `DMAstream` |
+| `SQL_DATABASE_STREAM_ARCHIVE` | `##{SQL_DATABASE_STREAM_ARCHIVE}##` | `Arch_dmastream` |
+| `SQL_CLIENTS_LOCAL_DATABASE` | `##{SQL_CLIENTS_LOCAL_DATABASE}##` | `BS` |
+| `SQL_DATABASE_ROUTER_RORIN` | `##{SQL_DATABASE_ROUTER_RORIN}##` | `OrderRouter_RorIn` |
+| `SQL_DATABASE_ROUTER_BLPIN` | `##{SQL_DATABASE_ROUTER_BLPIN}##` | `OrderRouter_BlpIn` |
+| `SQL_DATABASE_ROUTER_FDSIN` | `##{SQL_DATABASE_ROUTER_FDSIN}##` | `OrderRouter_FdsIn` |
+| `SQL_ATDL_SERVER` | `##{SQL_ATDL_SERVER}##` | `EFGHorizonDB-AG.uae.efg-Hermes.local` |
+| `SQL_ATDL_PORT` | `##{SQL_ATDL_PORT}##` | `DBA-confirmed Horizon listener port` |
+| `SQL_ATDL_DATABASE` | `##{SQL_ATDL_DATABASE}##` | `PostTrade` |
+| `SQL_BROKERAGE_LINKED_SERVER` | `##{SQL_BROKERAGE_LINKED_SERVER}##` | `EGY-BROKDBN3` |
+| `SQL_BROKERAGE_DATABASE` | `##{SQL_BROKERAGE_DATABASE}##` | `Brok-H` |
+| `SQL_CLIENT_ANALYSIS_DATABASE` | `##{SQL_CLIENT_ANALYSIS_DATABASE}##` | `DMA` |
+| `SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE` | `##{SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE}##` | `Arch_dma` |
 
 For the native connection tokens below, use these integrated-authentication templates after replacing `<DMA-port>`:
 
@@ -51,7 +74,7 @@ SQL connection strings use encrypted integrated authentication with certificate 
 | OpenShift prerequisite | Values |
 | --- | --- |
 | `dma-portal-api-secrets` | Reporting, Archive and optional Portal connection strings under `ConnectionStrings__*`; `Authentication__DemoSecret`, `Legacy__GatewaySecret` and the first-time `Authentication__SuperAdmin__InitialPassword` if required. |
-| `dma-portal-compat-secrets` | `SESSION_SIGNING_SECRET` and `GATEWAY_SIGNING_SECRET`, matching the corresponding API signing keys. Optional approved integration tokens also belong here. |
+| `dma-portal-compat-secrets` | `SESSION_SIGNING_SECRET` and `GATEWAY_SIGNING_SECRET`, matching the corresponding API signing keys, plus the SQL connection targets listed above. Optional approved integration tokens also belong here. |
 | `dma-portal-kerberos` | `principal` and `service.keytab`. |
 | `dma-portal-tls`, `dma-portal-registry` | Portal certificate and key matching the public hostname, plus registry pull credentials. |
 | `dma-portal-ad-ca`, `dma-portal-ca-bundle` | Public AD and company CA certificates. |

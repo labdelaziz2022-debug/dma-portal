@@ -25,28 +25,12 @@ function applyApiSettings(config, settings, check, prefix=''){
   }
  }
 }
-const sqlInventoryTokens = new Map([
- ['SQL_SERVER', '##{SqlServer}##'],
- ['SQL_PORT', '##{SqlPort}##'],
- ['SQL_ATDL_SERVER', '##{AtdlServer}##'],
- ['SQL_ATDL_PORT', '##{AtdlPort}##']
-]);
-const sqlCatalogKey = /^(SQL_DATABASE(?:_(?:ORDERS(?:_ARCHIVE)?|TRADE_(?:TODAY|ARCHIVE)|STREAM_(?:TODAY|ARCHIVE)|ROUTER_(?:RORIN|BLPIN|FDSIN)))?|SQL_CLIENTS_LOCAL_DATABASE|SQL_ATDL_DATABASE|SQL_CLIENT_ANALYSIS_(?:HISTORICAL_)?DATABASE|SQL_BROKERAGE_(?:LINKED_SERVER|DATABASE))$/;
-const sqlViewKey = /^(SQL_CLIENT_ANALYSIS_(?:HISTORICAL_)?VIEW|SQL_CURRENCY_RATES_VIEW|SQL_SPECIAL_ROUTING_VIEW)$/;
-const sqlViewToggle = /^(SQL_DMA_ET_VIEWS_ENABLED|SQL_DMA_STREAM_ET_VIEW_ENABLED|SQL_DMA_ARCHIVE_EXECUTION_VIEW_ENABLED)$/;
+const { sqlSecretKeys } = require('./sql-secret-keys.cjs');
 
-function applySqlSettings(config, settings){
- for(const [key,value] of Object.entries(settings??{})){
-  if(sqlInventoryTokens.has(key)){
-   if(value!==sqlInventoryTokens.get(key)&&String(value)!==config[key])
-    throw Error(`Match ${key} to the backend inventory.`);
-  }else if(sqlCatalogKey.test(key)&&typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value)){
-   config[key]=value;
-  }else if(sqlViewKey.test(key)&&typeof value==='string'&&(value===''||value.split('.').length>=2&&value.split('.').length<=4&&value.split('.').every(part=>/^(?:[A-Za-z0-9_-]+|\[[A-Za-z0-9_-]+\])$/.test(part)))){
-   config[key]=value;
-  }else if(sqlViewToggle.test(key)&&typeof value==='boolean'){
-   config[key]=String(value);
-  }else throw Error(`Unsupported or invalid LegacySql setting: ${key}`);
+function validateSqlTokens(settings) {
+ for (const [key,value] of Object.entries(settings??{})) {
+  if (!sqlSecretKeys.includes(key) || value !== `##{${key}}##`)
+   throw Error(`Use the compatibility Secret token for LegacySql key: ${key}`);
  }
 }
 
@@ -72,7 +56,7 @@ function build(c,check=true,settings=readJson(__dirname+'/appsettings.Openshift.
  const ticket={name:'kerberos',image:c.compatImage,command:['/usr/local/bin/kerberos-ticket.sh'],envFrom:envFrom(),env:[{name:'KRB5_PRINCIPAL',valueFrom:{secretKeyRef:{name:'dma-portal-kerberos',key:'principal'}}}],securityContext:security,resources:resources('32Mi','128Mi'),volumeMounts:[...shared,mount('keytab','/run/kerberos-key'),{name:'ticket-tmp',mountPath:'/tmp'}]};
  const config={ASPNETCORE_ENVIRONMENT:'Production',Authentication__Mode:'Ldap',Authentication__DemoEnabled:'false',Authentication__Ldap__Server:c.ldapServer,Authentication__Ldap__Domain:c.domain,Authentication__Ldap__BaseDn:c.baseDn,Authentication__Ldap__CertificateFolder:'/etc/ad-ca',Authentication__Windows__AllowedDomains__0:c.domain,AllowedHosts:c.host,Cors__Origins__0:`https://${c.host}`,Legacy__Enabled:'true',Legacy__BaseUrl:'http://127.0.0.1:4001',Migration__NativeOrders:'false',Reporting__DataSource:'SqlServer',Reporting__ReferenceDatabase:'DMA',Reporting__ArchiveCommandTimeoutSeconds:'900',Kestrel__Endpoints__Https__Url:'https://0.0.0.0:8443',Kestrel__Endpoints__Https__Certificate__Path:'/etc/portal-tls/tls.crt',Kestrel__Endpoints__Https__Certificate__KeyPath:'/etc/portal-tls/tls.key',NODE_ENV:'production',HOST:'127.0.0.1',PORT:'4001',SQL_AUTH_MODE:'kerberos',SQL_TRUSTED_CONNECTION:'true',SQL_ENCRYPT:'true',SQL_TRUST_SERVER_CERTIFICATE:'false',SQL_UPDATES_ENABLED:'false',ROUTING_WRITES_ENABLED:'false',SQL_DMA_ET_VIEWS_ENABLED:'true',SQL_DMA_STREAM_ET_VIEW_ENABLED:'true',SQL_DMA_ARCHIVE_EXECUTION_VIEW_ENABLED:'true',ORDERS_DATA_SOURCE:'sqlserver',TRADE_ANALYSIS_DATA_SOURCE:'sqlserver',STREAM_ANALYSIS_DATA_SOURCE:'sqlserver',ATDL_DATA_SOURCE:'sqlserver',SQL_SERVER:c.sqlServer,SQL_PORT:String(c.sqlPort),SQL_DATABASE:'DMA',SQL_DATABASE_ORDERS:'DMA',SQL_DATABASE_ORDERS_ARCHIVE:'Arch_dma',SQL_DATABASE_TRADE_TODAY:'DMA',SQL_DATABASE_TRADE_ARCHIVE:'Arch_dma',SQL_DATABASE_STREAM_TODAY:'DMAstream',SQL_DATABASE_STREAM_ARCHIVE:'Arch_dmastream',SQL_ATDL_SERVER:c.atdlServer,SQL_ATDL_PORT:String(c.atdlPort),SQL_ATDL_DATABASE:'PostTrade',SQL_CLIENTS_LOCAL_DATABASE:'BS',SQL_ARCHIVE_REQUEST_TIMEOUT_MS:'180000',PORTAL_DATA_DIR:'/data',Portal__StateDirectory:'/data/native',Authentication__SuperAdmin__Username:'admin',MONITORING_PORTAL_URL:`https://${c.host}`,KRB5_CONFIG:'/etc/kerberos/krb5.conf',KRB5CCNAME:'FILE:/var/run/krb5/ccache',SSL_CERT_FILE:'/etc/company-ca/ca-bundle.crt',NODE_EXTRA_CA_CERTS:'/etc/company-ca/ca-bundle.crt'};
  applyApiSettings(config,settings,check);
- applySqlSettings(config,settings.LegacySql);
+ validateSqlTokens(settings.LegacySql);
  if(check){
   const reference=settings?.Reporting?.ReferenceDatabase;
   if(typeof reference!=='string'||!/^[A-Za-z0-9_]+$/.test(reference))throw Error('Set ReferenceDatabase to a SQL database identifier using letters, digits and underscores.');
@@ -82,6 +66,7 @@ function build(c,check=true,settings=readJson(__dirname+'/appsettings.Openshift.
  config.Portal__ServeFrontend='false';
  config.SERVICE_MONITOR_ALLOWED_HOSTS=(c.serviceMonitorAllowedHosts??[]).join(',');
  Object.assign(config,c.reporting??{});
+ for (const key of sqlSecretKeys) delete config[key];
  config.ALLOW_DEMO_AUTH='false';
  // Configuration overrides cannot change authentication or write safeguards.
  for(const key of Object.keys(c.reporting??{}))if(!/^SQL_(?:DATABASE_|CLIENT_ANALYSIS_|CURRENCY_RATES_VIEW|SPECIAL_ROUTING_VIEW|BROKERAGE_|ATDL_|CLIENTS_LOCAL_DATABASE)/.test(key))throw Error(`Unsupported reporting override: ${key}`);

@@ -26,25 +26,21 @@ assert.equal(frontend.items.find(item=>item.kind==='Route').spec.to.name,'dma-po
 const apiConfig=backend.items.find(item=>item.metadata.name==='dma-portal-config').data;
 assert.equal(apiConfig.Authentication__Ldap__Server,'dc.corp.test');
 assert.equal(apiConfig.Legacy__BaseUrl,'http://127.0.0.1:4001');
-assert.equal(backendTemplate.LegacySql.SQL_PORT,'1433');
-assert.equal(apiConfig.SQL_PORT,'1433');
-assert.throws(()=>backendRenderer.build({...backendInventory,sqlPort:1434},true,backendSettings),/Match SQL_PORT/);
-assert.equal(apiConfig.SQL_SERVER,backendInventory.sqlServer);
-assert.equal(apiConfig.SQL_ATDL_SERVER,backendInventory.atdlServer);
-assert.equal(apiConfig.SQL_DATABASE_ROUTER_BLPIN,'OrderRouter_BlpIn');
-assert.equal(apiConfig.SQL_DATABASE_STREAM_ARCHIVE,'Arch_dmastream');
-assert.equal(apiConfig.SQL_BROKERAGE_LINKED_SERVER,'EGY-BROKDBN3');
-assert.equal(apiConfig.SQL_BROKERAGE_DATABASE,'Brok-H');
-assert(!Object.keys(backendTemplate.LegacySql).some(key=>key.includes('VIEW')));
+for (const [key,value] of Object.entries(backendTemplate.LegacySql)) {
+ assert.equal(value,`##{${key}}##`);
+ assert(!Object.hasOwn(apiConfig,key),`${key} must stay out of the public ConfigMap`);
+}
+assert(backend.items.find(item=>item.kind==='Deployment').spec.template.spec.containers
+ .find(item=>item.name==='compatibility').envFrom.some(source=>source.secretRef?.name==='dma-portal-compat-secrets'));
 assert.equal(apiConfig.SQL_DMA_ET_VIEWS_ENABLED,'true');
 assert.equal(apiConfig.SQL_DMA_STREAM_ET_VIEW_ENABLED,'true');
 assert.equal(apiConfig.SQL_DMA_ARCHIVE_EXECUTION_VIEW_ENABLED,'true');
 assert.throws(()=>backendRenderer.build(backendInventory,true,{
  ...backendSettings,LegacySql:{...backendSettings.LegacySql,SQL_SERVER:'different.sql.test'}
-}),/backend inventory/);
+}),/compatibility Secret token/);
 assert.throws(()=>backendRenderer.build(backendInventory,true,{
  ...backendSettings,LegacySql:{...backendSettings.LegacySql,SQL_PASSWORD:'fixture'}
-}),/invalid LegacySql setting/);
+}),/compatibility Secret token/);
 assert.equal(apiConfig.Reporting__ReferenceDatabase,'DMA_UAT');
 assert.equal(apiConfig.Reporting__ArchiveCommandTimeoutSeconds,'900');
 assert(!JSON.stringify(backend).includes('synthetic-secret-fixture'));

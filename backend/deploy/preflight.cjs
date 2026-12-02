@@ -1,4 +1,5 @@
 const fs=require('node:fs'),crypto=require('node:crypto'),{spawnSync}=require('node:child_process');
+const {sqlSecretKeys}=require('./sql-secret-keys.cjs');
 const fail=message=>{const error=Error(message);error.safe=true;throw error;};
 function inspect(manifest){
  const items=manifest?.items;if(manifest?.kind!=='List'||!Array.isArray(items))fail('Render an OpenShift resource List first.');
@@ -13,6 +14,7 @@ function inspect(manifest){
  if(seen.size!==expected.size)fail('The backend release is incomplete.');
  const find=(kind,name='dma-portal-backend')=>{const item=items.find(item=>item.kind===kind&&item.metadata?.name===name);if(!item)fail(`Missing ${kind} ${name}.`);return item;};
  const deployment=find('Deployment'),pod=deployment.spec.template.spec,config=find('ConfigMap','dma-portal-config').data,namespace=deployment.metadata.namespace;
+ if(sqlSecretKeys.some(key=>Object.hasOwn(config,key)))fail('Supply SQL connection targets through the compatibility Secret.');
  const labels={app:'dma-portal-backend'};
  const selector=value=>value?.app===labels.app&&Object.keys(value).length===1;
  if(!selector(deployment.spec.selector.matchLabels)||!selector(deployment.spec.template.metadata.labels)||!selector(find('Service').spec.selector)||!selector(find('NetworkPolicy').spec.podSelector.matchLabels)||pod.serviceAccountName!==labels.app||find('ServiceAccount').automountServiceAccountToken!==false)fail('Backend selectors and service account must agree.');
@@ -44,7 +46,17 @@ function checkCluster(info,get){
  const secret=name=>{const data=get('secret',name).data;if(!data)fail(`Secret ${name} has no data.`);return Object.fromEntries(Object.entries(data).map(([key,value])=>[key,Buffer.from(value,'base64')]));};
  const api=secret('dma-portal-api-secrets'),compat=secret('dma-portal-compat-secrets');
  const apiKeys=['ConnectionStrings__Portal','ConnectionStrings__Reporting','ConnectionStrings__Archive','Authentication__DemoSecret','Legacy__GatewaySecret','Authentication__SuperAdmin__InitialPassword','Authentication__SuperAdmin__Username'];
- if(Object.keys(api).some(key=>!apiKeys.includes(key))||Object.keys(compat).some(key=>!['SESSION_SIGNING_SECRET','GATEWAY_SIGNING_SECRET'].includes(key)&&!/^(?:PORTAL_API|FORCE_CANCEL|SERVICE_MONITOR)_TOKEN_[A-Z0-9_]+$/.test(key)))fail('Remove unexpected runtime/debug/security settings from Secrets; use the reviewed public configuration.');
+ if(Object.keys(api).some(key=>!apiKeys.includes(key))||Object.keys(compat).some(key=>!['SESSION_SIGNING_SECRET','GATEWAY_SIGNING_SECRET',...sqlSecretKeys].includes(key)&&!/^(?:PORTAL_API|FORCE_CANCEL|SERVICE_MONITOR)_TOKEN_[A-Z0-9_]+$/.test(key)))fail('Remove unexpected runtime/debug/security settings from Secrets; use the reviewed public configuration.');
+ for(const key of sqlSecretKeys){
+  const value=compat[key]?.toString()??'';
+  const listener=key==='SQL_SERVER'||key==='SQL_ATDL_SERVER';
+  const port=key==='SQL_PORT'||key==='SQL_ATDL_PORT';
+  const valid=listener
+   ? /^[A-Za-z0-9.-]+$/.test(value)&&value.includes('.')&&!/example|REPLACE|\.invalid$/i.test(value)
+   : port ? /^\d+$/.test(value)&&Number(value)>=1&&Number(value)<=65535
+   : /^[A-Za-z0-9_-]{1,128}$/.test(value);
+  if(!valid)fail(`Set a valid ${key} in dma-portal-compat-secrets.`);
+ }
  for(const [left,right] of [['Authentication__DemoSecret','SESSION_SIGNING_SECRET'],['Legacy__GatewaySecret','GATEWAY_SIGNING_SECRET']])if(!api[left]||api[left].length<32||!compat[right]||!api[left].equals(compat[right]))fail('Compatibility signing secrets are missing, short or mismatched.');
  for(const key of ['ConnectionStrings__Portal','ConnectionStrings__Reporting','ConnectionStrings__Archive']){
   if(key==='ConnectionStrings__Portal'&&!api[key]&&info.config.Portal__StateDirectory==='/data/native')continue;

@@ -60,19 +60,6 @@
         "TRADE_ANALYSIS_DATA_SOURCE": "sqlserver",
         "STREAM_ANALYSIS_DATA_SOURCE": "sqlserver",
         "ATDL_DATA_SOURCE": "sqlserver",
-        "SQL_SERVER": "sql-listener.corp.example.invalid",
-        "SQL_PORT": "1433",
-        "SQL_DATABASE": "DMA",
-        "SQL_DATABASE_ORDERS": "DMA",
-        "SQL_DATABASE_ORDERS_ARCHIVE": "Arch_dma",
-        "SQL_DATABASE_TRADE_TODAY": "DMA",
-        "SQL_DATABASE_TRADE_ARCHIVE": "Arch_dma",
-        "SQL_DATABASE_STREAM_TODAY": "DMAstream",
-        "SQL_DATABASE_STREAM_ARCHIVE": "Arch_dmastream",
-        "SQL_ATDL_SERVER": "posttrade-listener.corp.example.invalid",
-        "SQL_ATDL_PORT": "1433",
-        "SQL_ATDL_DATABASE": "PostTrade",
-        "SQL_CLIENTS_LOCAL_DATABASE": "BS",
         "SQL_ARCHIVE_REQUEST_TIMEOUT_MS": "180000",
         "PORTAL_DATA_DIR": "/data",
         "Portal__StateDirectory": "/data/native",
@@ -82,13 +69,6 @@
         "KRB5CCNAME": "FILE:/var/run/krb5/ccache",
         "SSL_CERT_FILE": "/etc/company-ca/ca-bundle.crt",
         "NODE_EXTRA_CA_CERTS": "/etc/company-ca/ca-bundle.crt",
-        "SQL_DATABASE_ROUTER_RORIN": "OrderRouter_RorIn",
-        "SQL_DATABASE_ROUTER_BLPIN": "OrderRouter_BlpIn",
-        "SQL_DATABASE_ROUTER_FDSIN": "OrderRouter_FdsIn",
-        "SQL_BROKERAGE_LINKED_SERVER": "EGY-BROKDBN3",
-        "SQL_BROKERAGE_DATABASE": "Brok-H",
-        "SQL_CLIENT_ANALYSIS_DATABASE": "DMA",
-        "SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE": "Arch_dma",
         "Portal__ServeFrontend": "false",
         "SERVICE_MONITOR_ALLOWED_HOSTS": "",
         "ALLOW_DEMO_AUTH": "false"
@@ -155,7 +135,7 @@
               "app": "dma-portal-backend"
             },
             "annotations": {
-              "checksum/config": "663a0f5f5064c827cd01484f9dcc5bf4b06220347d63eb3134cdd0dc0f0313ff"
+              "checksum/config": "19c8e1771e41859736ed0d7aa9a150a21365cb22aa6bad054a4dc32c605c9673"
             }
           },
           "spec": {
