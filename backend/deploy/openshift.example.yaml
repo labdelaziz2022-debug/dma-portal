@@ -89,10 +89,6 @@
         "SQL_BROKERAGE_DATABASE": "Brok-H",
         "SQL_CLIENT_ANALYSIS_DATABASE": "DMA",
         "SQL_CLIENT_ANALYSIS_HISTORICAL_DATABASE": "Arch_dma",
-        "SQL_CLIENT_ANALYSIS_VIEW": "dbo.VW_MIS_DMA_TradesAnalysis",
-        "SQL_CLIENT_ANALYSIS_HISTORICAL_VIEW": "",
-        "SQL_CURRENCY_RATES_VIEW": "",
-        "SQL_SPECIAL_ROUTING_VIEW": "",
         "Portal__ServeFrontend": "false",
         "SERVICE_MONITOR_ALLOWED_HOSTS": "",
         "ALLOW_DEMO_AUTH": "false"
@@ -159,7 +155,7 @@
               "app": "dma-portal-backend"
             },
             "annotations": {
-              "checksum/config": "ffb0a7ff5587a1c5733dc45272dd2eb95e7f67aac7e89ba47202166221277270"
+              "checksum/config": "663a0f5f5064c827cd01484f9dcc5bf4b06220347d63eb3134cdd0dc0f0313ff"
             }
           },
           "spec": {

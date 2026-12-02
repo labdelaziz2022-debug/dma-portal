@@ -35,6 +35,10 @@ assert.equal(apiConfig.SQL_DATABASE_ROUTER_BLPIN,'OrderRouter_BlpIn');
 assert.equal(apiConfig.SQL_DATABASE_STREAM_ARCHIVE,'Arch_dmastream');
 assert.equal(apiConfig.SQL_BROKERAGE_LINKED_SERVER,'EGY-BROKDBN3');
 assert.equal(apiConfig.SQL_BROKERAGE_DATABASE,'Brok-H');
+assert(!Object.keys(backendTemplate.LegacySql).some(key=>key.includes('VIEW')));
+assert.equal(apiConfig.SQL_DMA_ET_VIEWS_ENABLED,'true');
+assert.equal(apiConfig.SQL_DMA_STREAM_ET_VIEW_ENABLED,'true');
+assert.equal(apiConfig.SQL_DMA_ARCHIVE_EXECUTION_VIEW_ENABLED,'true');
 assert.throws(()=>backendRenderer.build(backendInventory,true,{
  ...backendSettings,LegacySql:{...backendSettings.LegacySql,SQL_SERVER:'different.sql.test'}
 }),/backend inventory/);
