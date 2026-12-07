@@ -1,0 +1,4 @@
+desktop/bin/
+desktop/obj/
+desktop/desktop.json
+server.json

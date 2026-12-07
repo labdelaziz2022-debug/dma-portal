@@ -1,0 +1,58 @@
+# DMA Portal for Windows
+
+DMA Portal runs as a Windows desktop application on users' PCs. A single Windows Service hosts the portal and API on Windows Server and supervises the existing Node reporting process. The client uses the Microsoft Edge WebView2 Runtime to render the portal over HTTPS. The API serves the interface and data from the same origin. The reporting process listens on server loopback only.
+
+Users sign in with their approved Active Directory accounts through LDAPS. SQL connections use Windows integrated authentication as the **Windows service account**, including connections from the reporting subprocess. The desktop client has no SQL connection settings or credentials.
+
+## Build the release
+
+On an x64 Windows build machine, install the .NET 10 SDK and x64 Node.js 22. Then run from the repository root:
+
+```powershell
+.\windows\Build-Release.ps1 -OutputDirectory C:\Releases\DmaPortal-1
+```
+
+The release contains a self-contained `Server` package, a self-contained `Desktop` package, the service installer and example configurations. Build on Windows so the reporting package installs the Windows native SQL driver binding. If the binding has no prebuilt binary for the installed Node version, install the Visual Studio C++ build tools and Python required by node-gyp and rebuild.
+
+## Prepare the server
+
+- Use a domain-joined x64 Windows Server supported by .NET 10. Install Microsoft ODBC Driver 18 for SQL Server and its required Visual C++ Redistributable.
+- Create a dedicated domain service user and grant it **Log on as a service** on this server. Grant this AD principal the SQL logins, database access and object permissions required by your deployment. The [backend deployment notes](../backend/README.md) list the reporting view and SQL prerequisites. Grant SELECT on the approved reporting objects. Evaluate write permissions separately for any administrative features you enable.
+- Install the portal certificate with private key in `Local Computer → Personal` and give the service account read access to the private key. Trust the issuing CAs for the portal, SQL Server, and Active Directory on the respective Windows machines. The certificate must match the portal DNS name.
+- Allow inbound TCP 8443 from the intended clients, or the HTTPS port you select. Keep TCP 4001 available on loopback. Permit outbound connectivity to the configured SQL Server and LDAPS endpoints.
+- Copy the release into an administrator-managed location such as `C:\Program Files\DmaPortal\1`. Grant the service account read and execute access to the release. Keep package files writable only by administrators.
+
+## Configure and install
+
+Make an administrator-only copy of `server.example.json` and replace the example values.
+
+| Setting | Value |
+| --- | --- |
+| `WindowsDeployment.ServiceAccount` | The dedicated `DOMAIN\username` chosen above |
+| `WindowsDeployment.PortalHost` and `PortalUrl` | The HTTPS DNS name and full origin users will access, including any nondefault port |
+| `WindowsDeployment.DataDirectory` | A dedicated empty data folder on the server for a new install |
+| `Authentication.Ldap` and `Authentication.Windows.AllowedDomains` | The LDAPS controller FQDN, NetBIOS domain and base DN |
+| `ConnectionStrings` | The native SQL targets with integrated authentication, encryption and certificate validation enabled |
+| `LegacySql` | SQL host, port, databases, and optional reporting flags for Node routes |
+| `Kestrel.Endpoints.Https` | The HTTPS listener and installed certificate |
+
+The installer generates the two internal signing keys if blank. Keep them stable during upgrades. If this is the first installation, set `Authentication.SuperAdmin.InitialPassword` in the administrator-only configuration for bootstrap. Use a strong unique password. Remove that setting from the installed configuration as soon as the first administrator signs in, then restart the service. Keep SQL and Windows service-account passwords out of the JSON.
+
+Run in an elevated Windows PowerShell session:
+
+```powershell
+.\Install-Service.ps1 -ConfigPath C:\Protected\dma-server.json
+Start-Service DmaPortal
+Get-Service DmaPortal
+Invoke-RestMethod https://portal.example.com:8443/health/ready
+```
+
+The installer prompts for the service-account password and registers the credential with Windows Service Control Manager. The installed configuration is at `%ProgramData%\DmaPortal\Config\server.json`. Administrator and SYSTEM access is retained, and the service gets read access to configuration and modify access to the private data directory. Provision SQL Server grants and certificate access before starting the service. Check the Windows Application event log if startup or readiness fails.
+
+Verify desktop sign-in with a test domain user, a current and historical Orders query, and at least one compatibility screen. Check SQL Server auditing to verify that SQL connections arrive as the service account. A healthy endpoint verifies the native reporting connection and that the loopback process responds.
+
+## Distribute and upgrade
+
+Install the Microsoft Edge WebView2 Evergreen Runtime on client machines where it is absent. Copy `Desktop` to a managed application folder, copy `desktop.example.json` to `desktop.json`, and set `portalUrl` to the production HTTPS URL ending in `/`. Users launch `DmaPortal.Desktop.exe`. Certificate problems must be resolved through Windows trust and the server certificate configuration.
+
+To upgrade, back up the private configuration and data. Stop `DmaPortal`, replace its binary package in the same protected location or update the service binary path to the new version, then start it and verify readiness and sign-in. Keep the private configuration, data, signing keys and service identity. Roll back by stopping the service and restoring the previous binary package and its compatible state backup.

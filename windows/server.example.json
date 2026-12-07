@@ -1,0 +1,54 @@
+{
+  "WindowsDeployment": {
+    "ServiceAccount": "EXAMPLE\\svc_dma_portal",
+    "PortalHost": "portal.example.com",
+    "PortalUrl": "https://portal.example.com:8443/",
+    "DataDirectory": "C:\\ProgramData\\DmaPortal\\Data"
+  },
+  "Authentication": {
+    "Mode": "Ldap",
+    "DemoEnabled": false,
+    "DemoSecret": "",
+    "Ldap": {
+      "Server": "dc01.example.com",
+      "Domain": "EXAMPLE",
+      "BaseDn": "DC=example,DC=com"
+    },
+    "Windows": { "AllowedDomains": ["EXAMPLE"] },
+    "SuperAdmin": { "Username": "admin" }
+  },
+  "ConnectionStrings": {
+    "Reporting": "Server=sql.example.com,1433;Database=DMA;Integrated Security=True;Encrypt=True;TrustServerCertificate=False",
+    "Archive": "Server=sql.example.com,1433;Database=Arch_dma;Integrated Security=True;Encrypt=True;TrustServerCertificate=False"
+  },
+  "Legacy": { "GatewaySecret": "" },
+  "LegacySql": {
+    "SQL_SERVER": "sql.example.com",
+    "SQL_PORT": "1433",
+    "SQL_DATABASE": "DMA",
+    "SQL_DATABASE_ORDERS_ARCHIVE": "Arch_dma",
+    "SQL_DATABASE_STREAM_TODAY": "DMAstream",
+    "SQL_DATABASE_STREAM_ARCHIVE": "Arch_dmastream",
+    "SQL_ATDL_SERVER": "sql.example.com",
+    "SQL_ATDL_PORT": "1433",
+    "SQL_ATDL_DATABASE": "PostTrade",
+    "SQL_DMA_ET_VIEWS_ENABLED": "true",
+    "SQL_DMA_STREAM_ET_VIEW_ENABLED": "true",
+    "SQL_DMA_ARCHIVE_EXECUTION_VIEW_ENABLED": "true",
+    "SQL_UPDATES_ENABLED": "false",
+    "SQL_ARCHIVE_REQUEST_TIMEOUT_MS": "180000"
+  },
+  "Kestrel": {
+    "Endpoints": {
+      "Https": {
+        "Url": "https://0.0.0.0:8443",
+        "Certificate": {
+          "Subject": "portal.example.com",
+          "Store": "My",
+          "Location": "LocalMachine",
+          "AllowInvalid": false
+        }
+      }
+    }
+  }
+}
