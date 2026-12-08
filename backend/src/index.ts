@@ -35,3 +35,10 @@ async function shutdown(): Promise<void> {
 }
 process.once('SIGINT', () => void shutdown());
 process.once('SIGTERM', () => void shutdown());
+
+// A Windows Service cannot deliver POSIX signals to its Node child. The
+// supervisor owns this pipe, so closing it also stops an orphaned child.
+if (process.env.DMA_WINDOWS_SUPERVISED === '1') {
+  process.stdin.once('end', () => void shutdown());
+  process.stdin.resume();
+}

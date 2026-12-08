@@ -1,5 +1,7 @@
 # DMA Portal backend
 
+For a Windows Server deployment with a Windows desktop client, use the [Windows deployment guide](../windows/README.md).
+
 This folder builds and deploys the private Linux OpenShift backend. The .NET 10 API, Node reporting process and Kerberos ticket refresher share one pod. The Node listener stays on `127.0.0.1:4001`; the frontend reaches the API on `dma-portal-backend:8443`. The backend uses one replica and a private PVC for application state.
 
 Reporting source is in `src/`, and the .NET API project is in `DmaPortal.Api/`. Both image builds and the private OpenShift deployment files are in `deploy/`.

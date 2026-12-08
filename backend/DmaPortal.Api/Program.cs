@@ -6,8 +6,23 @@ using Microsoft.Data.SqlClient;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using System.Threading.RateLimiting;
-var builder=WebApplication.CreateBuilder(args);
+var serviceMode=WindowsServiceHelpers.IsWindowsService();
+var builder=WebApplication.CreateBuilder(new WebApplicationOptions {
+    Args=args, ContentRootPath=serviceMode?AppContext.BaseDirectory:null
+});
+var windowsConfig=builder.Configuration["WindowsDeployment:ConfigPath"];
+if(!string.IsNullOrWhiteSpace(windowsConfig)) {
+    if(!Path.IsPathFullyQualified(windowsConfig))throw new InvalidOperationException("Windows deployment config path must be absolute.");
+    builder.Configuration.AddJsonFile(windowsConfig, optional:false, reloadOnChange:false);
+    WindowsDeployment.Configure(builder);
+}
+if(serviceMode) {
+    if(string.IsNullOrWhiteSpace(windowsConfig))throw new InvalidOperationException("Set WindowsDeployment:ConfigPath for the service.");
+    builder.Host.UseWindowsService(options=>options.ServiceName="DmaPortal");
+}
+
 if(!NativeJsonState<AccountState>.Configured(builder.Configuration)&&!string.IsNullOrWhiteSpace(builder.Configuration["PORTAL_DATA_DIR"]))builder.Configuration["Portal:StateDirectory"]=Path.Combine(builder.Configuration["PORTAL_DATA_DIR"]!,"native");
 var demo=builder.Configuration.GetValue<bool>("Authentication:DemoEnabled");
 var ldap=string.Equals(builder.Configuration["Authentication:Mode"],"Ldap",StringComparison.OrdinalIgnoreCase);
