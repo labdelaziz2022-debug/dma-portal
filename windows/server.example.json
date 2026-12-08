@@ -1,6 +1,7 @@
 {
   "WindowsDeployment": {
     "ServiceAccount": "EXAMPLE\\svc_dma_portal",
+    "ServiceAccountPassword": "",
     "PortalHost": "portal.example.com",
     "PortalUrl": "https://portal.example.com:8443/",
     "DataDirectory": "C:\\ProgramData\\DmaPortal\\Data"
@@ -15,7 +16,10 @@
       "BaseDn": "DC=example,DC=com"
     },
     "Windows": { "AllowedDomains": ["EXAMPLE"] },
-    "SuperAdmin": { "Username": "admin" }
+    "SuperAdmin": {
+      "Username": "admin",
+      "InitialPassword": ""
+    }
   },
   "ConnectionStrings": {
     "Reporting": "Server=sql.example.com,1433;Database=DMA;Integrated Security=True;Encrypt=True;TrustServerCertificate=False",

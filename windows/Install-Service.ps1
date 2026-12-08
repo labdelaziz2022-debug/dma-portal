@@ -26,7 +26,18 @@ if ($account -notmatch '^[^\\]+\\[^\\]+$' -or $account -eq 'EXAMPLE\svc_dma_port
     throw 'Configure a dedicated DOMAIN\service-user account in WindowsDeployment.ServiceAccount.'
 }
 $sid = (New-Object System.Security.Principal.NTAccount($account)).Translate([System.Security.Principal.SecurityIdentifier])
+$configuredPassword = $config.WindowsDeployment.ServiceAccountPassword
+if (!$Credential -and $configuredPassword) {
+    try {
+        $password = ConvertTo-SecureString -String $configuredPassword -ErrorAction Stop
+        $Credential = [System.Management.Automation.PSCredential]::new($account, $password)
+    } catch {
+        throw 'Cannot decrypt WindowsDeployment.ServiceAccountPassword. Generate it on this server as the Windows user running this installer.'
+    }
+}
 if (!$Credential) { $Credential = Get-Credential -UserName $account -Message 'Enter the Windows service account password for Service Control Manager.' }
+# The password is only needed by the installer. Keep it out of the runtime configuration.
+$config.WindowsDeployment.PSObject.Properties.Remove('ServiceAccountPassword')
 if (!$Credential -or $Credential.UserName -ne $account) { throw 'The supplied credential must match WindowsDeployment.ServiceAccount.' }
 
 $state = $config.WindowsDeployment.DataDirectory

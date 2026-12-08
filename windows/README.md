@@ -29,6 +29,8 @@ Make an administrator-only copy of `server.example.json` and replace the example
 | Setting | Value |
 | --- | --- |
 | `WindowsDeployment.ServiceAccount` | The dedicated `DOMAIN\username` chosen above |
+| `WindowsDeployment.ServiceAccountPassword` | The encrypted Windows service-account password generated below. Leave blank to use the installer prompt |
+| `Authentication.SuperAdmin.Username` and `InitialPassword` | Portal administrator username and initial password for a fresh deployment |
 | `WindowsDeployment.PortalHost` and `PortalUrl` | The HTTPS DNS name and full origin users will access, including any nondefault port |
 | `WindowsDeployment.DataDirectory` | A dedicated empty data folder on the server for a new install |
 | `Authentication.Ldap` and `Authentication.Windows.AllowedDomains` | The LDAPS controller FQDN, NetBIOS domain and base DN |
@@ -36,7 +38,13 @@ Make an administrator-only copy of `server.example.json` and replace the example
 | `LegacySql` | SQL host, port, databases, and optional reporting flags for Node routes |
 | `Kestrel.Endpoints.Https` | The HTTPS listener and installed certificate |
 
-The installer generates the two internal signing keys if blank. Keep them stable during upgrades. If this is the first installation, set `Authentication.SuperAdmin.InitialPassword` in the administrator-only configuration for bootstrap. Use a strong unique password. Remove that setting from the installed configuration as soon as the first administrator signs in, then restart the service. Keep SQL and Windows service-account passwords out of the JSON.
+The installer generates the two internal signing keys if blank. Keep them stable during upgrades. If this is the first installation, set `Authentication.SuperAdmin.InitialPassword` in the administrator-only configuration for bootstrap. Use a strong unique password. Remove that setting from the installed configuration as soon as the first administrator signs in, then restart the service. Generate the encrypted service-account password on the target server as the same Windows user who will run the installer:
+
+```powershell
+Read-Host "Windows service account password" -AsSecureString | ConvertFrom-SecureString
+```
+
+Copy the encrypted output into `WindowsDeployment.ServiceAccountPassword` in your protected installation JSON. Windows encrypts it for that machine and Windows user. Keep the populated installation JSON out of source control. The portal super-admin password is a separate bootstrap credential.
 
 Run in an elevated Windows PowerShell session:
 
@@ -47,7 +55,7 @@ Get-Service DmaPortal
 Invoke-RestMethod https://portal.example.com:8443/health/ready
 ```
 
-The installer prompts for the service-account password and registers the credential with Windows Service Control Manager. The installed configuration is at `%ProgramData%\DmaPortal\Config\server.json`. Administrator and SYSTEM access is retained, and the service gets read access to configuration and modify access to the private data directory. Provision SQL Server grants and certificate access before starting the service. Check the Windows Application event log if startup or readiness fails.
+The installer reads the encrypted password from the installation JSON when supplied, or prompts if the field is blank. It registers the credential with Windows Service Control Manager and omits the encrypted password from the runtime configuration. The installed configuration is at `%ProgramData%\DmaPortal\Config\server.json`. Administrator and SYSTEM access is retained, and the service gets read access to configuration and modify access to the private data directory. Provision SQL Server grants and certificate access before starting the service. Check the Windows Application event log if startup or readiness fails.
 
 Verify desktop sign-in with a test domain user, a current and historical Orders query, and at least one compatibility screen. Check SQL Server auditing to verify that SQL connections arrive as the service account. A healthy endpoint verifies the native reporting connection and that the loopback process responds.
 
