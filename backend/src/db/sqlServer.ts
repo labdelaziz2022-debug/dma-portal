@@ -32,19 +32,20 @@ function requiredEnvironmentValue(name: string): string {
   return value;
 }
 
-function assertConfiguredIntegratedAuthentication(): void {
-  assertIntegratedAuth();
-}
-
 function buildSqlConfig(database: string, server = requiredEnvironmentValue('SQL_SERVER'), portOverride?: number | null): sql.config & {connectionString: string} {
-  assertConfiguredIntegratedAuthentication();
+  const sqlLogin = process.env.SQL_AUTH_MODE === 'sql-login';
+  if (sqlLogin && process.platform !== 'win32') throw new Error('SQL login mode is supported only for Windows deployments.');
+  if (!sqlLogin) assertIntegratedAuth();
+  const password = process.env.SQL_LOGIN_PASSWORD;
+  if (sqlLogin && !password?.trim()) throw new Error('Missing SQL login password.');
+  const login = sqlLogin ? { username: requiredEnvironmentValue('SQL_LOGIN_USERNAME'), password: password! } : undefined;
   const driver = process.env.SQL_DRIVER?.trim() || 'ODBC Driver 18 for SQL Server';
   const encrypt = readBoolean('SQL_ENCRYPT', true);
   const trustServerCertificate = readBoolean('SQL_TRUST_SERVER_CERTIFICATE', false);
   const multiSubnetFailover = readBoolean('SQL_MULTI_SUBNET_FAILOVER', true);
   const port = portOverride === undefined ? (process.env.SQL_PORT?.trim() ? Number(process.env.SQL_PORT) : undefined) : portOverride ?? undefined;
   return {
-    connectionString: integratedSqlConnectionString({server,database,driver,encrypt,trustServerCertificate,multiSubnetFailover,port}),
+    connectionString: integratedSqlConnectionString({server,database,driver,encrypt,trustServerCertificate,multiSubnetFailover,port,login}),
     server,
     database,
     driver,
@@ -57,7 +58,7 @@ function buildSqlConfig(database: string, server = requiredEnvironmentValue('SQL
       acquireTimeoutMillis: readPositiveInteger('SQL_POOL_ACQUIRE_TIMEOUT_MS', 60_000)
     },
     options: {
-      trustedConnection: readBoolean('SQL_TRUSTED_CONNECTION', true),
+      trustedConnection: !sqlLogin,
       encrypt: readBoolean('SQL_ENCRYPT', true),
       trustServerCertificate: readBoolean('SQL_TRUST_SERVER_CERTIFICATE', false)
     }
@@ -94,8 +95,8 @@ export function streamAnalysisDatabase(source: 'today' | 'historical'): string {
 
 /**
  * One process-wide pool per configured server, port and database. With trustedConnection enabled,
- * SQL Server sees the Windows identity running this Node process; no username or
- * password is stored.
+ * SQL Server sees the Windows identity running this Node process. Windows service
+ * deployments can instead supply a SQL Server login.
  */
 export function getSqlPool(database = ordersDatabase(), serverOverride?: string, portOverride?: number | null): Promise<sql.ConnectionPool> {
   const server = serverOverride || requiredEnvironmentValue('SQL_SERVER');

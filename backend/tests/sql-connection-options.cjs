@@ -12,6 +12,13 @@ assert.equal(read(build({...base,server:'sql\\instance'})).server,'sql\\instance
 const injected='DMA};Trusted_Connection=No;UID=evil';
 assert.equal(read(build({...base,database:injected})).database,injected);
 assert.equal(read(build({...base,database:injected})).trusted_connection,'Yes');
+const login={username:'portal_user',password:'a};b;= leading and trailing '};
+const sqlLogin=read(build({...base,login}));
+assert.equal(sqlLogin.trusted_connection,'No');
+assert.equal(sqlLogin.uid,login.username);
+assert.equal(sqlLogin.pwd,login.password);
+assert.equal(sqlLogin.encrypt,'Yes');
+assert.equal(sqlLogin.trustservercertificate,'No');
 assert.throws(()=>build({...base,port:70000}));assert.throws(()=>build({...base,database:'DMA\n'}));
 console.log('Passed: Windows ODBC certificate options, encryption, listener failover, instance/port, and connection-string injection guards.');
 // Exercise the installed mssql adapter itself without loading a native binary or opening a socket.
