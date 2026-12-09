@@ -6,7 +6,7 @@ Users sign in with their approved Active Directory accounts through LDAPS. Both 
 
 ## Install from the Windows release ZIP
 
-1. Download `DMA-Portal-Windows-x64.zip` from this repository’s GitHub Releases page. Verify it came from your repository. If Windows shows an **Unblock** option in the ZIP file’s Properties, use it before extracting the verified package. Follow your organization’s PowerShell policy.
+1. Download [DMA-Portal-Windows-x64.zip](https://raw.githubusercontent.com/labdelaziz2022-debug/dma-portal/windows-server-download/DMA-Portal-Windows-x64.zip). Verify it came from your repository. If Windows shows an **Unblock** option in the ZIP file’s Properties, use it before extracting the verified package. Follow your organization’s PowerShell policy.
 2. Ask your Windows administrator to complete **Prepare the server** below first. The setup uses an existing HTTPS certificate, SQL login, Active Directory details, and Windows service account.
 3. Extract the ZIP. Right-click **Setup.cmd** and select **Run as administrator**. Follow the prompts. The setup installs and starts the Windows service and prints the portal URL.
 4. Check `/health/ready` at the printed HTTPS address and sign in with the new portal administrator. Give users the portal address. They can use it in their browser.
