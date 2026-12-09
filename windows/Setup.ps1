@@ -38,9 +38,9 @@ $config.LegacySql.SQL_PORT = $sqlPort
 $config.LegacySql.SQL_ATDL_SERVER = Read-Setting 'PostTrade SQL Server full DNS name' $sqlServer
 $config.LegacySql.SQL_ATDL_PORT = Read-Setting 'PostTrade SQL TCP port' $sqlPort
 foreach ($target in @('Reporting', 'Archive')) {
-    $connection = New-Object System.Data.SqlClient.SqlConnectionStringBuilder($config.ConnectionStrings.$target)
-    $connection.DataSource = "$sqlServer,$sqlPort"
-    $config.ConnectionStrings.$target = $connection.ConnectionString
+    $connection = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($config.ConnectionStrings.$target)
+    $connection['Data Source'] = "$sqlServer,$sqlPort"
+    $config.ConnectionStrings.$target = $connection.ToString()
 }
 $config.SqlAuthentication.Mode = 'SqlLogin'
 $config.SqlAuthentication.Username = Read-Setting 'SQL Server login username'
