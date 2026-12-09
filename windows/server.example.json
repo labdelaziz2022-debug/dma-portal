@@ -21,6 +21,11 @@
       "InitialPassword": ""
     }
   },
+  "SqlAuthentication": {
+    "Mode": "Integrated",
+    "Username": "",
+    "Password": ""
+  },
   "ConnectionStrings": {
     "Reporting": "Server=sql.example.com,1433;Database=DMA;Integrated Security=True;Encrypt=True;TrustServerCertificate=False",
     "Archive": "Server=sql.example.com,1433;Database=Arch_dma;Integrated Security=True;Encrypt=True;TrustServerCertificate=False"

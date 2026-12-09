@@ -31,16 +31,41 @@ internal static class WindowsDeployment
             configuration.GetSection("Kestrel:Endpoints").GetChildren().Count() != 1)
             throw new InvalidOperationException("Configure a single HTTPS Kestrel endpoint.");
 
+        var sqlMode = configuration["SqlAuthentication:Mode"] ?? "Integrated";
+        if (sqlMode is not ("Integrated" or "SqlLogin"))
+            throw new InvalidOperationException("Set SqlAuthentication:Mode to Integrated or SqlLogin.");
+        var username = configuration["SqlAuthentication:Username"];
+        var password = configuration["SqlAuthentication:Password"];
+        if (sqlMode == "SqlLogin" && (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) ||
+            username.Any(char.IsControl) || password.Any(char.IsControl)))
+            throw new InvalidOperationException("Configure SqlAuthentication:Username and SqlAuthentication:Password.");
+
         foreach (var name in new[] { "Reporting", "Archive", "Portal" })
         {
             var value = configuration.GetConnectionString(name);
             if (string.IsNullOrWhiteSpace(value) && name == "Portal") continue;
             if (string.IsNullOrWhiteSpace(value))
                 throw new InvalidOperationException($"Configure ConnectionStrings:{name}.");
-            var sql = new SqlConnectionStringBuilder(value);
-            if (!sql.IntegratedSecurity || sql.UserID.Length > 0 || sql.Password.Length > 0 ||
-                sql.TrustServerCertificate || sql.Encrypt == SqlConnectionEncryptOption.Optional)
-                throw new InvalidOperationException($"ConnectionStrings:{name} requires encrypted Windows integrated authentication and SQL certificate validation.");
+
+            SqlConnectionStringBuilder sql;
+            try { sql = new SqlConnectionStringBuilder(value); }
+            catch (ArgumentException)
+            {
+                throw new InvalidOperationException($"ConnectionStrings:{name} is invalid.");
+            }
+            if (sql.TrustServerCertificate || sql.Encrypt == SqlConnectionEncryptOption.Optional)
+                throw new InvalidOperationException($"ConnectionStrings:{name} requires encryption and SQL certificate validation.");
+            if (sqlMode == "SqlLogin")
+            {
+                sql.IntegratedSecurity = false;
+                sql.Authentication = SqlAuthenticationMethod.SqlPassword;
+                sql.UserID = username!.Trim();
+                sql.Password = password!;
+                sql.PersistSecurityInfo = false;
+                configuration[$"ConnectionStrings:{name}"] = sql.ConnectionString;
+            }
+            else if (!sql.IntegratedSecurity || sql.UserID.Length > 0 || sql.Password.Length > 0)
+                throw new InvalidOperationException($"ConnectionStrings:{name} requires Windows integrated authentication.");
         }
 
         if (string.IsNullOrWhiteSpace(configuration["LegacySql:SQL_SERVER"]) ||
@@ -104,8 +129,16 @@ internal sealed class WindowsReportingProcess(
         start.Environment["GATEWAY_SIGNING_SECRET"] = configuration["Legacy:GatewaySecret"]!;
         start.Environment["SESSION_SIGNING_SECRET"] = configuration["Authentication:DemoSecret"]!;
         start.Environment["MONITORING_PORTAL_URL"] = configuration["WindowsDeployment:PortalUrl"]!;
-        start.Environment["SQL_AUTH_MODE"] = "windows";
-        start.Environment["SQL_TRUSTED_CONNECTION"] = "true";
+        var sqlLogin = configuration["SqlAuthentication:Mode"] == "SqlLogin";
+        start.Environment.Remove("SQL_LOGIN_USERNAME");
+        start.Environment.Remove("SQL_LOGIN_PASSWORD");
+        start.Environment["SQL_AUTH_MODE"] = sqlLogin ? "sql-login" : "windows";
+        start.Environment["SQL_TRUSTED_CONNECTION"] = sqlLogin ? "false" : "true";
+        if (sqlLogin)
+        {
+            start.Environment["SQL_LOGIN_USERNAME"] = configuration["SqlAuthentication:Username"]!;
+            start.Environment["SQL_LOGIN_PASSWORD"] = configuration["SqlAuthentication:Password"]!;
+        }
         start.Environment["SQL_ENCRYPT"] = "true";
         start.Environment["SQL_TRUST_SERVER_CERTIFICATE"] = "false";
         foreach (var source in new[] { "ORDERS", "TRADE_ANALYSIS", "STREAM_ANALYSIS", "ATDL" })
