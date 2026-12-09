@@ -6,6 +6,10 @@ const base={server:'sql-listener.company.local',database:'DMA',driver:'ODBC Driv
 const read=value=>Object.fromEntries([...parse(value)].map(([k,v])=>[k.toLowerCase(),v]));
 const strict=read(build(base));
 assert.equal(strict.trusted_connection,'Yes');assert.equal(strict.encrypt,'Yes');assert.equal(strict.trustservercertificate,'No');assert.equal(strict.multisubnetfailover,'Yes');
+const optional = read(build({...base,encrypt:false}));
+assert.equal(optional.encrypt,'No');
+assert.equal(optional.trusted_connection,'Yes');
+assert.equal(optional.trustservercertificate,'No');
 assert.equal(read(build({...base,trustServerCertificate:true})).trustservercertificate,'Yes');
 assert.equal(read(build({...base,port:1555})).server,base.server+',1555');
 assert.equal(read(build({...base,server:'sql\\instance'})).server,'sql\\instance');

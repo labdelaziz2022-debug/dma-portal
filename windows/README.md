@@ -50,6 +50,8 @@ Make an administrator-only copy of `server.example.json` and replace the example
 
 For SQL Server login mode, enter the username and password once in `SqlAuthentication` in the protected server JSON. Keep the server and database names in `ConnectionStrings` and `LegacySql`. The configured SQL login must have access to every SQL Server instance used by this deployment, including the ATDL server if configured. The installer copies the private settings to the restricted config directory. Keep the populated file accessible only to administrators and the service as needed.
 
+For Windows integrated authentication, `SqlAuthentication.Encryption` defaults to `Required`. Set it to `Optional` only if your organization allows SQL traffic without guaranteed encryption. Both backend processes then let SQL Server decide whether to require encryption. If SQL Server requires encryption, its certificate still needs to be trusted. The portal continues to serve HTTPS.
+
 The installer generates the two internal signing keys if blank. Keep them stable during upgrades. If this is the first installation, set `Authentication.SuperAdmin.InitialPassword` in the administrator-only configuration for bootstrap. Use a strong unique password. Remove that setting from the installed configuration as soon as the first administrator signs in, then restart the service. Generate the encrypted service-account password on the target server as the same Windows user who will run the installer:
 
 ```powershell

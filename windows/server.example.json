@@ -23,6 +23,7 @@
   },
   "SqlAuthentication": {
     "Mode": "Integrated",
+    "Encryption": "Required",
     "Username": "",
     "Password": ""
   },

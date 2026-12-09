@@ -34,6 +34,12 @@ internal static class WindowsDeployment
         var sqlMode = configuration["SqlAuthentication:Mode"] ?? "Integrated";
         if (sqlMode is not ("Integrated" or "SqlLogin"))
             throw new InvalidOperationException("Set SqlAuthentication:Mode to Integrated or SqlLogin.");
+        var encryption = configuration["SqlAuthentication:Encryption"] ?? "Required";
+        if (encryption is not ("Required" or "Optional"))
+            throw new InvalidOperationException("Set SqlAuthentication:Encryption to Required or Optional.");
+        var optionalEncryption = encryption == "Optional";
+        if (optionalEncryption && sqlMode != "Integrated")
+            throw new InvalidOperationException("Optional SQL encryption requires Windows integrated authentication.");
         var username = configuration["SqlAuthentication:Username"];
         var password = configuration["SqlAuthentication:Password"];
         if (sqlMode == "SqlLogin" && (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) ||
@@ -53,8 +59,10 @@ internal static class WindowsDeployment
             {
                 throw new InvalidOperationException($"ConnectionStrings:{name} is invalid.");
             }
-            if (sql.TrustServerCertificate || sql.Encrypt == SqlConnectionEncryptOption.Optional)
+            if (sql.TrustServerCertificate || (!optionalEncryption && sql.Encrypt == SqlConnectionEncryptOption.Optional))
                 throw new InvalidOperationException($"ConnectionStrings:{name} requires encryption and SQL certificate validation.");
+            if (optionalEncryption)
+                sql.Encrypt = SqlConnectionEncryptOption.Optional;
             if (sqlMode == "SqlLogin")
             {
                 sql.IntegratedSecurity = false;
@@ -62,10 +70,11 @@ internal static class WindowsDeployment
                 sql.UserID = username!.Trim();
                 sql.Password = password!;
                 sql.PersistSecurityInfo = false;
-                configuration[$"ConnectionStrings:{name}"] = sql.ConnectionString;
             }
             else if (!sql.IntegratedSecurity || sql.UserID.Length > 0 || sql.Password.Length > 0)
                 throw new InvalidOperationException($"ConnectionStrings:{name} requires Windows integrated authentication.");
+            if (optionalEncryption || sqlMode == "SqlLogin")
+                configuration[$"ConnectionStrings:{name}"] = sql.ConnectionString;
         }
 
         if (string.IsNullOrWhiteSpace(configuration["LegacySql:SQL_SERVER"]) ||
@@ -139,7 +148,7 @@ internal sealed class WindowsReportingProcess(
             start.Environment["SQL_LOGIN_USERNAME"] = configuration["SqlAuthentication:Username"]!;
             start.Environment["SQL_LOGIN_PASSWORD"] = configuration["SqlAuthentication:Password"]!;
         }
-        start.Environment["SQL_ENCRYPT"] = "true";
+        start.Environment["SQL_ENCRYPT"] = configuration["SqlAuthentication:Encryption"] == "Optional" ? "false" : "true";
         start.Environment["SQL_TRUST_SERVER_CERTIFICATE"] = "false";
         foreach (var source in new[] { "ORDERS", "TRADE_ANALYSIS", "STREAM_ANALYSIS", "ATDL" })
             start.Environment[$"{source}_DATA_SOURCE"] = "sqlserver";
