@@ -4,6 +4,15 @@ DMA Portal runs as a Windows desktop application on users' PCs. A single Windows
 
 Users sign in with their approved Active Directory accounts through LDAPS. Both backend processes support Windows integrated authentication or a SQL Server login. The Windows service account runs the processes in either mode. The desktop client has no SQL connection settings or credentials.
 
+## Install from the Windows release ZIP
+
+1. Download `DMA-Portal-Windows-x64.zip` from this repository’s GitHub Releases page. Verify it came from your repository. If Windows shows an **Unblock** option in the ZIP file’s Properties, use it before extracting the verified package. Follow your organization’s PowerShell policy.
+2. Ask your Windows administrator to complete **Prepare the server** below first. The setup uses an existing HTTPS certificate, SQL login, Active Directory details, and Windows service account.
+3. Extract the ZIP. Right-click **Setup.cmd** and select **Run as administrator**. Follow the prompts. The setup installs and starts the Windows service and prints the portal URL.
+4. Check `/health/ready` at the printed HTTPS address and sign in with the new portal administrator. Give users the portal address. They can use it in their browser.
+
+The release ZIP includes the compiled app and runtimes. Node.js and the .NET SDK are needed only to build from source.
+
 ## Build the release
 
 On an x64 Windows build machine, install the .NET 10 SDK and x64 Node.js 22. Then run from the repository root:

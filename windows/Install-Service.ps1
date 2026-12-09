@@ -1,8 +1,9 @@
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'File')]
 param(
-    [Parameter(Mandatory)][string]$ConfigPath,
+    [Parameter(Mandatory, ParameterSetName = 'File')][string]$ConfigPath,
+    [Parameter(Mandatory, ParameterSetName = 'Settings')][pscustomobject]$Settings,
     [string]$ReleaseDirectory = $PSScriptRoot,
     [System.Management.Automation.PSCredential]$Credential
 )
@@ -20,7 +21,7 @@ foreach ($file in @($exe, (Join-Path $server 'reporting\node.exe'), (Join-Path $
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Incomplete release. Missing $file." }
 }
 
-$config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
+$config = if ($PSCmdlet.ParameterSetName -eq 'File') { Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json } else { $Settings }
 $account = $config.WindowsDeployment.ServiceAccount
 if ($account -notmatch '^[^\\]+\\[^\\]+$' -or $account -eq 'EXAMPLE\svc_dma_portal' -or $account.EndsWith('$')) {
     throw 'Configure a dedicated DOMAIN\service-user account in WindowsDeployment.ServiceAccount.'

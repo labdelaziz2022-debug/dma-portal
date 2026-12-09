@@ -60,7 +60,8 @@ try {
     Copy-Item -Path (Join-Path $repo 'frontend\dist\*') -Destination $web -Recurse
     Copy-Item -LiteralPath (Join-Path $repo 'frontend\deploy\app.config.defaults.json') -Destination (Join-Path $web 'app.config.json')
     Copy-Item -Path (Join-Path $PSScriptRoot 'server.example.json'), (Join-Path $PSScriptRoot 'Install-Service.ps1'),
-        (Join-Path $PSScriptRoot 'README.md') -Destination $stage
+        (Join-Path $PSScriptRoot 'README.md'), (Join-Path $PSScriptRoot 'Setup.ps1'),
+        (Join-Path $PSScriptRoot 'Setup.cmd') -Destination $stage
     Move-Item -LiteralPath $stage -Destination $output
     Write-Output "Release created at $output"
 } finally {
