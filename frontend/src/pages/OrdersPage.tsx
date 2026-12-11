@@ -32,6 +32,7 @@ import {
   formatCairoDate,
   formatCairoDateTime,
   formatCairoTime,
+  formatElapsedTime,
 } from "../lib/time";
 import { ApiError } from "../api/client";
 import type {
@@ -50,6 +51,8 @@ import {
   markOneTimeFired,
 } from "../lib/autoRefresh";
 import { useWorkspace } from "../context/WorkspaceContext";
+
+const PRIMARY_ORDER_COLUMNS = ['orderTime', 'orderId', 'broker', 'clientName', 'security', 'market', 'side', 'quantity', 'price', 'status'];
 
 const ORDER_EXPORT_COLUMNS = [
   "orderId",
@@ -202,7 +205,7 @@ const TABLE_FILTER_KEYS = [
   "executedQuantity", "executedQuantityMode", "price", "priceMode", "account", "accountMode", "clientName", "clientNameMode", "internationalBrokerSearch", "internationalBrokerSearchMode",
   "b2bBrokerSearch", "b2bBrokerSearchMode", "localBrokerSearch", "localBrokerSearchMode", "status",
   "statusMode", "fixStatusSearch", "fixStatusSearchMode", "rejectionReasonSearch",
-  "rejectionReasonSearchMode", "executionState",
+  "rejectionReasonSearchMode",
 ] as const satisfies readonly (keyof OrdersFilters)[];
 
 function tableFilters(filters: OrdersFilters): Partial<OrdersFilters> {
@@ -574,8 +577,13 @@ export function OrdersPage() {
   },[applied,searchParams,setSearchParams]);
   const [archiveDateMode, setArchiveDateMode] = useState<"exact" | "range">(initialFilters.toUtc === new Date(Date.parse(initialFilters.fromUtc.slice(0,10) + "T00:00:00.000Z") + 86400000).toISOString() && initialFilters.fromUtc.endsWith("T00:00:00.000Z") ? "exact" : "range");
   const [dateError, setDateError] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(true);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [pageColumnFilters, setPageColumnFilters] = useState({ adviserName: '', isin: '', exchangeSymbol: '' });
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(()=>new Set());
   useInstantFilters(draft,value=>{
@@ -695,6 +703,12 @@ export function OrdersPage() {
   }, [refreshFromDatabase]);
 
   const rows = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
+  const pageFiltersActive = Object.values(pageColumnFilters).some(value => value.trim());
+  const visibleRows = useMemo(() => {
+    const filters = Object.entries(pageColumnFilters).map(([key, value]) =>
+      [key as keyof typeof pageColumnFilters, value.trim().toLowerCase()] as const);
+    return rows.filter(row => filters.every(([key, value]) => (row[key] ?? '').toLowerCase().includes(value)));
+  }, [rows, pageColumnFilters]);
   const lastPage = listQuery.data;
   const totalCount = lastPage?.totalCount ?? rows.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / 100));
@@ -745,7 +759,7 @@ export function OrdersPage() {
     () => [
       {key:"clientName",label:"End client",filter:<OrderColumnFilter label="End client" mode={draft.clientNameMode} options={TEXT_FILTER_OPTIONS} onModeChange={mode=>setDraft(current=>({...current,clientNameMode:mode as OrderTextFilterMode}))}><input className="order-column-filter" aria-label="Filter by end client" value={draft.clientName} onChange={event=>setDraft(current=>({...current,clientName:event.target.value}))} placeholder="Client name"/></OrderColumnFilter>,render:row=><OrderIdentity id={row.clientId} name={row.clientName} kind="Client"/>,sortAccessor:row=>row.clientName},
       {key:"internationalBrokerName",label:"International broker",filter:<OrderColumnFilter label="International broker" mode={draft.internationalBrokerSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={mode=>setDraft(current=>({...current,internationalBrokerSearchMode:mode as OrderTextFilterMode}))}><input className="order-column-filter" aria-label="Filter by international broker" value={draft.internationalBrokerSearch} onChange={event=>setDraft(current=>({...current,internationalBrokerSearch:event.target.value}))} placeholder="IB name"/></OrderColumnFilter>,render:row=><OrderIdentity id={row.internationalBrokerId} name={row.internationalBrokerName} kind="IB"/>,sortAccessor:row=>row.internationalBrokerName??''},
-      {key:"adviserName",label:"Adviser",render:row=>row.adviserName||"—"},
+      {key:"adviserName",label:"Adviser",render:row=>row.adviserName||"—",sortAccessor:row=>row.adviserName??""},
       {
         key: "orderId",
         label: "Order",
@@ -783,8 +797,10 @@ export function OrdersPage() {
         ),
         render: (row) => (
           <div className="order-time-cell">
-            <strong>{formatCairoTime(row.orderTime)}</strong>
-            <span>{formatCairoDate(row.orderTime)}</span>
+            <time dateTime={row.orderTime} title={formatCairoDateTime(row.orderTime)}>
+              {draft.source === 'historical' ? `${formatCairoDate(row.orderTime)} ` : ''}{formatCairoTime(row.orderTime)}
+            </time>
+            <span>{formatElapsedTime(row.orderTime, now)}</span>
           </div>
         ),
         sortAccessor: (row) => row.orderTime,
@@ -797,7 +813,7 @@ export function OrdersPage() {
             className="order-column-filter"
             aria-label="Filter by Bloomberg code"
             value={draft.securitySearch}
-            onChange={(event) => setDraft((current) => ({ ...current, securityId: "", securitySearch: event.target.value }))}
+            onChange={(event) => setDraft((current) => ({ ...current, securitySearch: event.target.value }))}
             placeholder={draft.securitySearchMode === "in" ? "Codes: A, B" : "Bloomberg code"}
           /></OrderColumnFilter>
         ),
@@ -924,12 +940,14 @@ export function OrdersPage() {
         key: "broker",
         label: "B2B broker",
         filter: (
-          <OrderColumnFilter label="B2B broker" mode={draft.b2bBrokerSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, b2bBrokerSearchMode: mode as OrderTextFilterMode }))}><PortalSelect
+          <OrderColumnFilter label="B2B broker" mode={draft.b2bBrokerSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, b2bBrokerSearchMode: mode as OrderTextFilterMode }))}><input
             className="order-column-filter"
             aria-label="Filter by B2B broker"
+            list="orders-broker-codes"
+            placeholder="Broker code"
             value={draft.b2bBrokerSearch}
             onChange={(event) => setDraft((current) => ({ ...current, b2bBrokerSearch: event.target.value }))}
-          ><option value="">All brokers</option>{brokerOptions.map(broker=><option key={broker.b2bBrokerId} value={broker.code}>{broker.code}</option>)}</PortalSelect></OrderColumnFilter>
+          /></OrderColumnFilter>
         ),
         monospace: true,
         render: (row) => row.b2bBroker,
@@ -973,17 +991,28 @@ export function OrdersPage() {
         sortAccessor: (row) => row.orderStatus,
       },
       {key:"fixStatus",label:"FIX status",filter:<OrderColumnFilter label="FIX status" mode={draft.fixStatusSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={mode=>setDraft(current=>({...current,fixStatusSearchMode:mode as OrderTextFilterMode}))}><input className="order-column-filter" aria-label="Filter by FIX status" value={draft.fixStatusSearch} onChange={event=>setDraft(current=>({...current,fixStatusSearch:event.target.value}))} placeholder="FIX status"/></OrderColumnFilter>,render:row=><Badge tone={toneForStatus(row.fixStatus)}>{row.fixStatus}</Badge>,sortAccessor:row=>row.fixStatus},
-      {key:"rejectReason",label:"Rejection reason",render:row=>row.rejectReason||"—",sortAccessor:row=>row.rejectReason??''},
+      {key:"rejectReason",label:"Rejection reason",filter:<OrderColumnFilter label="Rejection reason" mode={draft.rejectionReasonSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={mode=>setDraft(current=>({...current,rejectionReasonSearchMode:mode as OrderTextFilterMode}))}><input className="order-column-filter" aria-label="Filter by rejection reason" value={draft.rejectionReasonSearch} onChange={event=>setDraft(current=>({...current,rejectionReasonSearch:event.target.value}))} placeholder="Reason"/></OrderColumnFilter>,render:row=>row.rejectReason||"—",sortAccessor:row=>row.rejectReason??''},
       {key:"isin",label:"ISIN",render:row=>row.isin||"—",sortAccessor:row=>row.isin??'',monospace:true},
       {key:"exchangeSymbol",label:"Exchange symbol",render:row=>row.exchangeSymbol||"—",sortAccessor:row=>row.exchangeSymbol??'',monospace:true},
     ],
-    [brokerOptions, draft, expandedRowId, scope],
+    [draft, expandedRowId, now, scope],
   );
 
-  const orderColumnView = useMonitoringColumns(columns.map(column => column.key), columnUser?.id, 'orders');
-  const arrangedColumns = orderColumnView.visible.flatMap(setting => {
+  const orderColumnView = useMonitoringColumns([
+    ...PRIMARY_ORDER_COLUMNS,
+    ...columns.map(column => column.key).filter(key => !PRIMARY_ORDER_COLUMNS.includes(key)),
+  ], columnUser?.id, 'orders');
+  const arrangedColumns = orderColumnView.visible.flatMap<ColumnDef<OrderRow>>(setting => {
     const column = columns.find(item => item.key === setting.key);
-    return column ? [{ ...column, label: setting.label === setting.key ? column.label : setting.label }] : [];
+    if (!column) return [];
+    const label = setting.label === setting.key ? column.label : setting.label;
+    if (column.key === 'adviserName' || column.key === 'isin' || column.key === 'exchangeSymbol') {
+      const key = column.key;
+      return [{ ...column, label, filter: <input className="order-column-filter" aria-label={`Filter loaded orders by ${label}`}
+        title="Filters the loaded page" placeholder={label} value={pageColumnFilters[key]}
+        onChange={event => setPageColumnFilters(current => ({ ...current, [key]: event.target.value }))} /> }];
+    }
+    return [{ ...column, label }];
   });
 
   function applyFilters() {
@@ -999,11 +1028,12 @@ export function OrdersPage() {
 
   function resetFilters() {
     const range = draft.source === "historical" ? historicalUtcRange() : recentUtcRange();
-    const next = { ...defaultFilters(), source: draft.source, ...range };
+    const next = { ...defaultFilters(), ...tableFilters(draft), source: draft.source, ...range };
     setDraft(next);
     setApplied(next);
     setPage(1);
     setExpandedRowId(null);
+    setSelectedOrderIds(new Set());
   }
 
   function changeSource(source: OrdersFilters["source"]) {
@@ -1019,6 +1049,7 @@ export function OrdersPage() {
   }
 
   function clearTableFilters() {
+    setPageColumnFilters({ adviserName: '', isin: '', exchangeSymbol: '' });
     const clean = tableFilters(defaultFilters());
     setDraft((current) => ({ ...current, ...clean }));
     setApplied((current) => ({ ...current, ...clean }));
@@ -1030,7 +1061,7 @@ export function OrdersPage() {
   function handleExportRows() {
     setExportError(null);
     setExportWarnings([]);
-    downloadCsv(`dma-orders-page-${page}-${Date.now()}.csv`, ordersToCsv(rows,exportColumns));
+    downloadCsv(`dma-orders-page-${page}-${Date.now()}.csv`, ordersToCsv(visibleRows,exportColumns));
   }
 
   async function handleExportAll() {
@@ -1050,27 +1081,24 @@ export function OrdersPage() {
 
   return (
     <div className="orders-page">
+      <datalist id="orders-broker-codes">
+        {scope?.hubs.flatMap(hub => hub.b2bBrokers.map(broker => <option key={broker.b2bBrokerId} value={broker.code} />))}
+      </datalist>
       <header className="orders-workspace-header">
-        <div><span className="orders-eyebrow">TRADING OPERATIONS</span><h1>DMA Orders</h1><p className="orders-subtitle">Find, inspect and manage every order from one workspace.</p></div>
+        <h1>DMA Orders</h1>
+        <div className="orders-source-switch" role="tablist" aria-label="Order data source">
+          <button type="button" role="tab" aria-selected={draft.source === "today"} className={draft.source === "today" ? "is-active" : ""} onClick={() => changeSource("today")}>Today</button>
+          <button type="button" role="tab" aria-selected={draft.source === "historical"} className={draft.source === "historical" ? "is-active" : ""} onClick={() => changeSource("historical")}>Historical</button>
+        </div>
         <div className="orders-workspace-header__actions">
-          <DataFreshness screenTitle="DMA Orders" updatedAtUtc={lastPage?.lastUpdatedUtc} fetching={listQuery.isFetching||isManualRefreshing} error={listQuery.isError||!!refreshError}/>
-          <span className="orders-refresh-status">{refreshConfig.enabled ? `● Auto refresh · ${refreshConfig.intervalMinutes}m` : "Auto refresh off"}</span>
-          <button type="button" className="btn btn--secondary" disabled={listQuery.isFetching || isManualRefreshing} aria-busy={listQuery.isFetching || isManualRefreshing} onClick={() => void refreshFromDatabase()}>{listQuery.isFetching || isManualRefreshing ? "Refreshing…" : "↻ Refresh"}</button>
+          <button type="button" className="btn btn--secondary" aria-expanded={filtersOpen} aria-controls="orders-search-panel" onClick={() => setFiltersOpen(open => !open)}>Advanced filters</button>
           <MonitoringColumnEditor view={orderColumnView} />
+          <button type="button" className="btn btn--secondary" disabled={listQuery.isFetching || isManualRefreshing} aria-busy={listQuery.isFetching || isManualRefreshing} onClick={() => void refreshFromDatabase()}>{listQuery.isFetching || isManualRefreshing ? "Refreshing…" : "↻ Refresh"}</button>
         </div>
       </header>
-
       {dateError && <p role="alert" className="orders-date-error">{dateError}</p>}
-      <section className="orders-commandbar" aria-label="Orders search controls">
-        <div className="orders-source-switch" role="tablist" aria-label="Order data source">
-          <button type="button" role="tab" aria-selected={draft.source === "today"} className={draft.source === "today" ? "is-active" : ""} onClick={() => changeSource("today")}><strong>Live</strong><span>DMA</span></button>
-          <button type="button" role="tab" aria-selected={draft.source === "historical"} className={draft.source === "historical" ? "is-active" : ""} onClick={() => changeSource("historical")}><strong>Historical</strong><span>Archive</span></button>
-        </div>
-        <div className="orders-commandbar__context"><strong>{applied.search || applied.b2bBrokerSearch || "All entitled orders"}</strong><span>{activeScope.length ? `${activeScope.length} active filters` : applied.source === "historical" ? "Exact date or date range" : "Current DMA window"}</span></div>
-        <button type="button" className="btn btn--secondary" aria-expanded={filtersOpen} aria-controls="orders-search-panel" onClick={()=>setFiltersOpen(open=>!open)}>{filtersOpen?"Hide filters":"Search & filters"}</button>
-      </section>
       <form
-        id="orders-search-panel"
+        id="orders-search-panel" aria-label="Advanced filters"
         className="orders-filter-panel"
         hidden={!filtersOpen}
         onSubmit={(event) => {
@@ -1079,9 +1107,9 @@ export function OrdersPage() {
         }}
       >
         <div className="orders-filter-panel__heading">
-          <div><span className="orders-eyebrow">SEARCH ORDERS</span><strong>Filter the complete result set</strong></div>
+          <strong>Advanced filters</strong>
           <div className="orders-filter-panel__heading-actions">
-            <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset</button>
+            <button type="button" className="btn btn--ghost" onClick={resetFilters}>Reset advanced filters</button>
           </div>
         </div>
 
@@ -1092,57 +1120,19 @@ export function OrdersPage() {
             setArchiveDateMode(mode);
             if (mode === "exact") {
               const date = draft.fromUtc.slice(0, 10);
-              setDraft(current => ({ ...current, ...exactOrderDay(date), orderDate: "" }));
+              setDraft(current => ({ ...current, ...exactOrderDay(date) }));
             }
           }}><option value="exact">Exact date</option><option value="range">Date range</option></PortalSelect></label>}
           {draft.source === "historical" && archiveDateMode === "exact" ? <label className="orders-filter-field"><span>Archive date · UTC</span><input required type="date" value={draft.fromUtc.slice(0, 10)} onChange={event => {
             const date = event.target.value;
             if (!date) return;
-            setDraft(current => ({ ...current, ...exactOrderDay(date), orderDate: "" }));
+            setDraft(current => ({ ...current, ...exactOrderDay(date) }));
           }} /></label> : <>
           <label className="orders-filter-field"><span>From · UTC</span><input required type="datetime-local" value={toUtcInputValue(draft.fromUtc)} onChange={event => setDraft({ ...draft, fromUtc: fromUtcInputValue(event.target.value) })} /></label>
           <label className="orders-filter-field"><span>To · UTC · exclusive</span><input required type="datetime-local" value={toUtcInputValue(draft.toUtc)} onChange={event => setDraft({ ...draft, toUtc: fromUtcInputValue(event.target.value) })} /></label>
           </>}
-          <label className="orders-filter-field">
-            <span>Market</span>
-            <PortalSelect value={draft.marketId} onChange={(event) => setDraft({ ...draft, marketId: event.target.value })}>
-              <option value="">All markets</option>
-              {scope?.markets.map((market) => <option key={market.marketId} value={market.marketId}>{market.code} · {market.name}</option>)}
-            </PortalSelect>
-          </label>
-          <label className="orders-filter-field">
-            <span>Status</span>
-            <PortalSelect value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
-              <option value="">All statuses</option>
-              {scope?.statuses.map((status) => <option key={status.orderStatusId} value={status.name}>{status.name}</option>)}
-            </PortalSelect>
-          </label>
-          <label className="orders-filter-field">
-            <span>B2B broker code</span>
-            <input
-              aria-label="B2B broker code"
-              list="orders-broker-codes"
-              value={draft.b2bBrokerSearch}
-              onChange={(event) => setDraft((current) => ({ ...current, b2bBrokerSearch: event.target.value }))}
-              placeholder="e.g. UX-908A4E7C"
-              autoComplete="off"
-            />
-          </label>
-          <datalist id="orders-broker-codes">{brokerOptions.map(broker=><option key={broker.b2bBrokerId} value={broker.code}>{broker.hubName}</option>)}</datalist><span className="instant-search-hint">Updates as you type</span>
-          <button
-            type="button"
-            className={`orders-filter-panel__toggle${advancedOpen ? " is-open" : ""}`}
-            onClick={() => setAdvancedOpen((open) => !open)}
-            aria-expanded={advancedOpen}
-            aria-controls="orders-advanced-filters"
-          >
-            <span>More filters{activeScope.length ? ` · ${activeScope.length}` : ""}</span>
-            <i aria-hidden="true">⌄</i>
-          </button>
         </div>
-
-        {advancedOpen && (
-          <div id="orders-advanced-filters" className="orders-filter-panel__advanced">
+        <div className="orders-filter-panel__advanced">
             <label className="orders-filter-field">
               <span>Hub</span>
               <PortalSelect value={draft.hubId} onChange={(event) => setDraft({ ...draft, hubId: event.target.value, b2bBrokerId: "" })}>
@@ -1158,40 +1148,14 @@ export function OrdersPage() {
               </PortalSelect>
             </label>
             <label className="orders-filter-field">
-              <span>Order side</span>
-              <PortalSelect value={draft.orderSideId} onChange={(event) => setDraft({ ...draft, orderSideId: event.target.value })}>
-                <option value="">Buy & sell</option>
-                {scope?.sides.map((side) => <option key={side.orderSideId} value={side.orderSideId}>{side.name}</option>)}
-              </PortalSelect>
-            </label>
-            <label className="orders-filter-field">
-              <span>Bloomberg code</span>
-              <input value={draft.securitySearch} onChange={(event) => setDraft({ ...draft, securitySearch: event.target.value })} placeholder="Bloomberg code" />
-            </label>
-            <label className="orders-filter-field">
-              <span>Request account</span>
-              <input value={draft.account} onChange={(event) => setDraft({ ...draft, account: event.target.value })} placeholder="Account code" />
-            </label>
-            <label className="orders-filter-field"><span>End client</span><input value={draft.clientName} onChange={event=>setDraft({...draft,clientName:event.target.value})} placeholder="Client name"/></label>
-            <label className="orders-filter-field"><span>International broker</span><input value={draft.internationalBrokerSearch} onChange={event=>setDraft({...draft,internationalBrokerSearch:event.target.value})} placeholder="International broker"/></label>
-            <label className="orders-filter-field">
-              <span>Local broker</span>
-              <input value={draft.localBrokerSearch} onChange={(event) => setDraft({ ...draft, localBrokerSearch: event.target.value })} placeholder="Local broker code" />
+              <span>Security ID</span>
+              <input value={draft.securityId} onChange={event => setDraft(current => ({ ...current, securityId: event.target.value }))} />
             </label>
             <label className="orders-filter-field">
               <span>Execution state</span>
               <PortalSelect value={draft.executionState} onChange={(event) => setDraft({ ...draft, executionState: event.target.value as OrdersFilters["executionState"] })}><option value="">Any execution state</option><option value="unexecuted">Unexecuted · 0 shares</option><option value="partial">Partially executed</option><option value="completed">Fully executed</option></PortalSelect>
             </label>
-            <label className="orders-filter-field">
-              <span>FIX status contains</span>
-              <input value={draft.fixStatusSearch} onChange={(event) => setDraft({ ...draft, fixStatusSearch: event.target.value })} placeholder="e.g. Sent" />
-            </label>
-            <label className="orders-filter-field">
-              <span>Rejection reason contains</span>
-              <input value={draft.rejectionReasonSearch} onChange={(event) => setDraft({ ...draft, rejectionReasonSearch: event.target.value })} placeholder="Keyword or error code" />
-            </label>
-          </div>
-        )}
+        </div>
       </form>
 
       {scopeQuery.isError && <ErrorBanner message="Filter options could not be loaded." onRetry={() => void scopeQuery.refetch()} />}
@@ -1199,6 +1163,9 @@ export function OrdersPage() {
       {exportError && <ErrorBanner message={exportError} />}
       {[...exportWarnings, ...(lastPage?.warnings ?? [])].map((warning) => <p className="warnings-note" key={warning}>{warning}</p>)}
 
+      <details className="orders-view-details">
+      <summary>Order summary &amp; active filters</summary>
+      <DataFreshness screenTitle="DMA Orders" updatedAtUtc={lastPage?.lastUpdatedUtc} fetching={listQuery.isFetching||isManualRefreshing} error={listQuery.isError||!!refreshError}/>
       <div className="orders-active-scope">
         <span className="orders-active-scope__label">Active view</span>
         {lastPage?.appliedScope.dataSource === "sqlserver" && (
@@ -1209,7 +1176,7 @@ export function OrdersPage() {
         <span>{formatCairoDate(applied.fromUtc)} – {formatCairoDate(new Date(new Date(applied.toUtc).getTime() - 1).toISOString())}</span>
         {applied.search && <button type="button" onClick={()=>clearActiveFilter('search')} title="Remove global search filter">Search: {applied.search}<b aria-hidden="true">×</b></button>}
         {activeScope.map((filter) => <button type="button" key={filter.key} onClick={()=>clearActiveFilter(filter.key)} title={`Remove ${filter.label} filter`}>{filter.label}<b aria-hidden="true">×</b></button>)}
-        {(applied.search||activeScope.length>0)&&<button type="button" className="orders-active-scope__clear" onClick={resetFilters}>Clear all</button>}
+        {(applied.search||activeScope.length>0)&&<button type="button" className="orders-active-scope__clear" onClick={resetFilters}>Reset advanced filters</button>}
         {!applied.search && activeScope.length === 0 && <span>All entitled order flow</span>}
       </div>
 
@@ -1231,20 +1198,16 @@ export function OrdersPage() {
           <div><p>Filtered fill rate</p><strong>{summaryAvailable?`${filteredFillRate.toFixed(1)}%`:"—"}</strong><span>{summaryAvailable?formatNumber(summary.completedOrders):"—"} completed orders</span><span className="orders-summary__track"><i style={{ width: `${filteredFillRate}%` }} /></span></div>
         </article>
       </section>
+      </details>
 
       <div className="orders-table-heading">
-        <div>
-          <span>Order ledger</span>
-          <h2>Orders</h2>
-          <p>One order per row. Select any order to inspect its executions.</p>
-        </div>
-        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details><button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={rows.length === 0 || !exportColumns.length}>Export page</button><button type="button" className="btn btn--primary" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length}>{isExporting ? "Exporting…" : "Export all"}</button></div>
+        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={!pageFiltersActive&&tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details><button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={visibleRows.length === 0 || !exportColumns.length}>Export page</button><button type="button" className="btn btn--primary" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length}>{isExporting ? "Exporting…" : "Export all"}</button></div>
       </div>
 
-      {applied.source === "today" && <div className="orders-bulk-actions" role="region" aria-label="Selected order actions">
+      {applied.source === "today" && selectedOrderIds.size > 0 && <div className="orders-bulk-actions" role="region" aria-label="Selected order actions">
         <div><strong>{selectedOrderIds.size.toLocaleString()} selected</strong><span>Select up to 100 orders from this result set.</span></div>
         <div>
-          <button type="button" className="btn btn--secondary" disabled={!rows.length||rows.every(row=>selectedOrderIds.has(String(row.orderId)))} onClick={()=>setSelectedOrderIds(current=>{const next=new Set(current);for(const row of rows){if(next.size>=100)break;next.add(String(row.orderId));}return next;})}>Select this page</button>
+          <button type="button" className="btn btn--secondary" disabled={!visibleRows.length||visibleRows.every(row=>selectedOrderIds.has(String(row.orderId)))} onClick={()=>setSelectedOrderIds(current=>{const next=new Set(current);for(const row of visibleRows){if(next.size>=100)break;next.add(String(row.orderId));}return next;})}>Select this page</button>
           <button type="button" className="btn btn--ghost" disabled={!selectedOrderIds.size} onClick={()=>setSelectedOrderIds(new Set())}>Clear</button>
           <Link className={`btn btn--primary${selectedOrderIds.size?'':' is-disabled'}`} aria-disabled={!selectedOrderIds.size} tabIndex={selectedOrderIds.size?0:-1} to={selectedOrderIds.size?`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`:'#'}>Force cancel selected ↗</Link>
         </div>
@@ -1257,7 +1220,8 @@ export function OrdersPage() {
         />
       )}
       {listQuery.isPending && <LoadingSkeleton rows={10} />}
-      <div onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".data-table__filter-row")){event.preventDefault();applyFilters();}}}>
+      {pageFiltersActive && <p className="orders-page-filter-status" role="status">{visibleRows.length} of {rows.length} loaded orders match the current-page filters.</p>}
+      <div className="orders-ledger" onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".data-table__filter-row")){event.preventDefault();applyFilters();}}}>
       {(
         <>
           <DataTable
@@ -1267,7 +1231,9 @@ export function OrdersPage() {
             sorting={sorting}
             onSortChange={(key, direction) => { setSorting({ key, direction }); setPage(1); setExpandedRowId(null); }}
             columns={arrangedColumns}
-            rows={rows}
+            rows={visibleRows}
+            defaultDensity="compact"
+            defaultFiltersVisible
             getRowId={(row) => String(row.orderId)}
             onRowClick={(row) => {
               const rowId = String(row.orderId);

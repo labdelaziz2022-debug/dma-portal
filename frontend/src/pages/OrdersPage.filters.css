@@ -45,3 +45,45 @@
 .orders-bulk-actions{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.75rem 0;padding:.8rem 1rem;border:1px solid color-mix(in srgb,var(--color-primary,#087a4b) 25%,transparent);border-radius:14px;background:color-mix(in srgb,var(--color-primary,#087a4b) 6%,var(--surface,#fff))}
 .orders-bulk-actions>div{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}.orders-bulk-actions span{color:var(--text-muted,#68756f);font-size:.85rem}.btn.is-disabled{pointer-events:none;opacity:.5}
 @media(max-width:760px){.orders-bulk-actions{align-items:flex-start;flex-direction:column}.orders-bulk-actions>div:last-child{width:100%}.orders-bulk-actions .btn{flex:1}}
+
+/* Keep the ledger within the workspace and use its own scroll area. */
+.v2-page .orders-page .orders-workspace-header { gap: 6px 12px; margin: 0 0 6px; flex-wrap: wrap; }
+.v2-page .orders-page .orders-workspace-header h1 { font-size: 19px; line-height: 1.2; }
+.v2-page .orders-page .orders-source-switch { flex: 0 0 auto; order: 0; }
+.v2-page .orders-page .orders-source-switch button { min-height: 30px; padding: 4px 9px; }
+.v2-page .orders-page .orders-workspace-header__actions { margin-left: auto; gap: 6px; }
+.v2-page .orders-page :is(.orders-workspace-header, .orders-table-heading, .portal-table-toolbar) .btn {
+  min-height: 28px; padding: 4px 8px; font-size: 12px;
+}
+.v2-page .orders-page .orders-view-details { font-size: 12px; margin-bottom: 4px; }
+.v2-page .orders-page .orders-view-details > summary { width: fit-content; cursor: pointer; }
+.v2-page .orders-page .orders-table-heading { position: static; padding: 3px 6px; min-height: 0; }
+.v2-page .orders-page .orders-table-heading__actions { width: 100%; gap: 4px; }
+.v2-page .orders-page .orders-table-heading__count { margin-right: auto; }
+.v2-page .orders-ledger .portal-table-toolbar { gap: 4px; padding: 3px 6px; min-height: 0; }
+.v2-page .orders-ledger .portal-table-toolbar__title,
+.v2-page .orders-ledger .portal-table-context:not(:has([role="status"])) { display: none; }
+.v2-page .orders-ledger .portal-table-search { height: 28px; min-height: 28px; }
+.v2-page .orders-ledger .workspace-table-panel:not([data-table-fullscreen]) .data-table-scroll {
+  max-height: max(280px, calc(100dvh - 190px));
+}
+.v2-page .orders-ledger .workspace-table-panel--compact .data-table tbody td { padding: 3px 7px !important; }
+.v2-page .orders-ledger .workspace-table-panel--compact .data-table thead th { padding-block: 4px !important; }
+.v2-page .orders-ledger .order-column-filter-group { display: flex; min-width: 0; align-items: center; gap: 3px; }
+.v2-page .orders-ledger .order-column-filter-group .portal-select { flex: 1; min-width: 0; }
+.v2-page .orders-ledger :is(.order-column-filter, .order-column-filter-operator) {
+  min-height: 26px; min-width: 0; height: 26px; font-size: 11px;
+}
+.v2-page .orders-ledger .order-column-filter-operator { width: 45px; flex: none; padding: 0 2px; }
+.v2-page .orders-ledger .order-column-filter { flex: 1; width: 100%; }
+.v2-page .orders-ledger .order-time-cell,
+.v2-page .orders-ledger .workspace-table-panel--compact .order-cell > div {
+  display: flex; flex-flow: row wrap; align-items: baseline; gap: 0 6px;
+}
+.v2-page .orders-ledger .order-time-cell time { font-weight: 650; font-variant-numeric: tabular-nums; }
+.v2-page .orders-ledger .order-time-cell span { white-space: nowrap; }
+.orders-page-filter-status { margin: 4px 0; color: var(--orders-muted); font-size: 12px; }
+
+@media (max-width: 700px) {
+  .v2-page .orders-page .orders-workspace-header__actions { margin-left: 0; }
+}

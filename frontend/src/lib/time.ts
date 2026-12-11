@@ -74,3 +74,15 @@ export function todayUtcRange(): { fromUtc: string; toUtc: string } {
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   return { fromUtc: start.toISOString(), toUtc: end.toISOString() };
 }
+
+/** Elapsed time in the table, using the same timestamp interpretation as its clock. */
+export function formatElapsedTime(timestamp: string, now: number): string {
+  const seconds = Math.floor((now - timestampMilliseconds(timestamp)) / 1000);
+  if (!Number.isFinite(seconds)) return '';
+  if (seconds < -5) return 'Upcoming';
+  if (seconds < 5) return 'Just now';
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+}
