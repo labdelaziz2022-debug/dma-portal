@@ -118,6 +118,10 @@ test('V2 Orders keeps production filters visible and sends broker filters throug
  await expect(page.getByRole('region',{name:'DMA orders'})).toBeVisible();
  await expect(page.locator('.order-time-cell time').first()).toHaveAttribute('datetime',order.orderTime);
  await expect(page.locator('.order-time-cell').first()).toContainText('2m ago');
+ const orderHeaders=page.getByRole('region',{name:'DMA orders'}).locator('thead > tr');
+ await expect(orderHeaders).toHaveCount(2);
+ await expect(orderHeaders.first().getByRole('button',{name:'Choose Order values',exact:true})).toBeVisible();
+ await expect(orderHeaders.last().locator('[data-column-key=orderId]')).toBeVisible();
  await page.getByRole('button',{name:'Choose Order values',exact:true}).click();
  const orderLookup=page.getByRole('group',{name:'Order column filter'});
  const lookupSearch=orderLookup.getByRole('searchbox');

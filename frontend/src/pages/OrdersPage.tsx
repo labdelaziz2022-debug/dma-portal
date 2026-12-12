@@ -1247,6 +1247,7 @@ export function OrdersPage() {
             rows={visibleRows}
             defaultDensity="compact"
             defaultFiltersVisible
+            filtersAboveHeaders
             getRowId={(row) => String(row.orderId)}
             onRowClick={(row) => {
               const rowId = String(row.orderId);

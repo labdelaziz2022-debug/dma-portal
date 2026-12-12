@@ -4282,7 +4282,7 @@ kbd {
 }
 
 .orders-page .data-table thead .data-table__filter-row th {
-  top: 34px;
+  top: auto;
   padding: 0 6px 8px;
   border-bottom: 1px solid #bcd5c7;
   background: #eaf4ef;

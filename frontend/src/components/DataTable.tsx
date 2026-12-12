@@ -39,6 +39,7 @@ interface DataTableProps<T> {
   onExportAll?: (columnKeys:string[])=>void|Promise<void>;
   embedded?: boolean;
   defaultFiltersVisible?:boolean;
+  filtersAboveHeaders?: boolean;
   defaultDensity?:'compact'|'standard'|'comfortable';
   rowClassName?: (row:T)=>string|undefined;
 }
@@ -65,6 +66,7 @@ export function DataTable<T>({
   onExportAll,
   embedded=false,
   defaultFiltersVisible=false,
+  filtersAboveHeaders=false,
   defaultDensity='comfortable',
   rowClassName,
 }: DataTableProps<T>) {
@@ -238,6 +240,20 @@ export function DataTable<T>({
     }
   }
 
+  const filterRow = hasColumnFilters && (
+    <tr className="data-table__filter-row" hidden={!filtersVisible}>
+      {selectable && <th className="data-table__select-col" scope="col" />}
+      {visibleColumns.map((col,columnIndex) => (
+        <th
+          key={col.key}
+          className={[col.align === "right" ? "data-table__th--right" : "",pinClass(col,columnIndex)].filter(Boolean).join(" ")}
+        >
+          {col.filter}
+        </th>
+      ))}
+    </tr>
+  );
+
   return (
     <div ref={panelRef} onClickCapture={event=>{
       // Editors and confirmations belong to the surrounding screen. Leave the
@@ -270,6 +286,7 @@ export function DataTable<T>({
         {caption && <caption className="sr-only">{caption}</caption>}
         <colgroup>{selectable&&<col style={{width:44}}/>}{visibleColumns.map(column=><col key={column.key} style={{width:widths[column.key]??Math.max(120,Math.min(280,column.label.length*8+44))}}/>)}</colgroup>
         <thead>
+          {filtersAboveHeaders && filterRow}
           <tr>
             {selectable && (
               <th className="data-table__select-col" scope="col">
@@ -317,19 +334,7 @@ export function DataTable<T>({
               </th>
             ))}
           </tr>
-          {hasColumnFilters && (
-            <tr className="data-table__filter-row" hidden={!filtersVisible}>
-              {selectable && <th className="data-table__select-col" scope="col" />}
-              {visibleColumns.map((col,columnIndex) => (
-                <th
-                  key={col.key}
-                  className={[col.align === "right" ? "data-table__th--right" : "",pinClass(col,columnIndex)].filter(Boolean).join(" ")}
-                >
-                  {col.filter}
-                </th>
-              ))}
-            </tr>
-          )}
+          {!filtersAboveHeaders && filterRow}
         </thead>
         <tbody>
           {searchedRows.length===0&&<tr><td colSpan={visibleColumns.length+(selectable?1:0)}><div className="portal-table-empty" role="status"><strong>No matching rows</strong><span>Adjust the search or clear a filter. Your controls remain available above.</span></div></td></tr>}
