@@ -82,7 +82,9 @@ test('B2BBrokerCode filters reach Today and Historical DMA Orders queries',async
  expect(filterBox).not.toBeNull();expect(tableBox).not.toBeNull();
  expect(tableBox!.height).toBeGreaterThan(filterBox!.height);
 
- await ensureOrdersFiltersOpen(page);
+ const brokerLookup=page.getByRole('button',{name:'Choose B2B broker values'});
+ await brokerLookup.click();
+ await page.getByRole('group',{name:'B2B broker column filter'}).getByText('Search all orders',{exact:true}).click();
  const brokerFilter=page.getByLabel('Filter by B2B broker',{exact:true});
  await brokerFilter.fill('UX-908A4E7C');
  const todayRequest=page.waitForRequest(request=>{
@@ -90,13 +92,16 @@ test('B2BBrokerCode filters reach Today and Historical DMA Orders queries',async
   return url.pathname==='/api/screens/orders'&&url.searchParams.get('source')==='today'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C';
  });
  await todayRequest;
+ await page.getByRole('button',{name:'Done',exact:true}).click();
 
  const historicalRequest=page.waitForRequest(request=>{
   const url=new URL(request.url());
   return url.pathname==='/api/screens/orders'&&url.searchParams.get('source')==='historical'&&url.searchParams.get('b2bBrokerSearch')==='UX-908A4E7C'&&Boolean(url.searchParams.get('fromUtc'))&&Boolean(url.searchParams.get('toUtc'));
  });
  await page.getByRole('tab',{name:/Historical/}).click();
- await ensureOrdersFiltersOpen(page);
+ await brokerLookup.click();
+ const brokerPanel=page.getByRole('group',{name:'B2B broker column filter'});
+ if(!await brokerFilter.isVisible())await brokerPanel.getByText('Search all orders',{exact:true}).click();
  await brokerFilter.fill('UX-908A4E7C');
  await historicalRequest;
 });
@@ -105,19 +110,33 @@ test('V2 Orders keeps production filters visible and sends broker filters throug
  test.skip(testInfo.project.name!=='chromium','The V2 workflow needs one desktop contract run.');
  await mockOrdersWorkspace(page);
  const order={orderId:'101',marketId:1,securityId:1001,orderType:'Buy',hubName:'DMA',b2bBroker:'TEST-BROKER',localBrokerCode:'LOCAL',account:'MASKED',clientName:'',market:'EGX',stock:'TEST',quantity:100,price:10,executedQuantity:25,executionCount:1,orderStatus:'Partial',fixStatus:'Sent',orderExpiryTerm:'Day',expiryDate:null,executionTerm:'Regular',ib:'',orderTime:new Date(Date.now()-120_000).toISOString(),bloombergCode:'TEST EY',reutersId:null,sedol:null,isin:'EG0001',exchangeSymbol:'TEST',rejectReason:null};
- await page.route(/\/api\/screens\/orders\?/,route=>route.fulfill({json:{...envelope,data:[order],totalCount:1}}));
+ await page.route(/\/api\/screens\/orders\?/,route=>route.fulfill({json:{...envelope,data:[order,{...order,orderId:'202'},{...order,orderId:'303'}],totalCount:3}}));
  await page.goto('/orders');
  await expect(page.locator('[data-ui="v2"].v2-shell')).toBeVisible();
  await expect(page.getByRole('heading',{name:'DMA Orders'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Advanced filters',exact:true})).toHaveAttribute('aria-expanded','false');
  await expect(page.getByRole('region',{name:'DMA orders'})).toBeVisible();
- await expect(page.locator('.order-time-cell time')).toHaveAttribute('datetime',order.orderTime);
- await expect(page.locator('.order-time-cell')).toContainText('2m ago');
+ await expect(page.locator('.order-time-cell time').first()).toHaveAttribute('datetime',order.orderTime);
+ await expect(page.locator('.order-time-cell').first()).toContainText('2m ago');
+ await page.getByRole('button',{name:'Choose Order values',exact:true}).click();
+ const orderLookup=page.getByRole('group',{name:'Order column filter'});
+ const lookupSearch=orderLookup.getByRole('searchbox');
+ await lookupSearch.fill('101');
+ await orderLookup.getByRole('checkbox',{name:'101',exact:true}).check();
+ await lookupSearch.fill('202');
+ await orderLookup.getByRole('checkbox',{name:'202',exact:true}).check();
+ await expect(page.locator('.orders-page-filter-status')).toContainText('2 of 3');
+ await lookupSearch.clear();
+ await expect(orderLookup.getByRole('checkbox',{name:'101',exact:true})).toBeChecked();
+ await orderLookup.getByRole('button',{name:'Done'}).click();
+
 
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
  expect(overflow).toBeLessThanOrEqual(1);
 
- await ensureOrdersFiltersOpen(page);
+ const brokerLookup=page.getByRole('button',{name:'Choose B2B broker values'});
+ await brokerLookup.click();
+ await page.getByRole('group',{name:'B2B broker column filter'}).getByText('Search all orders',{exact:true}).click();
  await page.getByLabel('Filter by B2B broker',{exact:true}).fill('UX-908A4E7C');
  const request=page.waitForRequest(candidate=>{
   const url=new URL(candidate.url());
@@ -126,10 +145,13 @@ test('V2 Orders keeps production filters visible and sends broker filters throug
  await request;
  const columnFilter=page.getByLabel('Filter by B2B broker',{exact:true});
  await expect(columnFilter).toHaveValue('UX-908A4E7C');
- await page.getByRole('button',{name:'Reset advanced filters'}).click();
+ await page.getByRole('button',{name:'Done',exact:true}).click();
+ await ensureOrdersFiltersOpen(page);
+ await page.getByRole('form',{name:'Advanced filters'}).getByRole('button',{name:'Reset advanced filters'}).click();
  await expect(columnFilter).toHaveValue('UX-908A4E7C');
  await page.getByRole('button',{name:'Advanced filters',exact:true}).click();
- await expect(columnFilter).toBeVisible();
+ await expect(brokerLookup).toBeVisible();
+ await expect(page.getByText('Active view',{exact:true})).toBeVisible();
  await ensureOrdersFiltersOpen(page);
  const advancedSearch=page.getByLabel('Global order search',{exact:true});
  await advancedSearch.fill('COMI');

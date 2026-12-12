@@ -25,6 +25,7 @@ import { STALE_TIME } from "../lib/useScreenQuery";
 import { filtersToSearchParams } from "../lib/filterUrl";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
+import { OrderColumnLookup } from "../components/OrderColumnLookup";
 import { DataTable, type ColumnDef } from "../components/DataTable";
 import { Badge, toneForStatus } from "../components/Badge";
 import { formatDecimal, formatNumber, downloadCsv } from "../lib/format";
@@ -578,7 +579,7 @@ export function OrdersPage() {
   const [archiveDateMode, setArchiveDateMode] = useState<"exact" | "range">(initialFilters.toUtc === new Date(Date.parse(initialFilters.fromUtc.slice(0,10) + "T00:00:00.000Z") + 86400000).toISOString() && initialFilters.fromUtc.endsWith("T00:00:00.000Z") ? "exact" : "range");
   const [dateError, setDateError] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [pageColumnFilters, setPageColumnFilters] = useState({ adviserName: '', isin: '', exchangeSymbol: '' });
+  const [pageColumnFilters, setPageColumnFilters] = useState<Record<string, string[]>>({});
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -703,12 +704,6 @@ export function OrdersPage() {
   }, [refreshFromDatabase]);
 
   const rows = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
-  const pageFiltersActive = Object.values(pageColumnFilters).some(value => value.trim());
-  const visibleRows = useMemo(() => {
-    const filters = Object.entries(pageColumnFilters).map(([key, value]) =>
-      [key as keyof typeof pageColumnFilters, value.trim().toLowerCase()] as const);
-    return rows.filter(row => filters.every(([key, value]) => (row[key] ?? '').toLowerCase().includes(value)));
-  }, [rows, pageColumnFilters]);
   const lastPage = listQuery.data;
   const totalCount = lastPage?.totalCount ?? rows.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / 100));
@@ -829,7 +824,7 @@ export function OrdersPage() {
         key: "market",
         label: "Market",
         filter: (
-          <OrderColumnFilter label="Market" mode={draft.marketMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, marketMode: mode as OrderSelectFilterMode }))}><PortalSelect
+          <OrderColumnFilter label="Market" mode={draft.marketMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, marketMode: mode as OrderSelectFilterMode }))}><select
             className="order-column-filter"
             aria-label="Filter by market"
             value={draft.marketId}
@@ -837,7 +832,7 @@ export function OrdersPage() {
           >
             <option value="">All</option>
             {scope?.markets.map((market) => <option key={market.marketId} value={market.marketId}>{market.code}</option>)}
-          </PortalSelect></OrderColumnFilter>
+          </select></OrderColumnFilter>
         ),
         render: (row) => <span className="order-market-chip">{row.market}</span>,
         sortAccessor: (row) => row.market,
@@ -846,7 +841,7 @@ export function OrdersPage() {
         key: "side",
         label: "Side",
         filter: (
-          <OrderColumnFilter label="Order side" mode={draft.orderSideMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, orderSideMode: mode as OrderSelectFilterMode }))}><PortalSelect
+          <OrderColumnFilter label="Order side" mode={draft.orderSideMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, orderSideMode: mode as OrderSelectFilterMode }))}><select
             className="order-column-filter"
             aria-label="Filter by order side"
             value={draft.orderSideId}
@@ -854,7 +849,7 @@ export function OrdersPage() {
           >
             <option value="">All</option>
             {scope?.sides.map((side) => <option key={side.orderSideId} value={side.orderSideId}>{side.name}</option>)}
-          </PortalSelect></OrderColumnFilter>
+          </select></OrderColumnFilter>
         ),
         render: (row) => <span className={`order-side order-side--${row.orderType.toLowerCase()}`}>{row.orderType}</span>,
         sortAccessor: (row) => row.orderType,
@@ -973,7 +968,7 @@ export function OrdersPage() {
         key: "status",
         label: "Order status",
         filter: (
-          <OrderColumnFilter label="Order status" mode={draft.statusMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, statusMode: mode as OrderSelectFilterMode }))}><PortalSelect
+          <OrderColumnFilter label="Order status" mode={draft.statusMode} options={SELECT_FILTER_OPTIONS} onModeChange={(mode) => setDraft((current) => ({ ...current, statusMode: mode as OrderSelectFilterMode }))}><select
             className="order-column-filter"
             aria-label="Filter by order status"
             value={draft.status}
@@ -981,7 +976,7 @@ export function OrdersPage() {
           >
             <option value="">All</option>
             {scope?.statuses.map((status) => <option key={status.orderStatusId} value={status.name}>{status.name}</option>)}
-          </PortalSelect></OrderColumnFilter>
+          </select></OrderColumnFilter>
         ),
         render: (row) => (
           <div className="order-status-cell">
@@ -1002,17 +997,33 @@ export function OrdersPage() {
     ...PRIMARY_ORDER_COLUMNS,
     ...columns.map(column => column.key).filter(key => !PRIMARY_ORDER_COLUMNS.includes(key)),
   ], columnUser?.id, 'orders');
+  function lookupValue(column: ColumnDef<OrderRow>, row: OrderRow) {
+    const value = column.key === 'orderId' ? row.orderId : column.key === 'orderTime'
+      ? formatCairoDateTime(row.orderTime) : column.sortAccessor?.(row);
+    return String(value ?? '').trim() || '—';
+  }
+
+  const pageFiltersActive = Object.keys(pageColumnFilters).length > 0;
+  const visibleRows = rows.filter(row => columns.every(column =>
+    !pageColumnFilters[column.key] || pageColumnFilters[column.key].includes(lookupValue(column, row))));
   const arrangedColumns = orderColumnView.visible.flatMap<ColumnDef<OrderRow>>(setting => {
     const column = columns.find(item => item.key === setting.key);
     if (!column) return [];
     const label = setting.label === setting.key ? column.label : setting.label;
-    if (column.key === 'adviserName' || column.key === 'isin' || column.key === 'exchangeSymbol') {
-      const key = column.key;
-      return [{ ...column, label, filter: <input className="order-column-filter" aria-label={`Filter loaded orders by ${label}`}
-        title="Filters the loaded page" placeholder={label} value={pageColumnFilters[key]}
-        onChange={event => setPageColumnFilters(current => ({ ...current, [key]: event.target.value }))} /> }];
-    }
-    return [{ ...column, label }];
+    const values = pageColumnFilters[column.key] ?? [];
+    const options = [...new Set([...values, ...rows.map(row => lookupValue(column, row))])]
+      .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+    return [{ ...column, label, filter: (
+      <OrderColumnLookup label={label} options={options} values={values} onChange={next => {
+        setSelectedOrderIds(new Set());
+        setPageColumnFilters(current => {
+          const updated = { ...current };
+          if (next.length) updated[column.key] = next;
+          else delete updated[column.key];
+          return updated;
+        });
+      }}>{column.filter}</OrderColumnLookup>
+    ) }];
   });
 
   function applyFilters() {
@@ -1049,7 +1060,7 @@ export function OrdersPage() {
   }
 
   function clearTableFilters() {
-    setPageColumnFilters({ adviserName: '', isin: '', exchangeSymbol: '' });
+    setPageColumnFilters({});
     const clean = tableFilters(defaultFilters());
     setDraft((current) => ({ ...current, ...clean }));
     setApplied((current) => ({ ...current, ...clean }));
@@ -1163,9 +1174,6 @@ export function OrdersPage() {
       {exportError && <ErrorBanner message={exportError} />}
       {[...exportWarnings, ...(lastPage?.warnings ?? [])].map((warning) => <p className="warnings-note" key={warning}>{warning}</p>)}
 
-      <details className="orders-view-details">
-      <summary>Order summary &amp; active filters</summary>
-      <DataFreshness screenTitle="DMA Orders" updatedAtUtc={lastPage?.lastUpdatedUtc} fetching={listQuery.isFetching||isManualRefreshing} error={listQuery.isError||!!refreshError}/>
       <div className="orders-active-scope">
         <span className="orders-active-scope__label">Active view</span>
         {lastPage?.appliedScope.dataSource === "sqlserver" && (
@@ -1177,9 +1185,14 @@ export function OrdersPage() {
         {applied.search && <button type="button" onClick={()=>clearActiveFilter('search')} title="Remove global search filter">Search: {applied.search}<b aria-hidden="true">×</b></button>}
         {activeScope.map((filter) => <button type="button" key={filter.key} onClick={()=>clearActiveFilter(filter.key)} title={`Remove ${filter.label} filter`}>{filter.label}<b aria-hidden="true">×</b></button>)}
         {(applied.search||activeScope.length>0)&&<button type="button" className="orders-active-scope__clear" onClick={resetFilters}>Reset advanced filters</button>}
-        {!applied.search && activeScope.length === 0 && <span>All entitled order flow</span>}
+        {Object.entries(pageColumnFilters).map(([key, values]) =>
+          <span key={key}>{columns.find(column => column.key === key)?.label}: {values.length} selected</span>)}
+        {!applied.search && activeScope.length === 0 && !pageFiltersActive && <span>All entitled order flow</span>}
       </div>
 
+      <details className="orders-view-details">
+      <summary>Order summary</summary>
+      <DataFreshness screenTitle="DMA Orders" updatedAtUtc={lastPage?.lastUpdatedUtc} fetching={listQuery.isFetching||isManualRefreshing} error={listQuery.isError||!!refreshError}/>
       <section className="orders-summary" aria-label="All filtered orders summary">
         <article className="orders-summary__card orders-summary__card--primary">
           <span className="orders-summary__icon">↗</span>
@@ -1201,7 +1214,7 @@ export function OrdersPage() {
       </details>
 
       <div className="orders-table-heading">
-        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={!pageFiltersActive&&tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details><button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={visibleRows.length === 0 || !exportColumns.length}>Export page</button><button type="button" className="btn btn--primary" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length}>{isExporting ? "Exporting…" : "Export all"}</button></div>
+        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={!pageFiltersActive&&tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details><button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={visibleRows.length === 0 || !exportColumns.length}>Export page</button><button type="button" className="btn btn--primary" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length}>{isExporting ? "Exporting…" : pageFiltersActive ? "Export all server matches" : "Export all"}</button></div>
       </div>
 
       {applied.source === "today" && selectedOrderIds.size > 0 && <div className="orders-bulk-actions" role="region" aria-label="Selected order actions">
@@ -1221,7 +1234,7 @@ export function OrdersPage() {
       )}
       {listQuery.isPending && <LoadingSkeleton rows={10} />}
       {pageFiltersActive && <p className="orders-page-filter-status" role="status">{visibleRows.length} of {rows.length} loaded orders match the current-page filters.</p>}
-      <div className="orders-ledger" onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".data-table__filter-row")){event.preventDefault();applyFilters();}}}>
+      <div className="orders-ledger" onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".orders-column-lookup__server input")){event.preventDefault();applyFilters();}}}>
       {(
         <>
           <DataTable
