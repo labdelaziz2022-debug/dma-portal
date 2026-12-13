@@ -1,3 +1,4 @@
+import {useAccountCodeBatches} from '../lib/accountCodeBatches';
 import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import { DataFreshness } from "../components/DataFreshness";
@@ -52,10 +53,21 @@ export function AccountCodesPage() {
  }, [linkedClientId]);
  const referenceQuery = useQuery({ queryKey: queryKeys.accountCodesReference(), queryFn: ({signal}) => fetchAccountCodesReference(signal) });
  const reference = referenceQuery.data?.data[0];
- const request = submitted ? { ...submitted, page } : null;
+ const bulkRequest = submitted?.searchKind === 'codes' ? submitted : null;
+ const batch = useAccountCodeBatches(bulkRequest);
+ const [showFailed, setShowFailed] = useState(false);
+ const request = submitted?.searchKind === 'client' ? { ...submitted, page } : null;
  const resultQuery = useQuery({ queryKey: queryKeys.accountCodes(request ?? {}), queryFn: ({signal}) => searchAccountCodes(request!, signal), enabled: !!request, placeholderData: keepPreviousData });
- const rows = resultQuery.data?.data ?? [];
- const totalPages = Math.max(1, Math.ceil((resultQuery.data?.totalCount ?? 0) / PAGE_SIZE));
+ const filteredBatchRows = batch.rows.filter(row => {
+  const match = status === 'all' || (status === 'missing' ? row.matchStatus === 'Missing' :
+    status === 'multiple' ? row.matchStatus === 'Duplicate slot' : row.matchStatus !== 'Missing');
+  const needle = resultSearch.trim().toLowerCase();
+  return match && (!needle || [row.requestedValue,row.accountCodeValue,row.clientId,row.clientName,row.market,row.accountCodeType]
+    .some(value => value?.toLowerCase().includes(needle)));
+ });
+ const rows = bulkRequest ? (showFailed ? [] : filteredBatchRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)) : resultQuery.data?.data ?? [];
+ const totalCount = bulkRequest ? filteredBatchRows.length : resultQuery.data?.totalCount ?? 0;
+ const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
  const [coverageClient, setCoverageClient] = useState('');
  const [coverageMarket, setCoverageMarket] = useState('');
  const [coveragePage, setCoveragePage] = useState(1);
@@ -132,7 +144,14 @@ export function AccountCodesPage() {
 
 
  return <div className="codes-page">
-  <header className="codes-workspace-header"><h1>Clients &amp; Account Codes</h1><div><DataFreshness updatedAtUtc={(tab==='coverage'?coverageQuery.data:resultQuery.data)?.lastUpdatedUtc} fetching={tab==='coverage'?coverageQuery.isFetching:resultQuery.isFetching} error={tab==='coverage'?coverageQuery.isError:resultQuery.isError}/><button type="button" className="btn btn--secondary" disabled={tab==='coverage' ? coverageQuery.isFetching : !submitted || resultQuery.isFetching} onClick={()=>void (tab==='coverage' ? coverageQuery.refetch() : resultQuery.refetch())}>{(tab==='coverage' ? coverageQuery.isFetching : resultQuery.isFetching) ? 'Refreshing…' : '↻ Refresh'}</button></div></header>
+  <header className="codes-workspace-header"><h1>Clients &amp; Account Codes</h1><div>
+    <DataFreshness updatedAtUtc={(tab==='coverage'?coverageQuery.data:resultQuery.data)?.lastUpdatedUtc} fetching={tab==='coverage'?coverageQuery.isFetching:bulkRequest?batch.busy:resultQuery.isFetching} error={tab==='coverage'?coverageQuery.isError:bulkRequest?batch.failed.length>0:resultQuery.isError}/>
+    <button type="button" className="btn btn--secondary"
+      disabled={tab==='coverage'?coverageQuery.isFetching:bulkRequest?batch.busy:!submitted||resultQuery.isFetching}
+      onClick={()=>{if(tab==='coverage')void coverageQuery.refetch();else if(bulkRequest)batch.refresh();else void resultQuery.refetch();}}>
+      {(tab==='coverage'?coverageQuery.isFetching:bulkRequest?batch.busy:resultQuery.isFetching)?'Refreshing…':'↻ Refresh'}
+    </button>
+  </div></header>
   <div className="codes-workspace-tabs" aria-label="Account workspace views"><button type="button" aria-pressed={tab==='reconcile'&&searchKind==='codes'} className={tab==='reconcile'&&searchKind==='codes'?'is-active':''} onClick={()=>{setTab('reconcile');setSearchKind('codes');}}>Code search<small>Codes → Client IDs</small></button><button type="button" aria-pressed={tab==='reconcile'&&searchKind==='client'} className={tab==='reconcile'&&searchKind==='client'?'is-active':''} onClick={()=>{setTab('reconcile');setSearchKind('client');}}>Client search<small>Client ID → All codes</small></button><button type="button" aria-pressed={tab==='coverage'} className={tab==='coverage'?'is-active':''} onClick={()=>setTab('coverage')}>Coverage<small>Review duplicate code slots</small></button></div>
   {actionError && <ErrorBanner message={actionError} />}
   {exportWarnings.map((warning,index)=><p key={index}>{warning}</p>)}
@@ -147,14 +166,24 @@ export function AccountCodesPage() {
      <label className="field"><span className="field__label">Matching</span><PortalSelect value={matchMode} onChange={e=>setMatchMode(e.target.value as AccountCodeMatchMode)}><option value="exact">Exact</option><option value="contains">Contains</option><option value="starts-with">Starts with</option><option value="ends-with">Ends with</option></PortalSelect></label>
      <label className="field"><span className="field__label">Market</span><PortalSelect value={market} onChange={e=>setMarket(e.target.value)}><option value="all">All markets</option><option value="unscoped">Unscoped</option>{reference?.markets.map(item=><option key={item.id} value={item.id}>{item.code}</option>)}</PortalSelect></label>
      <label className="field"><span className="field__label">Code type</span><PortalSelect value={accountCodeTypeId} onChange={e=>setAccountCodeTypeId(e.target.value)}><option value="">All types</option>{reference?.accountCodeTypes.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</PortalSelect></label>
-     <label className="field"><span className="field__label">Match status</span><PortalSelect value={status} onChange={e=>setStatus(e.target.value as AccountCodeResultStatus)}><option value="all">All</option><option value="found">Found</option><option value="missing">Missing</option><option value="multiple">Duplicate slot</option></PortalSelect></label>
+     <label className="field"><span className="field__label">Match status</span><PortalSelect value={status} onChange={e=>setStatus(e.target.value as AccountCodeResultStatus)}><option value="all">All</option><option value="found">Found</option><option value="missing">Not Found</option><option value="multiple">Duplicate slot</option></PortalSelect></label>
      <label className="field"><span className="field__label">Result contains</span><input value={resultSearch} onChange={e=>setResultSearch(e.target.value)} /></label>
     </div>
     </div>
     <div className="portal-action-row"><span className="instant-search-hint">Updates as you type</span>{searchKind==='codes' && <><input type="file" hidden ref={fileInputRef} accept=".csv,.xlsx" onChange={e=>void readUpload(e)} /><button type="button" className="btn btn--secondary" disabled={isReadingFile} onClick={()=>fileInputRef.current?.click()}>Upload CSV / Excel</button></>}</div>
    </form>
    {submitted && <ActiveFilterSummary filters={describeActiveFilters({...submitted,matchMode:submitted.matchMode==='exact'?'':submitted.matchMode},{market:'Market',accountCodeTypeId:'Code type',status:'Match status',resultSearch:'Result search',matchMode:'Matching'})} onReset={()=>{setMarket('all');setAccountCodeTypeId('');setStatus('all');setResultSearch('');setMatchMode('exact');setPage(1);setSubmitted({...submitted,market:'all',accountCodeTypeId:undefined,status:'all',resultSearch:'',matchMode:'exact',page:1});}}/>}
-   {submitted && resultQuery.data && <section className="codes-reconciliation-summary" aria-label="Search summary" aria-busy={resultQuery.isFetching}>
+   {bulkRequest && <section aria-label="Account code batch progress">
+    <p role="status">{batch.checked} of {bulkRequest.codes.length} checked · {batch.found} found · {batch.missing} not found{batch.failed.length > 0 ? ` · ${batch.failed.length} failed` : ''}</p>
+    <div className="portal-action-row">
+     {([['all','All'],['found','Found'],['missing','Not Found'],['failed','Failed']] as const).map(([value,label])=>
+      <button key={value} type="button" className="btn btn--ghost" aria-pressed={value==='failed'?showFailed:!showFailed&&status===value}
+       onClick={()=>{setShowFailed(value==='failed');if(value!=='failed')setStatus(value);setPage(1);}}>{label}</button>)}
+     {!!batch.failed.length&&<button type="button" className="btn btn--secondary" disabled={batch.busy} onClick={batch.retryFailed}>Retry failed batches</button>}
+    </div>
+    {showFailed&&<ul>{batch.failed.map((code,index)=><li key={`${index}:${code}`}>{code}</li>)}</ul>}
+   </section>}
+   {!bulkRequest && submitted && resultQuery.data && <section className="codes-reconciliation-summary" aria-label="Search summary" aria-busy={resultQuery.isFetching}>
     <article><strong>{resultQuery.data.summary.inputCount.toLocaleString()}</strong><span>{submitted.searchKind==='client'?'requested clients':'requested codes'}</span></article>
     <article className="is-good"><strong>{resultQuery.data.summary.foundInputCount.toLocaleString()}</strong><span>found</span></article>
     <article className="is-bad"><strong>{resultQuery.data.summary.missingInputCount.toLocaleString()}</strong><span>missing</span></article>
@@ -163,8 +192,8 @@ export function AccountCodesPage() {
    {!submitted && <EmptyState message={searchKind==='codes'?'Enter account codes above, then select Search.':'Enter a Client ID above, then select Search.'} />}
    {resultQuery.isError && <ErrorBanner message={resultQuery.error.message} />}
    {resultQuery.isFetching && <LoadingSkeleton rows={4} />}
-   {submitted && !resultQuery.isFetching && !rows.length && <EmptyState message="No codes matched this search." />}
-   {!!rows.length && <section className="codes-results-panel"><div className="portal-action-row codes-results-actions"><h2>Reconciliation results <small>{resultQuery.data?.totalCount} result rows</small></h2><button type="button" className="btn btn--secondary" disabled={isExporting} onClick={()=>void runExport()}>Export results</button><button type="button" className="btn btn--ghost" onClick={()=>void runExport(true)}>Export missing</button><button type="button" className="btn btn--ghost" onClick={()=>void copyMissing()}>Copy missing</button>{uploaded && <button type="button" className="btn btn--secondary" disabled={isEnriching} onClick={()=>void runEnrichedExport()}>Enriched Excel</button>}</div><DataTable columns={columns} rows={rows} getRowId={row=>row.rowId} caption="Account codes" /><nav className="codes-pagination"><button type="button" disabled={page<=1||resultQuery.isFetching} onClick={()=>setPage(page-1)}>Previous</button><span>Page {page} of {totalPages}</span><button type="button" disabled={page>=totalPages||resultQuery.isFetching} onClick={()=>setPage(page+1)}>Next</button></nav></section>}
+   {submitted && !showFailed && !batch.busy && !resultQuery.isFetching && !rows.length && <EmptyState message="No codes matched this search." />}
+   {!!rows.length && <section className="codes-results-panel"><div className="portal-action-row codes-results-actions"><h2>Reconciliation results <small>{totalCount} result rows</small></h2><button type="button" className="btn btn--secondary" disabled={isExporting} onClick={()=>void runExport()}>Export results</button><button type="button" className="btn btn--ghost" onClick={()=>void runExport(true)}>Export missing</button><button type="button" className="btn btn--ghost" onClick={()=>void copyMissing()}>Copy missing</button>{uploaded && <button type="button" className="btn btn--secondary" disabled={isEnriching} onClick={()=>void runEnrichedExport()}>Enriched Excel</button>}</div><DataTable columns={columns} rows={rows} getRowId={row=>row.rowId} caption="Account codes" /><nav className="codes-pagination"><button type="button" disabled={page<=1||resultQuery.isFetching} onClick={()=>setPage(page-1)}>Previous</button><span>Page {page} of {totalPages}</span><button type="button" disabled={page>=totalPages||resultQuery.isFetching} onClick={()=>setPage(page+1)}>Next</button></nav></section>}
   </>}
   {tab==='reconcile' && <aside className="codes-coverage-rules"><strong>Coverage rules</strong><p>One MarketCode per client and market. Different CPA values are allowed; identical repeated CPA rows are flagged.</p></aside>}
   {tab==='coverage' && <>

@@ -42,3 +42,16 @@ export function exportOrdersCsv(
 ): Promise<{ csv: string; warnings: string[] }> {
   return apiRequestCsv("/api/screens/orders/export.csv", toApiParams(params), signal);
 }
+
+/** Read every numbered page through the same entitlement-checked endpoint. */
+export async function fetchAllOrderRows(params: OrdersQueryParams, signal?: AbortSignal) {
+  const pageSize = 100;
+  const first = await fetchOrders({ ...params, page: 1, pageSize }, signal);
+  const orders = new Map(first.data.map(row => [row.orderId, row]));
+  const pages = Math.ceil((first.totalCount ?? first.data.length) / pageSize);
+  for (let page = 2; page <= pages; page++) {
+    const response = await fetchOrders({ ...params, page, pageSize }, signal);
+    for (const row of response.data) orders.set(row.orderId, row);
+  }
+  return [...orders.values()];
+}

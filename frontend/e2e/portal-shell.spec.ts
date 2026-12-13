@@ -118,10 +118,22 @@ test('V2 Orders keeps production filters visible and sends broker filters throug
  await expect(page.getByRole('region',{name:'DMA orders'})).toBeVisible();
  await expect(page.locator('.order-time-cell time').first()).toHaveAttribute('datetime',order.orderTime);
  await expect(page.locator('.order-time-cell').first()).toContainText('2m ago');
+ const tableArea=page.locator('.orders-ledger');
+ const exportOptions=tableArea.locator('.orders-export-menu');
+ await exportOptions.locator('summary').click();
+ await expect(exportOptions.getByRole('button')).toHaveCount(3);
+ await expect(exportOptions.getByRole('button',{name:'Selected Orders (0)'})).toBeDisabled();
+ await exportOptions.locator('summary').click();
+ await tableArea.locator('tbody .data-table__select-col').first().click({position:{x:3,y:3}});
+ await expect(page.getByRole('link',{name:/Force cancel selected/})).toBeVisible();
+ await exportOptions.locator('summary').click();
+ await expect(exportOptions.getByRole('button',{name:'Selected Orders (1)'})).toBeEnabled();
+ await exportOptions.locator('summary').click();
+
  const orderHeaders=page.getByRole('region',{name:'DMA orders'}).locator('thead > tr');
  await expect(orderHeaders).toHaveCount(2);
- await expect(orderHeaders.first().getByRole('button',{name:'Choose Order values',exact:true})).toBeVisible();
- await expect(orderHeaders.last().locator('[data-column-key=orderId]')).toBeVisible();
+ await expect(orderHeaders.last().getByRole('button',{name:'Choose Order values',exact:true})).toBeVisible();
+ await expect(orderHeaders.first().locator('[data-column-key=orderId]')).toBeVisible();
  await page.getByRole('button',{name:'Choose Order values',exact:true}).click();
  const orderLookup=page.getByRole('group',{name:'Order column filter'});
  const lookupSearch=orderLookup.getByRole('searchbox');
@@ -160,7 +172,7 @@ test('V2 Orders keeps production filters visible and sends broker filters throug
  const advancedSearch=page.getByLabel('Global order search',{exact:true});
  await advancedSearch.fill('COMI');
  await expect(page).toHaveURL(/search=COMI/);
- await page.getByRole('button',{name:'Clear table filters'}).click();
+ await page.getByRole('button',{name:'Clear Filters',exact:true}).click();
  await expect(columnFilter).toHaveValue('');
  await expect(advancedSearch).toHaveValue('COMI');
 
@@ -450,4 +462,38 @@ test('Monitoring compact layout is a concise preview and expanded restores every
  await expect(card.locator('tbody tr')).toHaveCount(25);
  await expect(card.locator('thead tr').first().locator('th')).toHaveCount(allColumns);
  await expect(card.getByRole('columnheader',{name:/Tag 50/})).toBeVisible();
+});
+
+test('account code batches retry failures without repeating successful requests', async ({page}, testInfo) => {
+ test.skip(testInfo.project.name!=='chromium','One desktop batch contract run.');
+ await mockOrdersWorkspace(page);
+ const lengths:number[]=[];
+ await page.route('**/api/screens/account-codes/search',async route=>{
+  const {codes}=route.request().postDataJSON() as {codes:string[]};
+  lengths.push(codes.length);
+  if(lengths.length===2)return route.fulfill({status:503,json:{error:'Batch unavailable'}});
+  return route.fulfill({json:{...envelope,summary:{inputCount:codes.length,foundInputCount:0,missingInputCount:codes.length},data:[]}});
+ });
+ await page.goto('/codes');
+ await page.getByRole('textbox',{name:/Account codes/}).fill(Array.from({length:115},(_,index)=>`ACC-${index}`).join('\n'));
+ await expect(page.getByRole('status').filter({hasText:'65 of 115 checked'})).toContainText('50 failed');
+ await page.getByRole('button',{name:'Retry failed batches'}).click();
+ await expect(page.getByRole('status').filter({hasText:'115 of 115 checked'})).toBeVisible();
+ expect(lengths).toEqual([50,50,15,50]);
+});
+
+test('Rejected Orders API combination mute suppresses only matching alerts', async ({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='chromium','One desktop mute contract run.');
+ await mockIncidentWorkspace(page);
+ await page.goto('/monitoring');
+ const card=page.getByRole('article',{name:'Rejected Orders API monitoring card'});
+ await expect(card).toContainText('2 new');
+ await card.getByRole('button',{name:'Mute combination'}).first().click();
+ const mute=page.getByRole('dialog',{name:'Mute rejection combination'});
+ await mute.getByRole('checkbox',{name:/Rejection reason: Latest API rejection/}).check();
+ await mute.getByRole('button',{name:'Save mute'}).click();
+ await expect(card).toContainText('1 new');
+ await card.getByText('Active mutes (1)',{exact:true}).click();
+ await card.getByRole('button',{name:'Unmute',exact:true}).click();
+ await expect(card).toContainText('2 new');
 });

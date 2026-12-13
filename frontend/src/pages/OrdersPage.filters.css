@@ -114,3 +114,6 @@
 .orders-column-lookup fieldset label span { overflow-wrap: anywhere; min-width: 0; }
 .orders-column-lookup__server summary { cursor: pointer; }
 .orders-column-lookup__done { margin-top: 6px; }
+
+.v2-page .orders-page .orders-clear-filters { color: #a12736; }
+.orders-id-button { border: 0; padding: 0; background: none; color: #195e98; cursor: pointer; text-decoration: underline; }

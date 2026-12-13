@@ -1,3 +1,4 @@
+import { brokerReportingDay, cairoReportingDayRange } from '../lib/brokerAnalysisPeriod';
 import {useInstantFilters} from '../lib/useInstantFilters';
 import {orderJourneyPath} from '../lib/orderLifecycle';
 import {PortalSelect} from '../components/PortalSelect';
@@ -9,13 +10,13 @@ import {escapeCsvCell as csvCell} from "../lib/csv";
 import { DataFreshness } from "../components/DataFreshness";
 import { MonitoringColumnEditor, useMonitoringColumns } from "../components/MonitoringViewControls";
 import { useAuth } from "../context/AuthContext";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "./OrdersPage.filters.css";
 import "./OrdersPage.detail.css";
 import { Link, useSearchParams } from "react-router-dom";
 import { isCancelledError, keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  exportOrdersCsv,
+  fetchAllOrderRows,
   fetchOrderExecutions,
   fetchOrders,
   fetchOrdersScope,
@@ -25,7 +26,7 @@ import { STALE_TIME } from "../lib/useScreenQuery";
 import { filtersToSearchParams } from "../lib/filterUrl";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
-import { OrderColumnLookup } from "../components/OrderColumnLookup";
+import { OrderColumnLookup, columnTextMatches, type ColumnTextFilter } from "../components/OrderColumnLookup";
 import { DataTable, type ColumnDef } from "../components/DataTable";
 import { Badge, toneForStatus } from "../components/Badge";
 import { formatDecimal, formatNumber, downloadCsv } from "../lib/format";
@@ -211,10 +212,6 @@ const TABLE_FILTER_KEYS = [
 
 function tableFilters(filters: OrdersFilters): Partial<OrdersFilters> {
   return Object.fromEntries(TABLE_FILTER_KEYS.map((key) => [key, filters[key]])) as Partial<OrdersFilters>;
-}
-
-function tableFiltersMatch(left: OrdersFilters, right: OrdersFilters): boolean {
-  return TABLE_FILTER_KEYS.every((key) => left[key] === right[key]);
 }
 
 function filtersFromSearchParams(params: URLSearchParams): OrdersFilters {
@@ -556,9 +553,20 @@ function OrderDetailsDrawer({order,source,onClose}:{order:OrderRow|undefined;sou
  return <dialog ref={dialog} className="portal-order-drawer portal-order-workspace" aria-label={order?`Full-screen details for order ${order.orderId}`:'Order details'} onCancel={onClose} onClose={onClose}><div className="portal-order-drawer__toolbar"><div><span>DMA ORDER WORKSPACE</span><strong>{order?`Order #${order.orderId}`:'Order details'}</strong><small>Complete order details, executions and FIX message journey</small></div><div><kbd>Esc</kbd><button type="button" className="btn btn--secondary" onClick={onClose} aria-label="Close full-screen order details">Close details</button></div></div>{order&&<OrderExecutionPanel order={order} source={source}/>}</dialog>;
 }
 
+const OrderClock = createContext(0);
+function OrderAge({ timestamp }: { timestamp: string }) {
+  return <span>{formatElapsedTime(timestamp, useContext(OrderClock))}</span>;
+}
+function lookupValue(column: ColumnDef<OrderRow>, row: OrderRow) {
+  const value = column.key === 'orderId' ? row.orderId : column.key === 'orderTime'
+    ? formatCairoDateTime(row.orderTime) : column.sortAccessor?.(row);
+  return String(value ?? '').trim() || '—';
+}
+
 export function OrdersPage() {
   const queryClient = useQueryClient();
   const { user: columnUser } = useAuth();
+  const orderViewerKey = JSON.stringify([columnUser?.id,columnUser?.role,columnUser?.desks,columnUser?.canRevealNin]);
   const [searchParams,setSearchParams] = useSearchParams();
   const filterStorageKey=`efg-et:orders:${columnUser?.id??'anonymous'}:filters`;
   const initialFilters = useMemo(() => {const fromUrl=filtersFromSearchParams(searchParams);if(searchParams.toString())return fromUrl;try{const saved=JSON.parse(sessionStorage.getItem(filterStorageKey)??'null') as OrdersFilters|null;return saved&&typeof saved==='object'?{...fromUrl,...saved}:fromUrl;}catch{return fromUrl;}}, [searchParams,filterStorageKey]);
@@ -580,6 +588,10 @@ export function OrdersPage() {
   const [dateError, setDateError] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [pageColumnFilters, setPageColumnFilters] = useState<Record<string, string[]>>({});
+  const [textFilters, setTextFilters] = useState<Record<string, ColumnTextFilter>>({});
+  const [lookupsOpened, setLookupsOpened] = useState(false);
+  const selectedRows = useRef(new Map<string, OrderRow>());
+  const exportController = useRef<AbortController | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -587,14 +599,17 @@ export function OrdersPage() {
   }, []);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(()=>new Set());
+  useEffect(() => {
+    setSelectedOrderIds(new Set());
+    selectedRows.current.clear();
+    return () => exportController.current?.abort();
+  }, [orderViewerKey]);
   useInstantFilters(draft,value=>{
     if(JSON.stringify(value)===JSON.stringify(applied))return;
     if(!validOrderPeriod(value.fromUtc,value.toUtc,value.source)){setDateError('Choose a valid date period.');return;}
     setDateError('');setApplied(value);setPage(1);setExpandedRowId(null);setSelectedOrderIds(new Set());
   });
   const [exportError, setExportError] = useState<string | null>(null);
-  const [exportWarnings, setExportWarnings] = useState<string[]>([]);
-  const [exportColumns,setExportColumns] = useState<readonly (keyof OrderRow)[]>(ORDER_EXPORT_COLUMNS);
   const [isExporting, setIsExporting] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
@@ -632,6 +647,24 @@ export function OrdersPage() {
     () => ({ ...exportParams, page, pageSize: 100 }),
     [exportParams, page],
   );
+  const pageFiltersActive = Object.keys(pageColumnFilters).length > 0 || Object.values(textFilters).some(filter => filter.query.trim());
+  const allOrdersQuery = useQuery({
+    queryKey: ['orders-full-result', columnUser?.id, orderViewerKey, exportParams],
+    queryFn: ({signal}) => fetchAllOrderRows(exportParams, signal),
+    enabled: lookupsOpened || pageFiltersActive,
+    staleTime: STALE_TIME.reporting,
+  });
+  const today = brokerReportingDay();
+  // Recompute when the reporting day changes, rather than on every age tick.
+  const todayParams = useMemo(() => ({
+    source: 'today' as const, ...cairoReportingDayRange(new Date(`${today}T12:00:00Z`)),
+    sortKey: 'orderId', sortDirection: 'desc' as const,
+  }), [today]);
+  const todayCount = useQuery({
+    queryKey: ['orders-today-count', columnUser?.id, orderViewerKey, today],
+    queryFn: async ({signal}) => (await fetchOrders({...todayParams,page:1,pageSize:1},signal)).totalCount ?? 0,
+    staleTime: STALE_TIME.reporting,
+  });
   const listQuery = useQuery({
     queryKey: queryKeys.orders(appliedParams, columnUser?.id),
     queryFn: ({ signal }) => fetchOrders(appliedParams, signal),
@@ -659,6 +692,8 @@ export function OrdersPage() {
           staleTime: 0,
         }),
       ]);
+      if (lookupsOpened) void queryClient.invalidateQueries({queryKey:['orders-full-result',columnUser?.id]});
+      void queryClient.invalidateQueries({queryKey:['orders-today-count',columnUser?.id]});
       void queryClient.invalidateQueries({
         queryKey: ["screen", "orders", "executions"],
         refetchType: "active",
@@ -674,7 +709,7 @@ export function OrdersPage() {
       refreshInFlightRef.current = false;
       setIsManualRefreshing(false);
     }
-  }, [appliedParams, columnUser?.id, queryClient, scopeParams]);
+  }, [appliedParams, columnUser?.id, lookupsOpened, queryClient, scopeParams]);
 
   useEffect(() => {
     const checkSchedule = () => {
@@ -705,10 +740,6 @@ export function OrdersPage() {
 
   const rows = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
   const lastPage = listQuery.data;
-  const totalCount = lastPage?.totalCount ?? rows.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / 100));
-  const firstVisible = totalCount === 0 ? 0 : (page - 1) * 100 + 1;
-  const lastVisible = Math.min(page * 100, totalCount);
   const summaryAvailable = !!lastPage?.summary;
   const summary = lastPage?.summary ?? {matchingOrders:0,orderedQuantity:0,executedQuantity:0,executionCount:0,completedOrders:0};
   const filteredFillRate = percentage(summary.executedQuantity, summary.orderedQuantity);
@@ -771,7 +802,7 @@ export function OrdersPage() {
           <div className="order-cell">
             <span className={`order-cell__chevron${expandedRowId === String(row.orderId) ? " is-open" : ""}`} aria-hidden="true">›</span>
             <div>
-              <strong className="mono">#{row.orderId}</strong>
+              <button type="button" className="orders-id-button mono" onClick={()=>setExpandedRowId(String(row.orderId))}>#{row.orderId}</button>
               <span>{row.executionCount} {row.executionCount === 1 ? "fill" : "fills"}</span>
             </div>
           </div>
@@ -795,7 +826,7 @@ export function OrdersPage() {
             <time dateTime={row.orderTime} title={formatCairoDateTime(row.orderTime)}>
               {draft.source === 'historical' ? `${formatCairoDate(row.orderTime)} ` : ''}{formatCairoTime(row.orderTime)}
             </time>
-            <span>{formatElapsedTime(row.orderTime, now)}</span>
+            <OrderAge timestamp={row.orderTime}/>
           </div>
         ),
         sortAccessor: (row) => row.orderTime,
@@ -990,31 +1021,41 @@ export function OrdersPage() {
       {key:"isin",label:"ISIN",render:row=>row.isin||"—",sortAccessor:row=>row.isin??'',monospace:true},
       {key:"exchangeSymbol",label:"Exchange symbol",render:row=>row.exchangeSymbol||"—",sortAccessor:row=>row.exchangeSymbol??'',monospace:true},
     ],
-    [draft, expandedRowId, now, scope],
+    [draft, expandedRowId, scope],
   );
 
   const orderColumnView = useMonitoringColumns([
     ...PRIMARY_ORDER_COLUMNS,
     ...columns.map(column => column.key).filter(key => !PRIMARY_ORDER_COLUMNS.includes(key)),
   ], columnUser?.id, 'orders');
-  function lookupValue(column: ColumnDef<OrderRow>, row: OrderRow) {
-    const value = column.key === 'orderId' ? row.orderId : column.key === 'orderTime'
-      ? formatCairoDateTime(row.orderTime) : column.sortAccessor?.(row);
-    return String(value ?? '').trim() || '—';
-  }
-
-  const pageFiltersActive = Object.keys(pageColumnFilters).length > 0;
-  const visibleRows = rows.filter(row => columns.every(column =>
-    !pageColumnFilters[column.key] || pageColumnFilters[column.key].includes(lookupValue(column, row))));
+  const matchingOrders = useMemo(() => pageFiltersActive ? allOrdersQuery.data?.filter(row => columns.every(column => {
+    const selected = pageColumnFilters[column.key];
+    const text = textFilters[column.key];
+    if (!selected && !text?.query.trim()) return true;
+    const value = lookupValue(column, row);
+    return (!selected || selected.includes(value)) && (!text || columnTextMatches(value, text));
+  })) : undefined,[allOrdersQuery.data,columns,pageColumnFilters,pageFiltersActive,textFilters]);
+  const totalCount = pageFiltersActive ? matchingOrders?.length ?? 0 : lastPage?.totalCount ?? rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / 100));
+  const firstVisible = totalCount === 0 ? 0 : (page - 1) * 100 + 1;
+  const lastVisible = Math.min(page * 100, totalCount);
+  const visibleRows = pageFiltersActive ? matchingOrders?.slice((page - 1) * 100, page * 100) ?? [] : rows;
+  const columnOptions = useMemo(() => Object.fromEntries(columns.map(column => [
+    column.key, [...new Set([...(pageColumnFilters[column.key] ?? []),
+      ...(allOrdersQuery.data ?? rows).map(row => lookupValue(column,row))])]
+      .sort((left,right)=>left.localeCompare(right,undefined,{numeric:true})),
+  ])), [allOrdersQuery.data,columns,pageColumnFilters,rows]);
   const arrangedColumns = orderColumnView.visible.flatMap<ColumnDef<OrderRow>>(setting => {
     const column = columns.find(item => item.key === setting.key);
     if (!column) return [];
     const label = setting.label === setting.key ? column.label : setting.label;
     const values = pageColumnFilters[column.key] ?? [];
-    const options = [...new Set([...values, ...rows.map(row => lookupValue(column, row))])]
-      .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
     return [{ ...column, label, filter: (
-      <OrderColumnLookup label={label} options={options} values={values} onChange={next => {
+      <OrderColumnLookup label={label} options={columnOptions[column.key]} values={values} inputType={column.align==='right'?'number':'text'} onOpen={()=>setLookupsOpened(true)}
+        textFilter={textFilters[column.key] ?? { mode: 'contains', query: '' }}
+        onTextFilter={filter => {setTextFilters(current=>({...current,[column.key]:filter}));setPage(1);}}
+        onChange={next => {
+        setPage(1);
         setSelectedOrderIds(new Set());
         setPageColumnFilters(current => {
           const updated = { ...current };
@@ -1061,6 +1102,7 @@ export function OrdersPage() {
 
   function clearTableFilters() {
     setPageColumnFilters({});
+    setTextFilters({});
     const clean = tableFilters(defaultFilters());
     setDraft((current) => ({ ...current, ...clean }));
     setApplied((current) => ({ ...current, ...clean }));
@@ -1069,28 +1111,26 @@ export function OrdersPage() {
     setSelectedOrderIds(new Set());
   }
 
-  function handleExportRows() {
+  async function exportOrders(kind: 'today' | 'filtered' | 'selected') {
     setExportError(null);
-    setExportWarnings([]);
-    downloadCsv(`dma-orders-page-${page}-${Date.now()}.csv`, ordersToCsv(visibleRows,exportColumns));
+    setIsExporting(true);
+    const controller = new AbortController();
+    exportController.current = controller;
+    try {
+      const data = kind === 'selected' ? [...selectedOrderIds].flatMap(id => {
+        const row = selectedRows.current.get(id);
+        return row ? [row] : [];
+      }) : kind === 'today' ? await fetchAllOrderRows(todayParams,controller.signal)
+        : matchingOrders ?? allOrdersQuery.data ?? await fetchAllOrderRows(exportParams,controller.signal);
+      if(!controller.signal.aborted)downloadCsv(`dma-orders-${kind}-${Date.now()}.csv`, ordersToCsv(data));
+    } catch (error) {
+      if(!controller.signal.aborted)setExportError(error instanceof Error ? error.message : 'Could not export orders.');
+    } finally { exportController.current=null;setIsExporting(false); }
   }
 
-  async function handleExportAll() {
-    setExportError(null);
-    setExportWarnings([]);
-    setIsExporting(true);
-    try {
-      const { csv, warnings } = await exportOrdersCsv({...exportParams,columns:exportColumns.join(',')});
-      downloadCsv(`dma-orders-${Date.now()}.csv`, csv);
-      setExportWarnings(warnings);
-    } catch (error) {
-      setExportError(error instanceof ApiError ? error.message : "Export failed. Please try again.");
-    } finally {
-      setIsExporting(false);
-    }
-  }
 
   return (
+    <OrderClock.Provider value={now}>
     <div className="orders-page">
       <datalist id="orders-broker-codes">
         {scope?.hubs.flatMap(hub => hub.b2bBrokers.map(broker => <option key={broker.b2bBrokerId} value={broker.code} />))}
@@ -1172,7 +1212,7 @@ export function OrdersPage() {
       {scopeQuery.isError && <ErrorBanner message="Filter options could not be loaded." onRetry={() => void scopeQuery.refetch()} />}
       {refreshError && <ErrorBanner message={refreshError} onRetry={() => void refreshFromDatabase()} />}
       {exportError && <ErrorBanner message={exportError} />}
-      {[...exportWarnings, ...(lastPage?.warnings ?? [])].map((warning) => <p className="warnings-note" key={warning}>{warning}</p>)}
+      {(lastPage?.warnings ?? []).map((warning) => <p className="warnings-note" key={warning}>{warning}</p>)}
 
       <div className="orders-active-scope">
         <span className="orders-active-scope__label">Active view</span>
@@ -1214,15 +1254,18 @@ export function OrdersPage() {
       </details>
 
       <div className="orders-table-heading">
-        <div className="orders-table-heading__actions"><span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span><button type="button" className="btn btn--ghost" onClick={clearTableFilters} disabled={!pageFiltersActive&&tableFiltersMatch(draft,defaultFilters())&&tableFiltersMatch(applied,defaultFilters())}>Clear table filters</button><details className="orders-export-columns"><summary className="btn btn--secondary">Export columns · {exportColumns.length}</summary><fieldset><legend>Choose CSV columns</legend>{ORDER_EXPORT_COLUMNS.map(key=><label key={key}><input type="checkbox" checked={exportColumns.includes(key)} onChange={event=>setExportColumns(current=>event.target.checked?ORDER_EXPORT_COLUMNS.filter(column=>column===key||current.includes(column)):current.filter(column=>column!==key))}/>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</label>)}<button type="button" className="btn btn--ghost" onClick={()=>setExportColumns(ORDER_EXPORT_COLUMNS)}>Select all</button></fieldset></details><button type="button" className="btn btn--ghost" onClick={handleExportRows} disabled={visibleRows.length === 0 || !exportColumns.length}>Export page</button><button type="button" className="btn btn--primary" onClick={() => void handleExportAll()} disabled={isExporting || !exportColumns.length}>{isExporting ? "Exporting…" : pageFiltersActive ? "Export all server matches" : "Export all"}</button></div>
+        <div className="orders-table-heading__actions">
+          <span className="orders-table-heading__count">{firstVisible}–{lastVisible} of {formatNumber(totalCount)}</span>
+          <button type="button" className="btn btn--ghost orders-clear-filters" onClick={clearTableFilters}>Clear Filters</button>
+        </div>
       </div>
 
-      {applied.source === "today" && selectedOrderIds.size > 0 && <div className="orders-bulk-actions" role="region" aria-label="Selected order actions">
+      {selectedOrderIds.size > 0 && <div className="orders-bulk-actions" role="region" aria-label="Selected order actions">
         <div><strong>{selectedOrderIds.size.toLocaleString()} selected</strong><span>Select up to 100 orders from this result set.</span></div>
         <div>
-          <button type="button" className="btn btn--secondary" disabled={!visibleRows.length||visibleRows.every(row=>selectedOrderIds.has(String(row.orderId)))} onClick={()=>setSelectedOrderIds(current=>{const next=new Set(current);for(const row of visibleRows){if(next.size>=100)break;next.add(String(row.orderId));}return next;})}>Select this page</button>
+          <button type="button" className="btn btn--secondary" disabled={!visibleRows.length||visibleRows.every(row=>selectedOrderIds.has(String(row.orderId)))} onClick={()=>setSelectedOrderIds(current=>{const next=new Set(current);for(const row of visibleRows){if(next.size>=100)break;next.add(String(row.orderId));selectedRows.current.set(String(row.orderId),row);}return next;})}>Select this page</button>
           <button type="button" className="btn btn--ghost" disabled={!selectedOrderIds.size} onClick={()=>setSelectedOrderIds(new Set())}>Clear</button>
-          <Link className={`btn btn--primary${selectedOrderIds.size?'':' is-disabled'}`} aria-disabled={!selectedOrderIds.size} tabIndex={selectedOrderIds.size?0:-1} to={selectedOrderIds.size?`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`:'#'}>Force cancel selected ↗</Link>
+          {applied.source === 'today' && <Link className="btn btn--primary" to={`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`}>Force cancel selected ↗</Link>}
         </div>
       </div>}
 
@@ -1233,31 +1276,36 @@ export function OrdersPage() {
         />
       )}
       {listQuery.isPending && <LoadingSkeleton rows={10} />}
-      {pageFiltersActive && <p className="orders-page-filter-status" role="status">{visibleRows.length} of {rows.length} loaded orders match the current-page filters.</p>}
+      {allOrdersQuery.isFetching && <p role="status" className="orders-page-filter-status">Loading values across all order pages…</p>}
+      {allOrdersQuery.isError && <ErrorBanner message="Could not load all matching orders." onRetry={()=>void allOrdersQuery.refetch()} />}
+      {pageFiltersActive && matchingOrders && <p className="orders-page-filter-status" role="status">{totalCount} of {allOrdersQuery.data?.length} orders match the column filters.</p>}
       <div className="orders-ledger" onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".orders-column-lookup__server input")){event.preventDefault();applyFilters();}}}>
       {(
         <>
           <DataTable
-            selectable={applied.source === "today"}
+            selectable
             selectedIds={selectedOrderIds}
-            onToggleSelect={(id)=>setSelectedOrderIds(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else if(next.size<100)next.add(id);return next;})}
+            onToggleSelect={(id)=>setSelectedOrderIds(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else if(next.size<100){const row=visibleRows.find(order=>String(order.orderId)===id);if(row){next.add(id);selectedRows.current.set(id,row);}}return next;})}
             sorting={sorting}
             onSortChange={(key, direction) => { setSorting({ key, direction }); setPage(1); setExpandedRowId(null); }}
             columns={arrangedColumns}
             rows={visibleRows}
             defaultDensity="compact"
             defaultFiltersVisible
-            filtersAboveHeaders
+            exportMenu={<details className="portal-table-export orders-export-menu">
+              <summary className="btn btn--ghost">{isExporting ? 'Exporting…' : 'Export'}</summary>
+              <div>
+                <button type="button" disabled={isExporting||todayCount.data===undefined} onClick={()=>void exportOrders('today')}>All Today’s Orders ({todayCount.data?.toLocaleString() ?? '…'})</button>
+                <button type="button" disabled={isExporting||(pageFiltersActive&&!matchingOrders)} onClick={()=>void exportOrders('filtered')}>Filtered Orders ({totalCount.toLocaleString()})</button>
+                <button type="button" disabled={isExporting||!selectedOrderIds.size} onClick={()=>void exportOrders('selected')}>Selected Orders ({selectedOrderIds.size.toLocaleString()})</button>
+              </div>
+            </details>}
             getRowId={(row) => String(row.orderId)}
-            onRowClick={(row) => {
-              const rowId = String(row.orderId);
-              setExpandedRowId((current) => current === rowId ? null : rowId);
-            }}
             expandedRowId={expandedRowId}
             caption="DMA orders"
 
           />
-          <OrderDetailsDrawer order={rows.find(row=>String(row.orderId)===expandedRowId)} source={applied.source} onClose={()=>setExpandedRowId(null)}/>
+          <OrderDetailsDrawer order={visibleRows.find(row=>String(row.orderId)===expandedRowId)} source={applied.source} onClose={()=>setExpandedRowId(null)}/>
           <nav className="orders-pagination" aria-label="Orders pages">
             <div className="orders-pagination__meta">
               <strong>Page {page} of {totalPages}</strong>
@@ -1302,5 +1350,6 @@ export function OrdersPage() {
       )}
       </div>
     </div>
+    </OrderClock.Provider>
   );
 }

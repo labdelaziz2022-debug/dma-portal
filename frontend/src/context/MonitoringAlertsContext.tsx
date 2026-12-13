@@ -1,3 +1,4 @@
+import { isApiRejectionMuted, type ApiRejectionMute } from '../lib/apiRejectionMutes';
 import { groupMonitoringEvents, shouldNotifyIssue, type NotificationReceipt } from "../lib/notificationGroups";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,6 +35,9 @@ interface MonitoringAlertsContextValue {
   setApiRefreshSeconds: (seconds:number) => void;
   apiRejectionPendingCount: number;
   apiRejectionPendingRows: ApiRejection[];
+  apiRejectionMutes: ApiRejectionMute[];
+  addApiRejectionMute: (rule: ApiRejectionMute) => void;
+  removeApiRejectionMute: (id: string) => void;
   acknowledgeApiRejections: () => void;
   refreshApiRejections: () => Promise<void>;
   acknowledge: (cardId: string, eventId?: string) => Promise<void>;
@@ -106,11 +110,37 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     refetchInterval:hasAccess?apiRefreshSeconds*1000:false,refetchIntervalInBackground:true,retry:false,staleTime:1_000,
   });
   useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(`${API_ACK_KEY}:${user?.id}:${cairoDay()}`)??'[]');setApiAcknowledgedIds(new Set(Array.isArray(saved)?saved.filter(Number.isSafeInteger):[]));}catch{setApiAcknowledgedIds(new Set());}},[user?.id]);
-  const apiPendingRows=useMemo(()=>[...(apiRejectionsQuery.data?.data.filter(row=>!apiAcknowledgedIds.has(row.dmaServiceMessageID))??[])].sort((left,right)=>{
+  const muteKey = user?.id == null ? null : `dma-portal.api-rejection-mutes:${user.id}`;
+  const [storedMutes, setStoredMutes] = useState<{ key: string | null; rules: ApiRejectionMute[] }>({ key: null, rules: [] });
+  const [muteClock, setMuteClock] = useState(Date.now);
+  useEffect(() => {
+    let rules: ApiRejectionMute[] = [];
+    try {
+      const saved: unknown = muteKey ? JSON.parse(localStorage.getItem(muteKey) ?? '[]') : [];
+      if (Array.isArray(saved)) rules = saved.filter(rule => rule && typeof rule.id === 'string' &&
+        rule.fields && typeof rule.fields === 'object' && (rule.expiresAt === null || Number.isFinite(rule.expiresAt)));
+    } catch {/* Keep the current session usable. */}
+    setStoredMutes({ key: muteKey, rules });
+  }, [muteKey]);
+  useEffect(() => {
+    if (!storedMutes.rules.some(rule => rule.expiresAt !== null && rule.expiresAt > muteClock)) return;
+    const timer = window.setTimeout(() => setMuteClock(Date.now()), 1000);
+    return () => window.clearTimeout(timer);
+  }, [muteClock, storedMutes.rules]);
+  const apiRejectionMutes = useMemo(() => storedMutes.key === muteKey
+    ? storedMutes.rules.filter(rule => rule.expiresAt === null || rule.expiresAt > muteClock) : [],
+    [storedMutes, muteKey, muteClock]);
+  function saveApiRejectionMutes(rules: ApiRejectionMute[]) {
+    if (!muteKey) return;
+    setMuteClock(Date.now());
+    setStoredMutes({ key: muteKey, rules });
+    try { localStorage.setItem(muteKey, JSON.stringify(rules)); } catch {/* Keep rules for this session. */}
+  }
+  const apiPendingRows=useMemo(()=>[...(apiRejectionsQuery.data?.data.filter(row=>!apiAcknowledgedIds.has(row.dmaServiceMessageID) && !isApiRejectionMuted(row, apiRejectionMutes, muteClock))??[])].sort((left,right)=>{
     const timeDifference=Date.parse(right.orderDateTime)-Date.parse(left.orderDateTime);
     return Number.isFinite(timeDifference)&&timeDifference!==0?timeDifference:right.dmaServiceMessageID-left.dmaServiceMessageID;
-  }),[apiRejectionsQuery.data?.data,apiAcknowledgedIds]);
-  const acknowledgeApiRejections=useCallback(()=>{const ids=new Set(apiRejectionsQuery.data?.data.map(row=>row.dmaServiceMessageID)??[]);setApiAcknowledgedIds(ids);try{localStorage.setItem(`${API_ACK_KEY}:${user?.id}:${cairoDay()}`,JSON.stringify([...ids]));}catch{/* Browser persistence is optional. */}activeNotifications.current.get('api-rejected-orders')?.close();activeNotifications.current.delete('api-rejected-orders');},[apiRejectionsQuery.data?.data,user?.id]);
+  }),[apiRejectionsQuery.data?.data,apiAcknowledgedIds,apiRejectionMutes,muteClock]);
+  const acknowledgeApiRejections=useCallback(()=>{const ids=new Set([...apiAcknowledgedIds,...apiPendingRows.map(row=>row.dmaServiceMessageID)]);setApiAcknowledgedIds(ids);try{localStorage.setItem(`${API_ACK_KEY}:${user?.id}:${cairoDay()}`,JSON.stringify([...ids]));}catch{/* Browser persistence is optional. */}activeNotifications.current.get('api-rejected-orders')?.close();activeNotifications.current.delete('api-rejected-orders');},[apiAcknowledgedIds,apiPendingRows,user?.id]);
 
   const loadedCards = useMemo(() => cardsQuery.data?.data ?? [], [cardsQuery.data?.data]);
   const events = useMemo(() => eventsQuery.data?.data ?? [], [eventsQuery.data?.data]);
@@ -220,6 +250,9 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
         setApiRefreshSeconds,
         apiRejectionPendingCount:apiPendingRows.length,
         apiRejectionPendingRows:apiPendingRows,
+        apiRejectionMutes,
+        addApiRejectionMute: rule => saveApiRejectionMutes([...apiRejectionMutes, rule]),
+        removeApiRejectionMute: id => saveApiRejectionMutes(apiRejectionMutes.filter(rule => rule.id !== id)),
         acknowledgeApiRejections,
         refreshApiRejections:async()=>{await apiRejectionsQuery.refetch();},
         acknowledge,
