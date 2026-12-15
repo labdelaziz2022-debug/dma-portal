@@ -1,0 +1,109 @@
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface: #10171f;
+  --surface-card: #18232e;
+  --surface-muted: #22303e;
+  --border: #36495b;
+  --border-strong: #53697d;
+  --text-primary: #e6eef6;
+  --text-secondary: #aebfd0;
+  --blue: #93caff;
+  --blue-bg: #203c57;
+  --green: #7edcb3;
+  --green-bg: #193b34;
+  --amber: #ffd087;
+  --amber-bg: #432f1a;
+  --coral: #ffabb2;
+  --coral-bg: #492830;
+  --shadow-sm: 0 2px 8px #0004;
+  --shadow-md: 0 14px 40px #0006;
+  --v2-surface: var(--surface-card);
+  --v2-border: var(--border);
+  --v2-text: var(--text-primary);
+  --v2-text-secondary: var(--text-secondary);
+}
+:root[data-theme='dark'] .v2-shell {
+  --v2-canvas: var(--surface);
+  --v2-surface: var(--surface-card);
+  --v2-surface-raised: #1c2834;
+  --v2-surface-muted: var(--surface-muted);
+  --v2-border: var(--border);
+  --v2-border-strong: var(--border-strong);
+  --v2-text: var(--text-primary);
+  --v2-text-secondary: var(--text-secondary);
+  --v2-text-subtle: #a1b5c9;
+  --v2-brand-700: #6cd2ac;
+  --v2-brand-100: #224639;
+  --v2-brand-50: #18342c;
+  --v2-focus: #94c9ff;
+  --v2-danger: var(--coral);
+  --v2-warning: var(--amber);
+  --v2-info: var(--blue);
+}
+:root[data-theme='dark'] :is(.v2-topbar, .v2-command-trigger, .v2-workspace-tools__panel,
+ .v2-user-menu > div, .v2-icon-button, .v2-workspace-tools > summary, .v2-user-menu > summary,
+ .workspace-table-panel, .portal-table-toolbar, .portal-table-context, .table-column-manager,
+ .portal-option-picker, .orders-column-lookup, .orders-column-lookup-button,
+ .orders-filter-panel, .orders-table-heading, .orders-pagination, .orders-bulk-actions,
+ .orders-export-columns fieldset, .portal-table-export > div, .portal-table-filter-menu > div,
+ .order-execution-panel, .order-execution-panel__header, .order-execution-metrics,
+ .monitor-alert-card, .force-cancel-results, .force-cancel-review,
+ .codes-search-panel, .codes-results-panel, .ops-panel, dialog) {
+  background: var(--surface-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-theme='dark'] :is(.data-table-scroll, .data-table, .data-table tbody tr > td) {
+  background: var(--surface-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-theme='dark'] .data-table tbody tr:nth-child(even) > td { background: #1c2834 !important; }
+:root[data-theme='dark'] .data-table tbody tr:hover > td,
+:root[data-theme='dark'] .data-table tbody tr:has(input:checked) > td { background: #243c50 !important; }
+:root[data-theme='dark'] .data-table thead th {
+  background: var(--surface-muted) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-theme='dark'] .data-table-scroll { scrollbar-color: var(--border-strong) var(--surface); }
+:root[data-theme='dark'] :is(input:not([type=checkbox],[type=radio],[type=range]), select, textarea, pre,
+ .btn--secondary, .btn--ghost, .portal-density-toggle) {
+  background: var(--surface-muted) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+}
+:root[data-theme='dark'] :is(input, textarea)::placeholder { color: var(--text-secondary); }
+:root[data-theme='dark'] .btn--primary { background: #226b55 !important; color: #f1fff8 !important; }
+:root[data-theme='dark'] :is(a, .orders-id-button) { color: var(--blue); }
+:root[data-theme='dark'] :is(.orders-clear-filters, .orders-active-scope__clear) { color: var(--coral) !important; }
+:root[data-theme='dark'] :is(.orders-active-scope > span:not(:first-child), .orders-active-scope > button:not(.orders-active-scope__clear)) {
+  background: #203847 !important;
+  color: #c9e9f0 !important;
+  border-color: var(--border) !important;
+}
+:root[data-theme='dark'] :is(.orders-active-scope__label, .orders-source-switch button, .order-time-cell,
+ .orders-table-heading__count, .order-cell strong, .order-time-cell span, .portal-table-toolbar__count) {
+  color: var(--text-secondary) !important;
+}
+:root[data-theme='dark'] .orders-source-switch button.is-active { color: var(--green) !important; }
+:root[data-theme='dark'] .data-table :is(.order-id, .data-table__sort-btn) { color: var(--text-primary); }
+:root[data-theme='dark'] :is(.orders-summary__card, .orders-workspace-header .monitor-column-editor,
+ .portal-order-drawer__toolbar, .order-security-card, .order-executions, .order-execution-metrics > article,
+ .force-cancel-filters, .force-cancel-summary > article, .codes-reconciliation-summary > article,
+ .codes-coverage-rules, .performance-market-matrix, .performance-investigation-grid > section,
+ .api-rejection-card__table, .portal-option-picker__list > button) {
+  background: var(--surface-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-theme='dark'] :is(.orders-summary__card, .order-execution-metrics, .force-cancel-summary,
+ .codes-reconciliation-summary) :is(strong, p, span, small) { color: var(--text-secondary); }
+:root[data-theme='dark'] .badge--good { color: var(--green) !important; background: var(--green-bg) !important; }
+:root[data-theme='dark'] .badge--warn { color: var(--amber) !important; background: var(--amber-bg) !important; }
+:root[data-theme='dark'] .badge--bad { color: var(--coral) !important; background: var(--coral-bg) !important; }
+:root[data-theme='dark'] .badge--info { color: var(--blue) !important; background: var(--blue-bg) !important; }
+:root[data-theme='dark'] .badge--neutral { color: var(--text-secondary) !important; background: var(--surface-muted) !important; }
+:root[data-theme='dark'] :is(.order-market-chip, .order-side) { color: var(--text-primary); }
+:root[data-theme='dark'] .order-side--buy { color: var(--green); }
+:root[data-theme='dark'] .order-side--sell { color: var(--coral); }

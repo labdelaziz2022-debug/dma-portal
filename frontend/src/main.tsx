@@ -12,6 +12,8 @@ import App from "./App";
 import { loadAppConfig } from "./appConfig";
 import "./PortalPremium.css";
 import "./IncidentPremium.css";
+import "./DarkTheme.css";
+import { readPortalTheme, setPortalTheme } from "./lib/displayTheme";
 import { ApiError } from "./api/client";
 import { AuthProvider } from "./context/AuthContext";
 import { AlertsProvider } from "./context/AlertsContext";
@@ -34,6 +36,8 @@ const queryClient = new QueryClient({
     mutations:{retry:false},
   },
 });
+
+setPortalTheme(readPortalTheme());
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Root element not found");

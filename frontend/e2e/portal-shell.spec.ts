@@ -497,3 +497,20 @@ test('Rejected Orders API combination mute suppresses only matching alerts', asy
  await card.getByRole('button',{name:'Unmute',exact:true}).click();
  await expect(card).toContainText('2 new');
 });
+
+test('workspace dark mode themes the Orders table and survives reload', async ({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='chromium','One desktop appearance contract run.');
+ await mockOrdersWorkspace(page);
+ await page.goto('/orders');
+ await page.getByLabel('Workspace tools',{exact:true}).click();
+ const toggle=page.getByRole('button',{name:'Dark mode',exact:true});
+ await toggle.click();
+ await expect(toggle).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await expect(page.locator('.data-table thead th').first()).toHaveCSS('background-color','rgb(34, 48, 62)');
+ await page.reload();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await page.getByLabel('Workspace tools',{exact:true}).click();
+ await toggle.click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+});
