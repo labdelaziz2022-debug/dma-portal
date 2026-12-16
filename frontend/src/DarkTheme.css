@@ -104,6 +104,62 @@
 :root[data-theme='dark'] .badge--bad { color: var(--coral) !important; background: var(--coral-bg) !important; }
 :root[data-theme='dark'] .badge--info { color: var(--blue) !important; background: var(--blue-bg) !important; }
 :root[data-theme='dark'] .badge--neutral { color: var(--text-secondary) !important; background: var(--surface-muted) !important; }
-:root[data-theme='dark'] :is(.order-market-chip, .order-side) { color: var(--text-primary); }
-:root[data-theme='dark'] .order-side--buy { color: var(--green); }
-:root[data-theme='dark'] .order-side--sell { color: var(--coral); }
+
+/* Pair foregrounds and surfaces even when screen-specific compact rules use !important. */
+@layer darkTable {
+  :root[data-theme='dark'] {
+    & .orders-active-scope, & .portal-table-layout, & .portal-table-layout button {
+      background: #182531 !important;
+      color: #d8e5f3 !important;
+      border-color: #536980 !important;
+    }
+    & .portal-table-layout button[aria-pressed=true], & .v2-user-menu summary span:first-child {
+      background: #16564b !important;
+      color: #dbfff4 !important;
+    }
+    & .orders-clear-filters, & .orders-active-scope__clear {
+      background: #49212d !important;
+      color: #ffbdc4 !important;
+      border-color: #bb5263 !important;
+    }
+    & .data-table {
+      & :is(th, td) {
+        border-inline-end: 1px solid #425468 !important;
+        border-bottom: 1px solid #394d60 !important;
+      }
+      & thead th, & .data-table__filter-row th {
+        background: #2c4055 !important;
+        color: white !important;
+      }
+      & :is(.data-table__header-label, .data-table__sort-btn, .data-table__sort-icon) {
+        color: white !important;
+        opacity: 1 !important;
+      }
+      & thead :is(input:not([type=checkbox]), select, .orders-column-lookup-button) {
+        background: #101c29 !important;
+        color: #f5faff !important;
+        border-color: #798fa6 !important;
+      }
+      & tbody tr > td { background: #111c28 !important; color: #f2f7fc !important; }
+      & tbody tr:nth-child(even) > td { background: #1b2a39 !important; }
+      & tbody tr:hover > td { background: #283f55 !important; }
+      & tbody tr:has(input:checked) > td { background: #13475a !important; }
+      & :where(.order-security-cell, .order-identity, .order-fill-cell, .order-time-cell, .order-cell) :is(strong, small, span, time, b) {
+        color: #ccdaea !important;
+      }
+      & :is(.order-security-cell, .order-identity, .order-fill-cell, .order-time-cell) strong,
+      & .order-identity .order-identity__name { color: #fff !important; }
+      & .orders-id-button { color: #8edaff !important; text-decoration: underline; }
+      & .order-market-chip, & .order-cell__chevron {
+        color: #c0e1ff !important; background: #203e5c !important; border-color: #507598 !important;
+      }
+      & :is(.order-side--buy, .badge--good) { background: #104438 !important; color: #84ffd0 !important; }
+      & :is(.order-side--sell, .badge--bad) { background: #542535 !important; color: #ffb8c3 !important; }
+      & .badge--warn { background: #493718 !important; color: #ffdf94 !important; }
+      & .badge--info { background: #203e5c !important; color: #c0e1ff !important; }
+      & .badge--neutral { background: #34465a !important; color: #eff6ff !important; }
+      & .order-fill-cell__track { background: #516479 !important; }
+      & .order-fill-cell__track i { background: #63ebc4 !important; }
+    }
+  }
+}

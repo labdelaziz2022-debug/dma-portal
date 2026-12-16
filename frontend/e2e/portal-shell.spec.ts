@@ -501,15 +501,38 @@ test('Rejected Orders API combination mute suppresses only matching alerts', asy
 test('workspace dark mode themes the Orders table and survives reload', async ({page},testInfo)=>{
  test.skip(testInfo.project.name!=='chromium','One desktop appearance contract run.');
  await mockOrdersWorkspace(page);
+ const order={orderId:'101',marketId:1,securityId:1001,orderType:'Buy',hubName:'DMA',b2bBroker:'TEST-BROKER',localBrokerCode:'LOCAL',account:'MASKED',clientName:'',market:'EGX',stock:'TEST',quantity:100,price:10,executedQuantity:25,executionCount:1,orderStatus:'Partial',fixStatus:'Sent',orderExpiryTerm:'Day',expiryDate:null,executionTerm:'Regular',ib:'',orderTime:new Date(Date.now()-120_000).toISOString(),bloombergCode:'TEST EY',reutersId:null,sedol:null,isin:'EG0001',exchangeSymbol:'TEST',rejectReason:null};
+ await page.route(/\/api\/screens\/orders\?/,route=>route.fulfill({json:{...envelope,data:[order,{...order,orderId:'202',orderType:'Sell',orderStatus:'Rejected'},{...order,orderId:'303'}],totalCount:3}}));
  await page.goto('/orders');
  await page.getByLabel('Workspace tools',{exact:true}).click();
  const toggle=page.getByRole('button',{name:'Dark mode',exact:true});
  await toggle.click();
  await expect(toggle).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
- await expect(page.locator('.data-table thead th').first()).toHaveCSS('background-color','rgb(34, 48, 62)');
+ await expect(page.locator('.data-table thead th').first()).toHaveCSS('background-color','rgb(44, 64, 85)');
  await page.reload();
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await expect(page.locator('.orders-id-button')).toHaveCount(3);
+ const table=page.locator('.data-table').first();
+ const lowContrast=await table.locator('th, th *, td, td *').evaluateAll(nodes=>{
+   function luminance(rgb:string){
+     const [r,g,b]=rgb.match(/\d+/g)!.slice(0,3).map(value=>{
+       const c=Number(value)/255;
+       return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;
+     });
+     return 0.2126*r+0.7152*g+0.0722*b;
+   }
+   return nodes.flatMap(node=>{
+     if(!node.getClientRects().length || !Array.from(node.childNodes).some(n=>n.nodeType===3&&n.textContent?.trim()))return [];
+     let surface=node;
+     while(surface.parentElement && getComputedStyle(surface).backgroundColor==='rgba(0, 0, 0, 0)')surface=surface.parentElement;
+     const bg=luminance(getComputedStyle(surface).backgroundColor);
+     const fg=luminance(getComputedStyle(node).color);
+     const ratio=(Math.max(bg,fg)+0.05)/(Math.min(bg,fg)+0.05);
+     return ratio<4.5?[{label:node.textContent,ratio}]:[];
+   });
+ });
+ expect(lowContrast).toEqual([]);
  await page.getByLabel('Workspace tools',{exact:true}).click();
  await toggle.click();
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
