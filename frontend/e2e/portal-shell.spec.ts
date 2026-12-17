@@ -175,6 +175,7 @@ test('V2 Orders keeps production filters visible and sends broker filters throug
  await page.getByRole('button',{name:'Clear Filters',exact:true}).click();
  await expect(columnFilter).toHaveValue('');
  await expect(advancedSearch).toHaveValue('COMI');
+ await ensureOrdersFiltersOpen(page);
 
  const brokerSelect=page.locator('label').filter({hasText:'B2B broker'}).filter({has:page.locator('.portal-select')}).last();
  await expect(brokerSelect.locator('select')).toHaveCSS('padding-right','62px');
@@ -446,22 +447,14 @@ for(const zone of ['Etc/GMT-2','Etc/GMT-3'])test.describe(`UTC rejection display
  });
 });
 
-test('Monitoring compact layout is a concise preview and expanded restores every API column',async({page})=>{
+test('Monitoring compact layout is a concise preview without layout switching',async({page})=>{
  await mockIncidentWorkspace(page);
  const data=Array.from({length:40},(_,index)=>({...apiRejections.data[0],dmaServiceMessageID:2000+index,senderSubId:'TRADER50'}));
  await page.route('**/api/screens/monitoring/api-rejected-orders',route=>route.fulfill({json:{...apiRejections,data,totalCount:data.length,reportedCount:data.length}}));
  await page.goto('/monitoring');
- const card=page.getByRole('article',{name:'Rejected Orders API monitoring card'}),layout=page.getByRole('group',{name:'Card layout',exact:true});
- await layout.getByRole('button',{name:'Expanded',exact:true}).click();
- await expect(card.locator('tbody tr')).toHaveCount(25);
- const allColumns=await card.locator('thead tr').first().locator('th').count();
- await layout.getByRole('button',{name:'Compact',exact:true}).click();
+ const card=page.getByRole('article',{name:'Rejected Orders API monitoring card'});
  await expect(card.locator('tbody tr')).toHaveCount(8);
- expect(await card.locator('thead tr').first().locator('th').count()).toBeLessThan(allColumns);
- await layout.getByRole('button',{name:'Expanded',exact:true}).click();
- await expect(card.locator('tbody tr')).toHaveCount(25);
- await expect(card.locator('thead tr').first().locator('th')).toHaveCount(allColumns);
- await expect(card.getByRole('columnheader',{name:/Tag 50/})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Expanded",exact:true})).toHaveCount(0);
 });
 
 test('account code batches retry failures without repeating successful requests', async ({page}, testInfo) => {
@@ -501,6 +494,7 @@ test('Rejected Orders API combination mute suppresses only matching alerts', asy
 test('workspace dark mode themes the Orders table and survives reload', async ({page},testInfo)=>{
  test.skip(testInfo.project.name!=='chromium','One desktop appearance contract run.');
  await mockOrdersWorkspace(page);
+ await page.addInitScript(()=>{if(!localStorage.getItem("dma.ui.theme"))localStorage.setItem("dma.ui.theme","light")});
  const order={orderId:'101',marketId:1,securityId:1001,orderType:'Buy',hubName:'DMA',b2bBroker:'TEST-BROKER',localBrokerCode:'LOCAL',account:'MASKED',clientName:'',market:'EGX',stock:'TEST',quantity:100,price:10,executedQuantity:25,executionCount:1,orderStatus:'Partial',fixStatus:'Sent',orderExpiryTerm:'Day',expiryDate:null,executionTerm:'Regular',ib:'',orderTime:new Date(Date.now()-120_000).toISOString(),bloombergCode:'TEST EY',reutersId:null,sedol:null,isin:'EG0001',exchangeSymbol:'TEST',rejectReason:null};
  await page.route(/\/api\/screens\/orders\?/,route=>route.fulfill({json:{...envelope,data:[order,{...order,orderId:'202',orderType:'Sell',orderStatus:'Rejected'},{...order,orderId:'303'}],totalCount:3}}));
  await page.goto('/orders');
@@ -536,4 +530,51 @@ test('workspace dark mode themes the Orders table and survives reload', async ({
  await page.getByLabel('Workspace tools',{exact:true}).click();
  await toggle.click();
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+});
+
+test('All Cards acknowledges ringing events and keeps silent alerts pending',async({page})=>{
+ await mockIncidentWorkspace(page);
+ const ids:string[]=[];
+ await page.route('**/api/screens/monitoring/events',route=>route.fulfill({json:{...envelope,data:[monitoringEvent,{...monitoringEvent,id:'silent',muted:true}].filter(event=>!ids.includes(event.id))}}));
+ await page.route('**/api/screens/monitoring/cards/tag58/acknowledge',route=>{
+  ids.push(route.request().postDataJSON().eventId);
+  return route.fulfill({json:envelope});
+ });
+ await page.goto('/all-cards');
+ await expect(page.locator('.card-wall')).toContainText('Tag 58 Rejections');
+ await expect(page.locator('.card-wall')).toContainText('Rejected Orders API');
+ const ack=page.getByRole('button',{name:/Acknowledge all ringing/});
+ await ack.click();
+ await expect(ack).toHaveCount(0);
+ expect(ids).toEqual(['event-1']);
+ await expect(page.locator('.card-wall')).toContainText('1 pending');
+});
+
+test('Home pairs bright numbers with dark surfaces by default',async({page})=>{
+ await mockOrdersWorkspace(page);
+ await page.goto('/');
+ await expect(page.locator('.home-summary a').first()).toHaveCSS('background-color','rgb(25, 40, 57)');
+ await expect(page.locator('.home-summary strong').first()).toHaveCSS('color','rgb(255, 255, 255)');
+ await expect(page.locator('.home-shortcuts article a').first()).toHaveCSS('background-color','rgb(33, 53, 72)');
+});
+
+test('Outside click dismisses filters and column dialog',async({page})=>{
+ await mockOrdersWorkspace(page);
+ await page.goto('/orders');
+ await page.locator('[aria-controls="orders-search-panel"]').click();
+ await expect(page.locator('#orders-search-panel')).toBeVisible();
+ await page.locator('.orders-active-scope').click();
+ await expect(page.locator('#orders-search-panel')).toBeHidden();
+ await page.getByRole('button',{name:'Columns',exact:true}).first().click();
+ const dialog=page.locator('dialog.table-column-manager');
+ await expect(dialog).toBeVisible();
+ await page.mouse.click(2,2);
+ await expect(dialog).toBeHidden();
+});
+
+test('ATDL stacks filters in one column',async({page})=>{
+ await mockOrdersWorkspace(page);
+ await page.route('**/api/screens/atdl-analysis**',route=>route.abort());
+ await page.goto('/atdl-analysis');
+ await expect(page.locator('.atdl-filter-main')).toHaveCSS('flex-direction','column');
 });

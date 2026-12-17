@@ -20,6 +20,7 @@ export const ROUTE_DEFS: RouteDef[] = [
   { screen: "atdl-analysis", path: "/atdl-analysis", label: "ATDL Trade Analysis", icon: "◔" },
   { screen: "performance", path: "/performance", label: "DMA Performance", icon: "↗" },
   { screen: "monitoring", path: "/monitoring", label: "Card Monitor", icon: "◉" },
+  { screen: "monitoring", path: "/all-cards", label: "All Cards", icon: "▦" },
   { screen: "service-monitoring", path: "/service-monitoring", label: "Service Monitoring", icon: "◉" },
   { screen: "service-management", path: "/service-management", label: "Manage Services", icon: "⚙" },
   { screen: "fix-parser", path: "/fix-parser", label: "FIX Parser", icon: "≡" },
@@ -32,7 +33,7 @@ export const ROUTE_DEFS: RouteDef[] = [
 
 /** Task-based navigation; URLs and screen permissions remain the route contract. */
 export const NAV_GROUPS = [
-  {label:'Operations',paths:['/','/orders','/force-cancel','/monitoring','/tasks','/investigation']},
+  {label:'Operations',paths:['/','/orders','/force-cancel','/monitoring','/all-cards','/tasks','/investigation']},
   {label:'Analytics',paths:['/analysis','/broker-client-analysis','/broker-client-analysis/historical','/atdl-analysis','/performance']},
   {label:'Connectivity & routing',paths:['/router','/fix-parser','/service-monitoring']},
   {label:'Reference data',paths:['/b2broker','/local-brokers','/securities','/codes']},

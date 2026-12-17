@@ -98,7 +98,7 @@ test('V2 navigation retains workspace tools and uses one shell across screens',a
  await page.goto('/analysis');
  await expect(page.getByRole('heading',{name:'DMA Trade Analysis',exact:true})).toBeVisible();
  await page.getByLabel('Workspace tools',{exact:true}).click();
- await expect(page.getByRole('button',{name:'Compact table density'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Dark mode'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Views',exact:true})).toBeVisible();
  await page.getByLabel('Workspace tools',{exact:true}).click();
  await page.getByRole('link',{name:'DMA Securities',exact:true}).click();
@@ -443,35 +443,22 @@ test('Table headers wrap safely and column positions are easy to change',async({
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);expect(overflow).toBeLessThanOrEqual(1);
 });
 
-test('Compact and expanded table layouts have different readable row spacing',async({page})=>{
+test('Table stays compact after reload',async({page})=>{
  await page.goto('/securities');
  const panel=page.locator('.workspace-table-panel').first(),layout=panel.getByRole('group',{name:'Table layout',exact:true});
- await layout.getByRole('button',{name:'Expanded',exact:true}).click();
- const row=panel.locator('tbody tr').first();
- const expanded=(await row.boundingBox())!.height;
- await layout.getByRole('button',{name:'Compact',exact:true}).click();
  await expect(panel).toHaveClass(/workspace-table-panel--compact/);
- const compact=(await row.boundingBox())!.height;
- expect(expanded).toBeGreaterThan(compact+10);
  await page.reload();
  await expect(panel).toHaveClass(/workspace-table-panel--compact/);
- await expect(layout.getByRole('button',{name:'Compact',exact:true})).toHaveAttribute('aria-pressed','true');
- await page.getByLabel('Workspace tools',{exact:true}).click();
- const globalDensity=page.getByRole('button',{name:'Compact table density',exact:true});
- await globalDensity.click();await expect(panel).toHaveClass(/workspace-table-panel--compact/);
- await globalDensity.click();await expect(panel).toHaveClass(/workspace-table-panel--comfortable/);
+ await expect(layout).toHaveCount(0);
 });
 
-test('Large expanded tables keep variable-height rows reachable',async({page})=>{
+test('Large compact tables keep variable-height rows reachable',async({page})=>{
  await page.route('**/api/screens/tasks',route=>route.fulfill({json:{data:Array.from({length:240},(_,index)=>({id:`virtual-${index}`,title:`Virtual task ${index} · ${'Operational detail with a long identifier '.repeat(index%3+1)}`,description:'Trading operations',assignee:'Fixture operator',priority:'normal',status:'todo',dueAtUtc:null,createdById:session.user.id,createdByName:'Fixture operator',createdByEmail:'fixture@invalid.test',createdAtUtc:'2026-11-15T08:00:00Z',updatedAtUtc:'2026-11-15T08:00:00Z',completedAtUtc:null})),warnings:[]}}));
  await page.goto('/tasks');
  const panel=page.locator('.workspace-table-panel').first(),scroll=panel.locator('.data-table-scroll');
  await expect(scroll).toHaveAttribute('data-virtualized','true');
- await panel.getByRole('group',{name:'Table layout',exact:true}).getByRole('button',{name:'Expanded',exact:true}).click();
  await expect.poll(async()=>{await scroll.evaluate(element=>{element.scrollTop=element.scrollHeight;});return panel.locator('tr[data-index="239"]').count();}).toBe(1);
  await expect(panel.locator('tr[data-index="239"]')).toContainText('Virtual task 239');
- await panel.getByRole('group',{name:'Table layout',exact:true}).getByRole('button',{name:'Compact',exact:true}).click();
- await expect.poll(async()=>{await scroll.evaluate(element=>{element.scrollTop=element.scrollHeight;});return panel.locator('tr[data-index="239"]').count();}).toBe(1);
 });
 
 test('Broker reference search combines visible fields and uses the full results width',async({page})=>{

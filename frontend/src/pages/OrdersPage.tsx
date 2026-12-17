@@ -587,6 +587,16 @@ export function OrdersPage() {
   const [archiveDateMode, setArchiveDateMode] = useState<"exact" | "range">(initialFilters.toUtc === new Date(Date.parse(initialFilters.fromUtc.slice(0,10) + "T00:00:00.000Z") + 86400000).toISOString() && initialFilters.fromUtc.endsWith("T00:00:00.000Z") ? "exact" : "range");
   const [dateError, setDateError] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  useEffect(()=>{
+    if(!filtersOpen)return;
+    const outside=(event:MouseEvent)=>{
+      if(event.target instanceof Element&&!event.target.closest('#orders-search-panel,[aria-controls="orders-search-panel"],.portal-option-picker,dialog'))setFiltersOpen(false);
+    };
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!event.defaultPrevented)setFiltersOpen(false);};
+    document.addEventListener('click',outside);
+    document.addEventListener('keydown',escape);
+    return ()=>{document.removeEventListener('click',outside);document.removeEventListener('keydown',escape);};
+  },[filtersOpen]);
   const [pageColumnFilters, setPageColumnFilters] = useState<Record<string, string[]>>({});
   const [textFilters, setTextFilters] = useState<Record<string, ColumnTextFilter>>({});
   const [lookupsOpened, setLookupsOpened] = useState(false);

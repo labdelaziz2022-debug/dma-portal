@@ -24,7 +24,14 @@ function rejectionAge(value:string,now=Date.now()):string{
 export function AlertBell() {
  const navigate=useNavigate(); const client=useQueryClient();const {user}=useAuth();
  const { evaluated, notifyPrefs, setNotifyPrefs }=useAlertsStore();
- const {pendingEvents,acknowledge,mute,desktopPermission,requestDesktopPermission,apiRefreshSeconds,apiRejectionPendingCount,apiRejectionPendingRows,acknowledgeApiRejections}=useMonitoringAlerts();
+ const {ringingEvents,acknowledgeRinging,pendingEvents,acknowledge,mute,desktopPermission,requestDesktopPermission,apiRefreshSeconds,apiRejectionPendingCount,apiRejectionPendingRows,acknowledgeApiRejections}=useMonitoringAlerts();
+ const [busy,setBusy]=useState(false),[failure,setFailure]=useState("");
+ const ringing=ringingEvents.length+apiRejectionPendingCount;
+ async function ackAll(){
+  setBusy(true);setFailure("");
+  try{const failed=await acknowledgeRinging();if(failed)setFailure(failed+" alerts failed. Retry.");}
+  catch{setFailure("Check alerts and retry.");}finally{setBusy(false);}
+ }
  const {pending:codePending,acknowledge:acknowledgeCodes,alert:codeAlert}=useAccountCodeAlerts();
  const [open,setOpen]=useState(false);const wrapper=useRef<HTMLDivElement>(null);
  const reminderQuery=useQuery({queryKey:['task-reminders',user?.id],queryFn:({signal})=>fetchTaskReminders(signal),enabled:!!user&&canAccessScreen(user.role,'tasks'),refetchInterval:10000,refetchIntervalInBackground:true});
@@ -47,6 +54,8 @@ export function AlertBell() {
  const count=groups.length+reminders.length+breaches.length+(codePending?1:0)+(apiRejectionPendingCount?1:0);
  const go=(path:string)=>{setOpen(false);navigate(path);};
  return <div className="alert-bell" ref={wrapper}>
+  {failure&&<span role="alert">{failure}</span>}
+  {(ringing>0||busy)&&<button className="btn btn--secondary ack-ringing" disabled={busy} onClick={ackAll}>{busy?"Acknowledging…":"Acknowledge all ringing ("+ringing+")"}</button>}
   {apiRejectionPendingCount>0&&<button type="button" className="alert-bell__rejections" aria-label={`${apiRejectionPendingCount} unacknowledged API rejections`} aria-expanded={open} title="Show unacknowledged rejected orders" onClick={()=>setOpen(!open)}><span aria-hidden="true">!</span><b>{apiRejectionPendingCount}</b></button>}
   <button type="button" className={`alert-bell__btn${count&&notifyPrefs.bellFlash?' alert-bell__btn--flashing':''}`} aria-label={`${count} notifications`} aria-expanded={open} onClick={()=>setOpen(!open)}><span aria-hidden="true">🔔</span>{count>0&&<span className="alert-bell__badge">{count}</span>}</button>
   {open&&<div className="alert-bell__dropdown">

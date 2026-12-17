@@ -1,3 +1,4 @@
+import {AllCards} from "./pages/AllCards";
 import { lazy } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -38,6 +39,7 @@ export default function App() {
     <Routes>
       <Route path="/preview/*" element={<RedirectPreview />} />
       <Route element={<V2Shell />}>
+        <Route path="/all-cards" element={<ProtectedRoute screen="monitoring"><AllCards /></ProtectedRoute>} />
         <Route path="/force-cancel" element={<ProtectedRoute screen="orders"><V2ForceCancelPage /></ProtectedRoute>} />
         <Route path="/atdl-analysis" element={<ProtectedRoute screen="atdl-analysis"><AtdlAnalysisPage /></ProtectedRoute>} />
         <Route path="/service-monitoring" element={<ProtectedRoute screen="service-monitoring"><ServiceMonitoringPage /></ProtectedRoute>} />

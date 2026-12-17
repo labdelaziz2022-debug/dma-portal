@@ -40,6 +40,8 @@ interface MonitoringAlertsContextValue {
   removeApiRejectionMute: (id: string) => void;
   acknowledgeApiRejections: () => void;
   refreshApiRejections: () => Promise<void>;
+  ringingEvents: MonitoringAlertEvent[];
+  acknowledgeRinging: () => Promise<number>;
   acknowledge: (cardId: string, eventId?: string) => Promise<void>;
   mute: (cardId: string, scope: MonitoringMuteScope) => Promise<void>;
 }
@@ -189,14 +191,15 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     try{const latest=apiPendingRows[0];const notification=new Notification('Rejected Orders API',{body:`${apiPendingRows.length} unacknowledged rejection${apiPendingRows.length===1?'':'s'}${latest?.rejectionReason?` · ${latest.rejectionReason}`:''}`,tag:'dma:api-rejected-orders',requireInteraction:true});notification.onclick=click=>openNotificationRoute(click,'/monitoring?apiRejectedOrders=1',navigate,()=>notification.close());activeNotifications.current.get('api-rejected-orders')?.close();activeNotifications.current.set('api-rejected-orders',notification);receipts.current.set('api-rejected-orders',{at:Date.now(),rows:apiPendingRows.length,critical:true,fingerprint});}catch{/* Bell and visual alert remain available. */}
   },[apiPendingRows,desktopPermission,navigate,notifyPrefs]);
 
+  const ringingEvents=useMemo(()=>pendingEvents.filter(event=>!event.muted&&event.alertMode==='sound'&&(!event.backgroundSound||event.acknowledgementMode==='individual')),[pendingEvents]);
   useEffect(() => {
-    const audible=pendingEvents.filter(event=>!event.muted&&event.alertMode==='sound'&&(!event.backgroundSound||event.acknowledgementMode==='individual'));
+    const audible=ringingEvents;
     if(!audible.length&&!apiPendingRows.length){lastSound.current={at:0,critical:false};return;}
     const critical=apiPendingRows.length>0||audible.some(event=>event.priority==='star'||event.severity==='critical');
     if(!critical)lastSound.current.critical=false;
     const beep=()=>{if(notifyPrefs.sound&&!inQuietHours(notifyPrefs)&&((critical&&!lastSound.current.critical)||Date.now()-lastSound.current.at>=(critical?15000:60000))){playAlertBeep(critical?'star':'standard');lastSound.current={at:Date.now(),critical};}};
     beep();const timer=window.setInterval(beep,1000);return()=>window.clearInterval(timer);
-  }, [pendingEvents, apiPendingRows.length, notifyPrefs]);
+  }, [ringingEvents, apiPendingRows.length, notifyPrefs]);
 
   useEffect(() => {
     const notifications = activeNotifications.current;
@@ -238,6 +241,19 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
         cards,
         events,
         pendingEvents,
+        ringingEvents,
+        acknowledgeRinging: async () => {
+          if(apiPendingRows.length) acknowledgeApiRejections();
+          // Only acknowledge IDs in this snapshot. Later events stay pending.
+          let failures=0;
+          for(let i=0;i<ringingEvents.length;i+=5){
+            const results=await Promise.allSettled(ringingEvents.slice(i,i+5).map(event=>
+              acknowledgeMonitoringCardRequest(event.cardId,event.id)));
+            failures+=results.filter(result=>result.status==='rejected').length;
+          }
+          if(ringingEvents.length)await invalidateMonitoring();
+          return failures;
+        },
         isLoading: cardsQuery.isPending || eventsQuery.isPending,
         pollingError: cardsQuery.isError || eventsQuery.isError,
         lastSyncAtUtc:cardsQuery.dataUpdatedAt&&eventsQuery.dataUpdatedAt?new Date(Math.min(cardsQuery.dataUpdatedAt,eventsQuery.dataUpdatedAt)).toISOString():null,

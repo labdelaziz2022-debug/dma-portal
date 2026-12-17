@@ -96,6 +96,7 @@ export function AtdlAnalysisPage() {
     <ScreenHeader title="ATDL Trade Analysis" lastUpdatedUtc={report?.lastUpdatedUtc} isRefreshing={query.isFetching} onRefresh={()=>{setRefresh(value=>value+1);setSelected(new Set());}}/>
     <p className="atdl-intro">Executed activity from PostTrade · Order-date basis · Bloomberg resolved from ISIN · Latest-reference USD valuation</p>
     <AnalysisSourceLinks/>
+    <div className="atdl-split">
       <form className="atdl-filters" onSubmit={apply}>
       <div className="atdl-filter-main">
         <label>From date<input type="date" value={draft.fromDate} onChange={e=>setDraft({...draft,fromDate:e.target.value})} required/></label>
@@ -114,7 +115,7 @@ export function AtdlAnalysisPage() {
       </div></details>
       <small>Source fields use exact matches. Bloomberg and search use partial matches across the matching dataset. Account-code search requires reveal permission.</small>
     <FilterDraftNotice draft={draft} applied={applied}/>
-    </form>
+    </form><div style={{minWidth:0}}>
     {formError&&<p className="atdl-warning" role="alert">{formError}</p>}
     {query.isError&&<ErrorBanner message={query.error instanceof Error?query.error.message:'ATDL could not be loaded.'} onRetry={()=>void query.refetch()}/>}
     {query.isPending&&<LoadingSkeleton rows={7}/>}
@@ -150,6 +151,7 @@ export function AtdlAnalysisPage() {
         <nav className="atdl-pagination" aria-label="ATDL pagination"><span>{formatNumber(report.totalCount)} matching rows · {selected.size} selected</span><button className="btn btn--ghost" disabled={!report.data.length} onClick={()=>setSelected(new Set(report.data.map(row=>row.id)))}>Select page</button><button className="btn btn--ghost" disabled={!selected.size} onClick={()=>setSelected(new Set())}>Clear selection</button><button className="btn btn--secondary" disabled={page<=1||query.isFetching} onClick={()=>{setPage(value=>value-1);setSelected(new Set());}}>Previous</button><span>{page} / {Math.max(1,Math.ceil(report.totalCount/50))}</span><button className="btn btn--secondary" disabled={page*50>=report.totalCount||query.isFetching} onClick={()=>{setPage(value=>value+1);setSelected(new Set());}}>Next</button></nav>
       </section>
     </>}
+    </div></div>
     <p className="atdl-basis">Source: pti.Orders + pti.Executions · Amount = Σ(LastShares × execution Price). Only executed orders are included. Quantities span securities; local values stay separated by currency. USD uses latest cached rates, not historical trade-date FX. Direction: OrderSideID 1 = Buy, 2 = Sell, other values = Short sell. Unknown directions from custom mappings are not treated as zero. Client names appear only when both account codes consistently identify one client in the verified market. Unresolved account pairs are not labelled as end-client identities. Net quantity is execution activity, not holdings or profit.</p>
   </div>;
 }

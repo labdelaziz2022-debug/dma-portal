@@ -3,6 +3,6 @@ export function setPortalTheme(dark: boolean) {
 }
 
 export function readPortalTheme() {
-  try { return localStorage.getItem('dma.ui.theme') === 'dark'; }
-  catch { return false; }
+  try { return localStorage.getItem('dma.ui.theme') !== 'light'; }
+  catch { return true; }
 }

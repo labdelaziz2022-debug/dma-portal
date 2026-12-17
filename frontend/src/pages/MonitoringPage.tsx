@@ -72,15 +72,7 @@ export function MonitoringPage() {
   const [search, setSearch] = useState("");
   const [severity, setSeverity] = useState<MonitoringSeverity | "all">("all");
   const [stateFilter, setStateFilter] = useState<CardStateFilter>("all");
-  const [compact, setCompact] = useState(() => {
-    try { return localStorage.getItem("dma-portal.monitoring.layout") === "compact"; }
-    catch { return false; }
-  });
-  const changeLayout = (next: boolean) => {
-    setCompact(next);
-    try { localStorage.setItem("dma-portal.monitoring.layout", next ? "compact" : "expanded"); }
-    catch { /* Layout preferences are optional. */ }
-  };
+  const compact = true;
   const settingsReadyRef = useRef(false);
   const savedResultFiltersRef = useRef<Awaited<ReturnType<typeof fetchUserSettings>>["data"][number]["monitoringView"]["resultFilters"]>([]);
   const isAdmin = user?.role === "admin";
@@ -188,7 +180,7 @@ export function MonitoringPage() {
 
       <section className="monitor-api-section" aria-label="API monitoring"><h2>API monitoring</h2><p>Additional API-backed cards use the same live monitoring experience.</p><div className="monitor-api-grid"><ApiMonitorCards/></div></section>
 
-      {!compact&&<MonitoringColumnEditor view={columnView} />}
+      <MonitoringColumnEditor view={columnView} />
       <p className="monitor-live-status" role="status">{pollingError ? "Updates disconnected — retrying automatically" : "Live alert checks every 4 seconds"} · {cards.filter(card => card.monitoringEnabled).length}/{cards.length} monitors enabled · Card schedules use UTC</p>
       {pollingError && <ErrorBanner message="Automatic alert updates are disconnected. Reconnecting automatically; displayed results may be stale." />}
       {(refreshMutation.isError || cardRefresh.isError || settingsQuery.isError || settingsMutation.isError) && <ErrorBanner message="The alert inbox could not be fully synchronized. The latest loaded alerts are still shown." />}
@@ -206,7 +198,7 @@ export function MonitoringPage() {
       </section>
 
       </details>
-<button className="btn btn--secondary" aria-pressed={arranging} onClick={()=>setArranging(value=>!value)}>{arranging?"Done arranging":"Arrange cards"}</button>{arranging&&<><small>Drag cards or use arrows to reorder</small><button className="btn btn--ghost" onClick={()=>persistOrder([])}>Reset order</button></>}<div className="monitor-layout-switch" role="group" aria-label="Card layout"><button type="button" aria-pressed={compact} onClick={() => changeLayout(true)}>Compact</button><button type="button" aria-pressed={!compact} onClick={() => changeLayout(false)}>Expanded</button></div></div>
+<button className="btn btn--secondary" aria-pressed={arranging} onClick={()=>setArranging(value=>!value)}>{arranging?"Done arranging":"Arrange cards"}</button>{arranging&&<><small>Drag cards or use arrows to reorder</small><button className="btn btn--ghost" onClick={()=>persistOrder([])}>Reset order</button></>}<Link className="btn btn--secondary" to="/all-cards">All cards</Link></div>
       <section className="monitor-primary-filters" aria-label="Rejection search filters"><div><span>REJECTION SEARCH</span><strong>Broker, security and side</strong></div><MonitoringRejectionFilters rows={allRows} filters={rejectionFilters} onChange={setRejectionFilters} embedded /></section>
       <section className={`monitor-alert-grid${compact ? " monitor-alert-grid--compact" : ""}`} aria-label="Monitoring cards">
         <ApiRejectedOrdersCard compact={compact}/>

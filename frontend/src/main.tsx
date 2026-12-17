@@ -1,3 +1,4 @@
+import {installPopupDismissal} from "./lib/popupDismissal";
 import {BrokerIdentityProvider} from './context/BrokerIdentityContext';
 import { ServiceMonitoringProvider } from './context/ServiceMonitoringContext';
 import { StrictMode } from "react";
@@ -38,6 +39,8 @@ const queryClient = new QueryClient({
 });
 
 setPortalTheme(readPortalTheme());
+document.documentElement.dataset.density="compact";
+installPopupDismissal();
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Root element not found");
