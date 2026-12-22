@@ -87,6 +87,21 @@ await RejectAsync(async()=>await accounts.ResolveDirectory(DirectoryIdentity("al
 var disabled=await accounts.Save(approved.Id,new(approved.Username,approved.DisplayName,approved.Role,approved.Desks,false,false,approved.Revision),PortalAccounts.SuperAdmin,ct);
 await RejectAsync(async()=>await accounts.ResolveDirectory(DirectoryIdentity("alice-id","alice@company.test"),ct),403);
 await accounts.Delete(disabled.Id,disabled.Revision,PortalAccounts.SuperAdmin,ct);
+{
+    var admin=PortalAccounts.SuperAdmin;
+    var localEdit=new AccountEdit("portal:demo","Example","et_member",["egypt"],false,true,"","Test-only-long-passphrase!");
+    await RejectAsync(async()=>await accounts.Save(null,localEdit with{PortalPassword="short"},admin,ct),400);
+    var created=await accounts.Save(null,localEdit,admin,ct);
+    await RejectAsync(async()=>await accounts.LoginPortal(new(created.Username,"wrong"),ct),401);
+    var signed=await accounts.LoginPortal(new(created.Username,localEdit.PortalPassword!),ct);
+    Check((await accounts.Verify(signed.Token,ct))?.Role=="et_member"&&!signed.User.IsSuperAdmin,"portal account role");
+    await RejectAsync(async()=>await accounts.Save(null,localEdit,signed.User,ct),403);
+    var reset=await accounts.Save(created.Id,localEdit with{Revision=created.Revision,PortalPassword="Different-long-passphrase!"},admin,ct);
+    Check(await accounts.Verify(signed.Token,ct) is null,"password reset revokes sessions");
+    await RejectAsync(async()=>await accounts.LoginPortal(new(created.Username,localEdit.PortalPassword!),ct),401);
+    await accounts.Delete(reset.Id,reset.Revision,admin,ct);
+}
+
 await RejectAsync(async()=>await accounts.ResolveDirectory(DirectoryIdentity("alice-id","alice@company.test"),ct),403);
 await accounts.ChangePassword(new("Test-only-long-passphrase!","Changed-long-passphrase!"),PortalAccounts.SuperAdmin,ct);
 Check(await accounts.Verify(localToken,ct)==null,"password rotation revokes all sessions");

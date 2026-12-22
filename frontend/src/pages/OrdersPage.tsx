@@ -1302,6 +1302,14 @@ export function OrdersPage() {
             rows={visibleRows}
             defaultDensity="compact"
             defaultFiltersVisible
+            fullscreenActions={clearSearch=><>
+              <button type="button" className="btn btn--secondary" disabled={page<=1||listQuery.isFetching} onClick={()=>setPage(page-1)}>Previous</button>
+              <span>Page {page} / {totalPages}</span>
+              <button type="button" className="btn btn--secondary" disabled={page>=totalPages||listQuery.isFetching} onClick={()=>setPage(page+1)}>Show more orders</button>
+              <button type="button" className="btn btn--ghost orders-clear-filters" onClick={()=>{clearSearch();clearTableFilters();}}>Clear Filters</button>
+              <button type="button" className="btn btn--ghost" disabled={!selectedOrderIds.size} onClick={()=>setSelectedOrderIds(new Set())}>Clear selection</button>
+              {selectedOrderIds.size>0&&applied.source==='today'&&<Link className="btn btn--primary" to={`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`}>Force cancel selected ({selectedOrderIds.size}) ↗</Link>}
+            </>}
             exportMenu={<details className="portal-table-export orders-export-menu">
               <summary className="btn btn--ghost">{isExporting ? 'Exporting…' : 'Export'}</summary>
               <div>

@@ -209,3 +209,19 @@ html[data-density=compact] {
 @media(max-width:1180px){
   .atdl-page .atdl-split .atdl-viz-primary {grid-template-columns:minmax(0,1fr)}
 }
+
+:root[data-theme=dark]::selection,
+:root[data-theme=dark] *::selection {
+  background-color:#ffdc65!important;
+  color:#101820!important;
+  -webkit-text-fill-color:#101820!important;
+  text-shadow:none!important;
+}
+.workspace-table-panel[data-table-fullscreen] .portal-table-toolbar {
+  display:flex!important;
+  flex-wrap:wrap!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  flex-shrink:0;
+}

@@ -578,3 +578,48 @@ test('ATDL stacks filters in one column',async({page})=>{
  await page.goto('/atdl-analysis');
  await expect(page.locator('.atdl-filter-main')).toHaveCSS('flex-direction','column');
 });
+
+test('Fullscreen orders page, clear and force cancel controls',async({page})=>{
+ await mockOrdersWorkspace(page);
+ const order={orderId:'101',marketId:1,securityId:1001,orderType:'Buy',hubName:'DMA',b2bBroker:'TEST-BROKER',localBrokerCode:'LOCAL',account:'MASKED',clientName:'',market:'EGX',stock:'TEST',quantity:100,price:10,executedQuantity:25,executionCount:1,orderStatus:'Partial',fixStatus:'Sent',orderExpiryTerm:'Day',expiryDate:null,executionTerm:'Regular',ib:'',orderTime:new Date(Date.now()-120_000).toISOString(),bloombergCode:'TEST EY',reutersId:null,sedol:null,isin:'EG0001',exchangeSymbol:'TEST',rejectReason:null};
+ await page.route(/\/api\/screens\/orders\?/,r=>r.fulfill({json:{...envelope,data:[{...order,orderId:new URL(r.request().url()).searchParams.get('page')==='2'?'202':'101'}],totalCount:101}}));
+ await page.goto('/orders');
+ await page.getByRole('button',{name:'Fullscreen',exact:true}).click();
+ const panel=page.locator('[data-table-fullscreen]');
+ const selection=await panel.locator(".orders-id-button").first().evaluate(element=>{const style=getComputedStyle(element,"::selection");return [style.color,style.backgroundColor];});
+ expect(selection).toEqual(["rgb(16, 24, 32)","rgb(255, 220, 101)"]);
+ await panel.locator('tbody .data-table__select-col').first().click({position:{x:3,y:3}});
+ await panel.getByText('Show more orders').click();
+ await expect(panel.locator('.orders-id-button')).toHaveText('#202');
+ await panel.getByText('Clear selection',{exact:true}).first().click();
+ await panel.getByText('Clear Filters',{exact:true}).click();
+ await expect(panel.locator('.orders-id-button')).toHaveText('#101');
+ await panel.locator('tbody .data-table__select-col').first().click({position:{x:3,y:3}});
+ await panel.getByRole('link',{name:/Force cancel selected/}).click();
+ await expect(page).toHaveURL(/force-cancel\?orderIds=101/);
+});
+test('Portal account creation requires matching password and shows sign-in name',async({page})=>{
+ await mockOrdersWorkspace(page);
+ await page.route('**/api/admin/desks',route=>route.fulfill({json:{desks:[{id:'egypt',name:'Egypt',scopes:['egypt'],revision:'1'}]}}));
+ let submitted=false;
+ await page.route('**/api/admin/users',route=>{
+  if(route.request().method()==='POST'){
+   const body=route.request().postDataJSON();
+   submitted=body.username==='portal:alex'&&body.portalPassword==='Example-long-passphrase';
+  }
+  return route.fulfill({json:{users:[]}});
+ });
+ await page.goto('/access-control?section=users');
+ await page.getByText('Add portal user',{exact:true}).click();
+ await page.getByLabel('Full name',{exact:true}).fill('Alex');
+ await page.getByLabel('Portal username').fill('alex');
+ await expect(page.getByText('portal:alex',{exact:true})).toBeVisible();
+ await page.locator('[name=portalPassword]').fill('Example-long-passphrase');
+ await page.locator('[name=confirmPassword]').fill('Different-long-passphrase');
+ await page.getByText('Save user',{exact:true}).click();
+ await expect(page.getByText('Passwords do not match.')).toBeVisible();
+ expect(submitted).toBe(false);
+ await page.locator('[name=confirmPassword]').fill('Example-long-passphrase');
+ await page.getByText('Save user',{exact:true}).click();
+ await expect.poll(()=>submitted).toBe(true);
+});

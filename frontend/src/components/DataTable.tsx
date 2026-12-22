@@ -43,6 +43,7 @@ interface DataTableProps<T> {
   filtersAboveHeaders?: boolean;
   alwaysShowColumnFilters?: boolean;
   exportMenu?: ReactNode;
+  fullscreenActions?: (clearSearch:()=>void)=>ReactNode;
   defaultDensity?:'compact'|'standard'|'comfortable';
   rowClassName?: (row:T)=>string|undefined;
 }
@@ -71,7 +72,7 @@ export function DataTable<T>({
   defaultFiltersVisible=true,
   filtersAboveHeaders=false,
   alwaysShowColumnFilters=true,
-  exportMenu,
+  exportMenu, fullscreenActions,
   defaultDensity='comfortable',
   rowClassName,
 }: DataTableProps<T>) {
@@ -293,6 +294,9 @@ export function DataTable<T>({
           <div className="portal-table-view-save"><input aria-label="Table view name" value={viewName} onChange={event=>setViewName(event.target.value)} placeholder="View name" maxLength={40}/><button type="button" disabled={!viewName.trim()} onClick={saveCurrentView}>Save view</button></div>
           {savedTableViews.length>0&&<div className="portal-table-views" aria-label="Saved table views">{savedTableViews.map(view=><span key={view.name}><button type="button" onClick={()=>applyView(view)}>{view.name}</button><button type="button" aria-label={`Delete ${view.name} view`} onClick={()=>persistViews(savedTableViews.filter(item=>item.name!==view.name))}>×</button></span>)}</div>}
         </TableColumnManager>
+        {fullscreen&&fullscreenActions?.(()=>{
+          setTableSearch('');setSearchColumn('');setColumnValues({});setColumnTexts({});
+        })}
         {exportMenu ?? (<details className="portal-table-export" onToggle={event=>positionToolbarMenu(event.currentTarget)}><summary className="btn btn--ghost">Export</summary><div><button type="button" onClick={()=>exportRows('loaded')}>Loaded rows · visible columns</button>{selectable&&<button type="button" disabled={!selectedIds?.size} onClick={()=>exportRows('selected')}>Selected rows · visible columns</button>}{onExportAll&&<button type="button" onClick={()=>void onExportAll(visibleColumns.map(column=>column.key))}>All screen-filtered data · visible columns</button>}</div></details>)}
         {selectable&&<button type="button" className="btn btn--ghost" onClick={()=>{const allSelected=searchedRows.length>0&&searchedRows.every(row=>selectedIds?.has(getRowId(row)));searchedRows.forEach(row=>{const id=getRowId(row);if(allSelected?selectedIds?.has(id):!selectedIds?.has(id))onToggleSelect?.(id);});}}>{searchedRows.length>0&&searchedRows.every(row=>selectedIds?.has(getRowId(row)))?'Clear page selection':'Select page'}</button>}
         <button ref={fullscreenButton} type="button" className="btn btn--secondary" aria-pressed={fullscreen} onClick={()=>void toggleFullscreen()}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>

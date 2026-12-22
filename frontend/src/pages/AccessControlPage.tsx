@@ -45,7 +45,7 @@ export function AccessControlPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const section = params.has('monitorCardId') ? 'monitoring' : params.get('section') ?? 'permissions';
-  const sections = [...(user?.isSuperAdmin ? [{id:'users',label:'Users & sign-in',hint:'Manage AD access'},{id:'database',label:'Database',hint:'Test Windows connection'}] : []),{id:'apis',label:'APIs & integrations',hint:'Endpoints & credentials'},{id:'permissions',label:'Screen permissions',hint:'Control role access'},{id:'monitoring',label:'Cards & alerts',hint:'Schedules, sounds & rules'},{id:'groups',label:'Broker groups',hint:'Manage client lists'},{id:'refresh',label:'Refresh schedules',hint:'Your screen refresh settings'}];
+  const sections = [...(user?.isSuperAdmin ? [{id:'users',label:'Users & sign-in',hint:'Manage portal and AD users'},{id:'database',label:'Database',hint:'Test Windows connection'}] : []),{id:'apis',label:'APIs & integrations',hint:'Endpoints & credentials'},{id:'permissions',label:'Screen permissions',hint:'Control role access'},{id:'monitoring',label:'Cards & alerts',hint:'Schedules, sounds & rules'},{id:'groups',label:'Broker groups',hint:'Manage client lists'},{id:'refresh',label:'Refresh schedules',hint:'Your screen refresh settings'}];
   const [screenSearch, setScreenSearch] = useState('');
   const [groupSearch, setGroupSearch] = useState('');
   const roleLabel = (role: Role) => ({admin:'Administrator',et_member:'ET team',brokerage_support:'Brokerage support'})[role];

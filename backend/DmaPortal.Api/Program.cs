@@ -152,6 +152,10 @@ app.MapPost("/api/auth/portal-login",async(HttpContext context,PortalAccounts ac
     if(body.Username is null||body.Password is null||body.Username.Length>200||body.Password.Length>256)throw new ApiException(400,"Invalid credentials.");
     body=body with {Username=body.Username.Trim()};
     if(await accounts.IsAdministratorUsername(body.Username,context.RequestAborted))return Results.Ok(new{token=await accounts.Login(body,context.RequestAborted),user=PortalAccounts.SuperAdmin});
+    if(body.Username.StartsWith("portal:",StringComparison.OrdinalIgnoreCase)){
+        var portal=await accounts.LoginPortal(body,context.RequestAborted);
+        return Results.Ok(new{token=portal.Token,user=portal.User});
+    }
     if(!ldap)throw new ApiException(400,"Corporate credential sign-in is not configured for this profile. Use company single sign-on or the portal administrator account.");
     LdapSignIn.ValidateTransport(context.Request.IsHttps,context.Request.Headers.Origin,$"{context.Request.Scheme}://{context.Request.Host}","1");
     var result=await directory.Login(new(body.Username,body.Password),context.RequestAborted);return Results.Ok(new{token=result.Token,user=result.User});
@@ -174,10 +178,14 @@ app.MapPut("/api/admin/desks/{id}",async(string id,HttpContext context,PortalAcc
 app.MapDelete("/api/admin/desks/{id}",async(string id,string revision,HttpContext context,PortalAccounts accounts)=>{await accounts.DeleteDesk(id,revision,PortalUser.From(context.User),context.RequestAborted);return Results.NoContent();}).RequireAuthorization();
 app.MapGet("/api/admin/users",async(HttpContext context,PortalAccounts accounts)=>Results.Ok(new{users=await accounts.List(PortalUser.From(context.User),context.RequestAborted)})).RequireAuthorization();
 app.MapPost("/api/admin/users",async(HttpContext context,PortalAccounts accounts)=>{
-    var body=await context.Request.ReadFromJsonAsync<AccountEdit>(context.RequestAborted)??throw new ApiException(400,"User required.");return Results.Ok(await accounts.Save(null,body,PortalUser.From(context.User),context.RequestAborted));
+    var body=await context.Request.ReadFromJsonAsync<AccountEdit>(context.RequestAborted)??throw new ApiException(400,"User required.");
+    if(body.PortalPassword is not null&&!context.Request.IsHttps&&!builder.Environment.IsDevelopment())throw new ApiException(400,"HTTPS is required.");
+    return Results.Ok(await accounts.Save(null,body,PortalUser.From(context.User),context.RequestAborted));
 }).RequireAuthorization();
 app.MapPut("/api/admin/users/{id}",async(string id,HttpContext context,PortalAccounts accounts)=>{
-    var body=await context.Request.ReadFromJsonAsync<AccountEdit>(context.RequestAborted)??throw new ApiException(400,"User required.");return Results.Ok(await accounts.Save(id,body,PortalUser.From(context.User),context.RequestAborted));
+    var body=await context.Request.ReadFromJsonAsync<AccountEdit>(context.RequestAborted)??throw new ApiException(400,"User required.");
+    if(body.PortalPassword is not null&&!context.Request.IsHttps&&!builder.Environment.IsDevelopment())throw new ApiException(400,"HTTPS is required.");
+    return Results.Ok(await accounts.Save(id,body,PortalUser.From(context.User),context.RequestAborted));
 }).RequireAuthorization();
 app.MapPost("/api/admin/users/{id}/approve",async(string id,HttpContext context,PortalAccounts accounts)=>{
     var body=await context.Request.ReadFromJsonAsync<JsonObject>(context.RequestAborted);return Results.Ok(await accounts.Approve(id,body?["revision"]?.GetValue<string>()??"",PortalUser.From(context.User),context.RequestAborted));
