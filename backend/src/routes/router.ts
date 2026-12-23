@@ -106,7 +106,12 @@ routerRouter.get('/router/mappings', requireScreen('router'), async (req, res, n
     const b2bBrokerIdRaw = stringQuery(req.query.b2bBrokerId);
     const b2bBrokerId = b2bBrokerIdRaw === undefined ? undefined : Number(b2bBrokerIdRaw);
     const pageSize = Math.min(Number(stringQuery(req.query.pageSize) ?? 500) || 500, 1000);
+    const page=Number(stringQuery(req.query.page)??1);
+    if(!Number.isSafeInteger(page)||page<1||page>2147483||!Number.isInteger(pageSize)||pageSize<1){
+      res.status(400).json({error:'Invalid mapping page.'});return;
+    }
     const rows = await findRouterMappings({
+      page,
       pageSize,
       router: stringQuery(req.query.router),
       b2bBrokerId: b2bBrokerId !== undefined && Number.isFinite(b2bBrokerId) ? b2bBrokerId : undefined,

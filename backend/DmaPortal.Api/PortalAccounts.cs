@@ -100,7 +100,10 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
         if(!ok)throw new ApiException(401,"Invalid credentials or temporarily locked account.");return token;
     }
     private const string LocalIssuer="dma:portal-password";
+    public Task<bool> HasPortalName(string username,CancellationToken ct)=>Access(false,s=>
+        s.Users.Any(u=>u.Issuer==LocalIssuer&&u.Username.Equals("portal:"+username,StringComparison.OrdinalIgnoreCase)),"","",ct);
     public async Task<(string Token,PortalUser User)> LoginPortal(AdminLogin login,CancellationToken ct) {
+        if(!login.Username.StartsWith("portal:",StringComparison.OrdinalIgnoreCase))login=login with {Username="portal:"+login.Username};
         var token="local_"+Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var user=await Access<PortalUser?>(true,s=>{
             var u=s.Users.SingleOrDefault(x=>x.Issuer==LocalIssuer&&x.Enabled&&x.Username.Equals(login.Username,StringComparison.OrdinalIgnoreCase));
@@ -185,7 +188,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
             if(old is null && s.Users.Count>=500)throw new ApiException(400,"Account limit reached.");
             var local=old is null?edit.PortalPassword is not null:old.Issuer==LocalIssuer;
             if(local){
-                if(!System.Text.RegularExpressions.Regex.IsMatch(edit.Username,@"^portal:[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")||edit.Username.Equals(s.AdminUsername,StringComparison.OrdinalIgnoreCase))
+                if(edit.Username.Equals("portal:admin",StringComparison.OrdinalIgnoreCase)||edit.Username.Equals("portal:"+s.AdminUsername,StringComparison.OrdinalIgnoreCase)||!System.Text.RegularExpressions.Regex.IsMatch(edit.Username,@"^portal:[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")||edit.Username.Equals(s.AdminUsername,StringComparison.OrdinalIgnoreCase))
                     throw new ApiException(400,"Choose a portal username with 1–64 letters, numbers, dots, underscores or hyphens.");
                 if(edit.PortalPassword is not null){
                     ValidatePassword(edit.PortalPassword);

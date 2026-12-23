@@ -1,3 +1,4 @@
+import {fullResults} from '../lib/fullResults';
 import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import { SearchField } from "../components/SearchField";
@@ -288,7 +289,7 @@ export function SecuritiesPage() {
           <>
             <DataTable defaultFiltersVisible
               columns={columns}
-              rows={rows}
+              rows={rows} remoteRows={{key:[filters,searchQuery.dataUpdatedAt],load:signal=>fullResults(PAGE_SIZE,page=>searchSecurities({...filters,page},signal))}}
               getRowId={(row) => row.securityId}
               sorting={{key:filters.sortKey??'securityId',direction:filters.sortDirection??'asc'}}
               onSortChange={(sortKey,sortDirection)=>{setExpandedId(null);setFilters(current=>({...current,sortKey,sortDirection,page:1}));setDraft(current=>({...current,sortKey,sortDirection}));}}

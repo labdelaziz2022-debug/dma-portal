@@ -657,7 +657,8 @@ export function OrdersPage() {
     () => ({ ...exportParams, page, pageSize: 100 }),
     [exportParams, page],
   );
-  const pageFiltersActive = Object.keys(pageColumnFilters).length > 0 || Object.values(textFilters).some(filter => filter.query.trim());
+  const [quick,setQuick]=useState({text:'',column:''});
+  const pageFiltersActive = !!quick.text.trim() || Object.keys(pageColumnFilters).length > 0 || Object.values(textFilters).some(filter => filter.query.trim());
   const allOrdersQuery = useQuery({
     queryKey: ['orders-full-result', columnUser?.id, orderViewerKey, exportParams],
     queryFn: ({signal}) => fetchAllOrderRows(exportParams, signal),
@@ -1038,13 +1039,13 @@ export function OrdersPage() {
     ...PRIMARY_ORDER_COLUMNS,
     ...columns.map(column => column.key).filter(key => !PRIMARY_ORDER_COLUMNS.includes(key)),
   ], columnUser?.id, 'orders');
-  const matchingOrders = useMemo(() => pageFiltersActive ? allOrdersQuery.data?.filter(row => columns.every(column => {
+  const matchingOrders = useMemo(() => pageFiltersActive ? allOrdersQuery.data?.filter(row => (!quick.text.trim()||columns.some(c=>(!quick.column||quick.column===c.key)&&lookupValue(c,row).toLowerCase().includes(quick.text.trim().toLowerCase())))&&columns.every(column => {
     const selected = pageColumnFilters[column.key];
     const text = textFilters[column.key];
     if (!selected && !text?.query.trim()) return true;
     const value = lookupValue(column, row);
     return (!selected || selected.includes(value)) && (!text || columnTextMatches(value, text));
-  })) : undefined,[allOrdersQuery.data,columns,pageColumnFilters,pageFiltersActive,textFilters]);
+  })) : undefined,[allOrdersQuery.data,columns,pageColumnFilters,pageFiltersActive,textFilters,quick]);
   const totalCount = pageFiltersActive ? matchingOrders?.length ?? 0 : lastPage?.totalCount ?? rows.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / 100));
   const firstVisible = totalCount === 0 ? 0 : (page - 1) * 100 + 1;
@@ -1111,6 +1112,7 @@ export function OrdersPage() {
   }
 
   function clearTableFilters() {
+    setQuick({text:'',column:''});
     setPageColumnFilters({});
     setTextFilters({});
     const clean = tableFilters(defaultFilters());
@@ -1300,6 +1302,7 @@ export function OrdersPage() {
             onSortChange={(key, direction) => { setSorting({ key, direction }); setPage(1); setExpandedRowId(null); }}
             columns={arrangedColumns}
             rows={visibleRows}
+            globalSearch={{...quick,change:(text,column)=>{setQuick({text,column});setPage(1);setExpandedRowId(null);}}}
             defaultDensity="compact"
             defaultFiltersVisible
             fullscreenActions={clearSearch=><>

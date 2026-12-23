@@ -174,7 +174,7 @@ test('B2B connections share verified broker and fund-manager groups',async({page
 });
 
 
-test('shared table toolbar searches loaded rows and fullscreen preserves column settings',async({page})=>{
+test('shared table toolbar searches results and fullscreen preserves column settings',async({page})=>{
  await page.route('**/api/screens/tasks',route=>route.fulfill({json:{data:['Alpha','Beta'].map((name,index)=>({id:`fixture-${index}`,title:`Toolbar ${name}`,description:'Synthetic task',assignee:'Fixture operator',priority:'normal',status:'todo',dueAtUtc:null,createdById:session.user.id,createdByName:'Fixture operator',createdByEmail:'fixture@invalid.test',createdAtUtc:'2026-11-15T08:00:00Z',updatedAtUtc:'2026-11-15T08:00:00Z',completedAtUtc:null})),warnings:[]}}));
  await page.goto('/tasks');
  const panel=page.locator('.workspace-table-panel').first();
@@ -184,7 +184,7 @@ test('shared table toolbar searches loaded rows and fullscreen preserves column 
  expect(await page.evaluate(()=>Boolean(document.fullscreenElement))).toBe(true);
  await expect(panel.locator('th.portal-cell-pinned-left').first()).toBeVisible();
  await expect(panel.locator('th.portal-cell-pinned-right').first()).toBeVisible();
- const search=panel.getByRole('searchbox',{name:/Find in .* loaded rows/});
+ const search=panel.getByRole('searchbox',{name:/Find in .* results/});
  await search.fill('Toolbar Alpha');
  await expect(panel.locator('tbody tr').filter({hasText:'Toolbar Alpha'})).toHaveCount(1);
  await expect(panel.locator('tbody tr').filter({hasText:'Toolbar Beta'})).toHaveCount(0);
@@ -484,4 +484,20 @@ test('Broker query failure is not shown as an empty successful search',async({pa
  await expect(page.getByText('Connections could not be loaded.',{exact:false})).toBeVisible();
  await expect(page.getByText('No B2Broker connections match these filters.',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('searchbox',{name:'Connection code',exact:true})).toBeVisible();
+});
+
+test('Securities column lookup and search include page two',async({page})=>{
+ await page.route(/\/api\/screens\/securities\?/,route=>{
+  const url=new URL(route.request().url());
+  const result=referenceFixture(url) as {data:Record<string,unknown>[]};
+  const second=url.searchParams.get('page')==='2';
+  return route.fulfill({json:{...result,totalCount:101,data:[{...result.data[0],securityId:second?'900002':'900001',bloombergCode:second?'SECOND EY':'FIRST EY'}]}});
+ });
+ await page.goto('/securities');
+ const table=page.locator('.workspace-table-panel').first();
+ await expect(table.locator('tbody')).toContainText('FIRST EY');
+ await table.getByRole('button',{name:'Choose Bloomberg security values'}).click();
+ await page.getByRole('group',{name:'Bloomberg security column filter'}).getByText('SECOND EY',{exact:true}).click();
+ await expect(table.locator('tbody')).toContainText('SECOND EY');
+ await expect(table.locator('tbody')).not.toContainText('FIRST EY');
 });

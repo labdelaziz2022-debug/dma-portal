@@ -1,3 +1,4 @@
+import {fullResults} from '../lib/fullResults';
 import {useInstantFilters} from '../lib/useInstantFilters';
 import {PortalSelect} from '../components/PortalSelect';
 import { InboundRouterNav } from '../components/InboundRouterNav';
@@ -228,7 +229,7 @@ export function RouterPage() {
             expandedRowId={expandedRule}
             renderExpandedRow={row=><><OperationsRecord row={row} title="Resolved routing rule"/>{row.b2bBrokerId && <Link className="btn btn--secondary" to={`/b2broker?b2bBrokerId=${encodeURIComponent(row.b2bBrokerId)}`}>View broker profile ↗</Link>}</>}
             columns={mappingColumns}
-            rows={mappings}
+            rows={mappings} remoteRows={{key:[mappingParams,mappingsQuery.dataUpdatedAt],load:signal=>fullResults(500,page=>fetchRouterMappings({...mappingParams,page},signal))}}
             getRowId={row=>JSON.stringify(row)}
             caption="DMA routing configuration"
           />

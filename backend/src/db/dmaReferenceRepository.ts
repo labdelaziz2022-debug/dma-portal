@@ -188,6 +188,7 @@ export async function findInboundActivity(filters: RouterFilters) {
 }
 
 export interface RouterMappingFilters {
+  page?: number;
   pageSize: number;
   router?: string;
   b2bBrokerId?: number;
@@ -210,7 +211,7 @@ function rawRouterName(router: string): string {
 
 export async function findRouterMappings(filters: RouterMappingFilters) {
   const pool = await getSqlPool(ordersDatabase());
-  const request = pool.request().input('PageSize', sql.Int, filters.pageSize);
+  const request = pool.request().input('PageSize', sql.Int, filters.pageSize).input('Offset',sql.Int,((filters.page??1)-1)*filters.pageSize);
   const predicates: string[] = [];
 
   if (filters.router) {
@@ -254,7 +255,7 @@ export async function findRouterMappings(filters: RouterMappingFilters) {
 
   const result = await request.query<UnknownRow>(`
     ${routingConfigurationCte()}
-    SELECT TOP (@PageSize)
+    SELECT
       Router AS router,
       B2BBrokerCode AS b2bBrokerCode,
       B2BBrokerID AS b2bBrokerId,
@@ -268,7 +269,8 @@ export async function findRouterMappings(filters: RouterMappingFilters) {
       MarketCodeValidationWithB2bbroker AS routeStatus
     FROM Resolved
     ${predicates.length ? `WHERE ${predicates.join('\n      AND ')}` : ''}
-    ORDER BY Router, B2BBrokerCode, MarketCode
+    ORDER BY Router, B2BBrokerCode, MarketCode, B2BBrokerID, MarketID, MarketCodeType, SecurityCode, HandleInstruction, AccountCode, TargetSystem, MarketCodeValidationWithB2bbroker
+    OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY
   `);
 
   return result.recordset.map((row) => ({

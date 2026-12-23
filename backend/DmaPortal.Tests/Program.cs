@@ -93,6 +93,9 @@ await accounts.Delete(disabled.Id,disabled.Revision,PortalAccounts.SuperAdmin,ct
     await RejectAsync(async()=>await accounts.Save(null,localEdit with{PortalPassword="short"},admin,ct),400);
     var created=await accounts.Save(null,localEdit,admin,ct);
     await RejectAsync(async()=>await accounts.LoginPortal(new(created.Username,"wrong"),ct),401);
+    Check(await accounts.HasPortalName("demo",ct),"bare portal username resolved before LDAP");
+    var bare=await accounts.LoginPortal(new("DEMO",localEdit.PortalPassword!),ct);
+    Check((await accounts.Verify(bare.Token,ct))?.Id==created.Id,"bare portal login restores session");
     var signed=await accounts.LoginPortal(new(created.Username,localEdit.PortalPassword!),ct);
     Check((await accounts.Verify(signed.Token,ct))?.Role=="et_member"&&!signed.User.IsSuperAdmin,"portal account role");
     await RejectAsync(async()=>await accounts.Save(null,localEdit,signed.User,ct),403);

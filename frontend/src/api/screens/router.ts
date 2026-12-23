@@ -20,6 +20,7 @@ export function fetchRouterMessages(
 }
 
 export interface RouterMappingsParams {
+  page?: number;
   router?: RouterName;
   b2bBrokerId?: string;
   b2bBrokerCode?: string;

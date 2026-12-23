@@ -1,3 +1,5 @@
+import {useQuery} from '@tanstack/react-query';
+import {useId} from 'react';
 import { OrderColumnLookup, columnTextMatches, type ColumnTextFilter } from './OrderColumnLookup';
 import {TableColumnManager} from './TableColumnManager';
 import {moveTableColumn} from '../lib/tableColumnOrder';
@@ -26,6 +28,10 @@ export interface ColumnDef<T> {
 interface DataTableProps<T> {
   columns: ColumnDef<T>[];
   rows: T[];
+  filterRows?: T[];
+  remoteRows?: {key:unknown;load:(signal:AbortSignal)=>Promise<T[]>};
+  globalSearch?: {text:string;column:string;change:(text:string,column:string)=>void};
+  additionalSearch?: string;
   getRowId: (row: T) => string;
   showBrokerParents?:boolean;
   onRowClick?: (row: T) => void;
@@ -55,7 +61,7 @@ type TableView = {name:string;hidden:string[];order:string[];density:'compact'|'
  * sticky headers, row selection and expandable detail. */
 export function DataTable<T>({
   columns,
-  rows,
+  rows,filterRows,remoteRows,globalSearch,additionalSearch,
   getRowId,
   showBrokerParents=true,
   onRowClick,
@@ -81,8 +87,14 @@ export function DataTable<T>({
   const restoreFullscreenFocus=useRef(true);
   const [fullscreen,setFullscreen]=useState(false);
   const [fullscreenError,setFullscreenError]=useState('');
-  const [tableSearch,setTableSearch]=useState('');
-  const [searchColumn,setSearchColumn]=useState('');
+  const [localSearch,setLocalSearch]=useState('');
+  const [localColumn,setLocalColumn]=useState('');
+  const tableSearch=globalSearch?.text??localSearch;
+  const searchColumn=globalSearch?.column??localColumn;
+  const setTableSearch=(value:string)=>globalSearch?globalSearch.change(value,searchColumn):setLocalSearch(value);
+  const setSearchColumn=(value:string)=>globalSearch?globalSearch.change(tableSearch,value):setLocalColumn(value);
+  const [lookupStarted,setLookupStarted]=useState(false);
+  const tableId=useId();
   useEffect(()=>{
     let wasActive=false;
     const changed=()=>{const active=document.fullscreenElement===panelRef.current;setFullscreen(active);if(wasActive&&!active&&restoreFullscreenFocus.current)fullscreenButton.current?.focus();wasActive=active;};
@@ -181,19 +193,26 @@ export function DataTable<T>({
     const value=column.exportAccessor?.(row)??column.sortAccessor?.(row)??column.render(row);
     return tableSearchText(value);
   }
+  const filtering=Boolean(tableSearch.trim()||additionalSearch?.trim()||columns.some(c=>columnValues[c.key]?.length||columnTexts[c.key]?.query.trim()));
+  const full=useQuery({queryKey:['table-results',tableId,remoteRows?.key],enabled:!!remoteRows&&(lookupStarted||filtering),
+    queryFn:({signal})=>remoteRows!.load(signal),retry:false,staleTime:15000,gcTime:0});
+  const source=filterRows??(remoteRows?full.data:rows);
   const searchedRows=useMemo(()=>{
+    if(globalSearch||!filtering)return rows;
+    if(!source)return [];
+    const extra=additionalSearch?.trim().toLowerCase();
     const needle=tableSearch.trim().toLocaleLowerCase();
     const targets=searchColumn?columns.filter(column=>column.key===searchColumn):columns;
     const active=columns.filter(column=>columnValues[column.key]?.length || columnTexts[column.key]?.query.trim());
-    if(!needle&&!active.length)return rows;
-    return rows.filter(row=>active.every(column=>{
+
+    return source.filter(row=>(!extra||Object.values(row as object).some(v=>typeof v==="string"&&v.toLowerCase().includes(extra)))&&active.every(column=>{
       const value=searchableValue(column,row).trim()||'—';
       const checked=columnValues[column.key], text=columnTexts[column.key];
       return (!checked?.length||checked.includes(value))&&(!text||columnTextMatches(value,text));
     })&&(!needle||targets.some(column=>searchableValue(column,row).toLocaleLowerCase().includes(needle))));
   // Search rendered children as well as explicit accessors, without invoking components.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[rows,columns,tableSearch,searchColumn,columnValues,columnTexts]);
+  },[rows,columns,tableSearch,searchColumn,columnValues,columnTexts,filtering,globalSearch,source,additionalSearch]);
   function pinClass(column:ColumnDef<T>,index:number){
     if(column.pin==='right'||/^(actions?|manage|edit)$/i.test(column.key))return 'portal-cell-pinned-right';
     if((pinned||fullscreen)&&index===0)return 'portal-cell-pinned-left';
@@ -261,8 +280,8 @@ export function DataTable<T>({
           key={col.key}
           className={[col.align === "right" ? "data-table__th--right" : "",pinClass(col,columnIndex)].filter(Boolean).join(" ")}
         >
-          {col.filter ?? (!/^(actions?|manage|edit|mute)$/i.test(col.key) && <OrderColumnLookup label={col.label}
-            options={[...new Set([...(columnValues[col.key] ?? []), ...rows.map(row=>searchableValue(col,row).trim()||'—')])].sort()}
+          {col.filter ?? (!/^(actions?|manage|edit|mute)$/i.test(col.key) && <OrderColumnLookup label={col.label} onOpen={()=>setLookupStarted(true)}
+            options={[...new Set([...(columnValues[col.key] ?? []), ...(source??[]).map(row=>searchableValue(col,row).trim()||'—')])].sort()}
             values={columnValues[col.key] ?? []}
             onChange={values=>setColumnValues(current=>({...current,[col.key]:values}))}
             inputType={rows[0] && typeof col.sortAccessor?.(rows[0])==='number' ? 'number' :
@@ -284,9 +303,9 @@ export function DataTable<T>({
     }} data-table-fullscreen={fullscreen||undefined} style={{'--table-selection-offset':selectable?'44px':'0px'} as React.CSSProperties} className={`workspace-table-panel workspace-table-panel--${density}${pinned ? " workspace-table-panel--pinned" : ""}${embedded ? " workspace-table-panel--embedded" : ""}`}>
       <div className="portal-table-toolbar" role="group" aria-label={`${caption??'Results'} table controls`}>
         <strong className="portal-table-toolbar__title">{caption??'Results'}</strong>
-        <span className="portal-table-toolbar__count" aria-live="polite">{searchedRows.length.toLocaleString()} / {rows.length.toLocaleString()} loaded</span>
-        <input className="portal-table-search" type="search" aria-label={`Find in ${caption??'results'} loaded rows`} placeholder="Find in loaded rows…" value={tableSearch} onChange={event=>setTableSearch(event.target.value)}/>
-        <details className="portal-table-filter-menu" onToggle={event=>positionToolbarMenu(event.currentTarget)}><summary className="btn btn--ghost">Filters{searchColumn?' · 1':''}</summary><div><label>Search column<select aria-label="Search loaded rows by column" value={searchColumn} onChange={event=>setSearchColumn(event.target.value)}><option value="">All columns</option>{columns.map(column=><option key={column.key} value={column.key}>{column.label}</option>)}</select></label>{hasColumnFilters&&!alwaysShowColumnFilters&&<button type="button" className="btn btn--ghost" aria-pressed={filtersVisible} onClick={()=>savePreferences(hiddenColumns,columnOrder,density,pinned,!filtersVisible)}>{filtersVisible?'Hide column filters':'Show column filters'}</button>}<button type="button" className="btn btn--ghost" onClick={()=>{setSearchColumn('');setTableSearch('');setColumnValues({});setColumnTexts({});}}>Clear table search</button><small>Searches loaded rows. Use screen filters to query all data.</small></div></details>
+        <span className="portal-table-toolbar__count" aria-live="polite">{searchedRows.length.toLocaleString()} / {(filtering?source??rows:rows).length.toLocaleString()} rows</span>
+        <input className="portal-table-search" type="search" aria-label={`Find in ${caption??'results'} results`} placeholder="Search all results…" value={tableSearch} onChange={event=>setTableSearch(event.target.value)}/>
+        <details className="portal-table-filter-menu" onToggle={event=>positionToolbarMenu(event.currentTarget)}><summary className="btn btn--ghost">Filters{searchColumn?' · 1':''}</summary><div><label>Search column<select aria-label="Search results by column" value={searchColumn} onChange={event=>setSearchColumn(event.target.value)}><option value="">All columns</option>{columns.map(column=><option key={column.key} value={column.key}>{column.label}</option>)}</select></label>{hasColumnFilters&&!alwaysShowColumnFilters&&<button type="button" className="btn btn--ghost" aria-pressed={filtersVisible} onClick={()=>savePreferences(hiddenColumns,columnOrder,density,pinned,!filtersVisible)}>{filtersVisible?'Hide column filters':'Show column filters'}</button>}<button type="button" className="btn btn--ghost" onClick={()=>{globalSearch?globalSearch.change('',''):(setLocalColumn(''),setLocalSearch(''));setColumnValues({});setColumnTexts({});}}>Clear table search</button><small>Searches across result pages.</small></div></details>
         <TableColumnManager columns={orderedColumns} hidden={hiddenColumns} widths={widths} host={fullscreen?panelRef.current:null}
           onVisibility={(key,visible)=>savePreferences(visible?hiddenColumns.filter(item=>item!==key):[...hiddenColumns,key],columnOrder)} onMove={moveColumn} onResize={resize} onFit={fitColumn} onFitAll={fitAllColumns}
           onReset={()=>{setLayouts(current=>({...current,[layoutKey]:{}}));savePreferences([],[],defaultDensity,false,defaultFiltersVisible);try{localStorage.removeItem(layoutKey);}catch{/* Reset session state. */}}}>
@@ -295,12 +314,14 @@ export function DataTable<T>({
           {savedTableViews.length>0&&<div className="portal-table-views" aria-label="Saved table views">{savedTableViews.map(view=><span key={view.name}><button type="button" onClick={()=>applyView(view)}>{view.name}</button><button type="button" aria-label={`Delete ${view.name} view`} onClick={()=>persistViews(savedTableViews.filter(item=>item.name!==view.name))}>×</button></span>)}</div>}
         </TableColumnManager>
         {fullscreen&&fullscreenActions?.(()=>{
-          setTableSearch('');setSearchColumn('');setColumnValues({});setColumnTexts({});
+          globalSearch?globalSearch.change('',''):(setLocalColumn(''),setLocalSearch(''));setColumnValues({});setColumnTexts({});
         })}
         {exportMenu ?? (<details className="portal-table-export" onToggle={event=>positionToolbarMenu(event.currentTarget)}><summary className="btn btn--ghost">Export</summary><div><button type="button" onClick={()=>exportRows('loaded')}>Loaded rows · visible columns</button>{selectable&&<button type="button" disabled={!selectedIds?.size} onClick={()=>exportRows('selected')}>Selected rows · visible columns</button>}{onExportAll&&<button type="button" onClick={()=>void onExportAll(visibleColumns.map(column=>column.key))}>All screen-filtered data · visible columns</button>}</div></details>)}
         {selectable&&<button type="button" className="btn btn--ghost" onClick={()=>{const allSelected=searchedRows.length>0&&searchedRows.every(row=>selectedIds?.has(getRowId(row)));searchedRows.forEach(row=>{const id=getRowId(row);if(allSelected?selectedIds?.has(id):!selectedIds?.has(id))onToggleSelect?.(id);});}}>{searchedRows.length>0&&searchedRows.every(row=>selectedIds?.has(getRowId(row)))?'Clear page selection':'Select page'}</button>}
         <button ref={fullscreenButton} type="button" className="btn btn--secondary" aria-pressed={fullscreen} onClick={()=>void toggleFullscreen()}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>
       </div>
+      {remoteRows&&full.isFetching&&<span role="status">Searching all pages…</span>}
+      {remoteRows&&full.isError&&<button type="button" onClick={()=>void full.refetch()}>All pages could not be loaded. Retry</button>}
       <span className="sr-only" role="status">{columnAnnouncement}</span>
       {(sortKey||selectedIds?.size||fullscreenError)&&<div className="portal-table-context">{sortKey&&<span>Sorted by {columns.find(column=>column.key===sortKey)?.label} · {sortDir==='asc'?'ascending':'descending'} · {onSortChange?'All matching results':'Loaded rows'}</span>}{Boolean(selectedIds?.size)&&<span>{selectedIds?.size} selected</span>}{fullscreenError&&<span role="status">{fullscreenError}</span>}</div>}
     <div ref={scrollRef} className="data-table-scroll" role="region" aria-label={caption??'Results table'} tabIndex={0} data-virtualized={virtualEnabled||undefined}>
@@ -359,7 +380,7 @@ export function DataTable<T>({
           {!filtersAboveHeaders && filterRow}
         </thead>
         <tbody>
-          {searchedRows.length===0&&<tr><td colSpan={visibleColumns.length+(selectable?1:0)}><div className="portal-table-empty" role="status"><strong>No matching rows</strong><span>Adjust the search or clear a filter. Your controls remain available above.</span></div></td></tr>}
+          {searchedRows.length===0&&!(remoteRows&&filtering&&!source)&&<tr><td colSpan={visibleColumns.length+(selectable?1:0)}><div className="portal-table-empty" role="status"><strong>No matching rows</strong><span>Adjust the search or clear a filter. Your controls remain available above.</span></div></td></tr>}
           {paddingTop>0&&<tr aria-hidden="true" className="data-table__virtual-space"><td colSpan={visibleColumns.length+(selectable?1:0)} style={{height:paddingTop}}/></tr>}
           {renderedRows.map(({row:tableRow,virtual}) => {
             const row=tableRow.original;

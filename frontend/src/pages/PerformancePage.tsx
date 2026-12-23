@@ -984,7 +984,18 @@ export function PerformancePage() {
 
                 {messageRows.length > 0 && (
                   <>
-                    <DataTable columns={MESSAGE_COLUMNS} rows={messageRows} getRowId={(r) => String(r.orderId)} caption="Raw DMA performance messages" />
+                    <DataTable columns={MESSAGE_COLUMNS} rows={messageRows} remoteRows={{key:[messagesParams,messagesQuery.dataUpdatedAt],load:async signal=>{
+                      const results=messageRows.slice();
+                      let last=messagesQuery.data?.pages.at(-1);
+                      const seen=new Set();
+                      while(last?.hasMore&&last.nextCursor){
+                        if(seen.has(last.nextCursor))throw new Error("Repeated cursor");
+                        seen.add(last.nextCursor);
+                        last=await fetchPerformanceMessages({...messagesParams,cursorOrderId:last.nextCursor},signal);
+                        results.push(...last.data);
+                      }
+                      return results;
+                    }}} getRowId={(r) => String(r.orderId)} caption="Raw DMA performance messages" />
                     {messagesQuery.hasNextPage && (
                       <div className="pagination-footer">
                         <button

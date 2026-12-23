@@ -613,7 +613,7 @@ test('Portal account creation requires matching password and shows sign-in name'
  await page.getByText('Add portal user',{exact:true}).click();
  await page.getByLabel('Full name',{exact:true}).fill('Alex');
  await page.getByLabel('Portal username').fill('alex');
- await expect(page.getByText('portal:alex',{exact:true})).toBeVisible();
+ await expect(page.getByText('alex',{exact:true})).toBeVisible();
  await page.locator('[name=portalPassword]').fill('Example-long-passphrase');
  await page.locator('[name=confirmPassword]').fill('Different-long-passphrase');
  await page.getByText('Save user',{exact:true}).click();
@@ -658,4 +658,28 @@ test('Auto copy respects text selection and excludes password fields',async({pag
  expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('COPY-123');
  await page.locator('.orders-active-scope__label').dblclick();
  await expect.poll(()=>page.evaluate(async()=>(await navigator.clipboard.readText()).trim().toLowerCase())).toMatch(/^(active|view)$/);
+});
+test('Orders quick search finds an order beyond page one and updates filtered export',async({page})=>{
+ await mockOrdersWorkspace(page);
+ const order={orderId:'101',marketId:1,securityId:1001,orderType:'Buy',hubName:'DMA',b2bBroker:'TEST-BROKER',localBrokerCode:'LOCAL',account:'MASKED',clientName:'',market:'EGX',stock:'TEST',quantity:100,price:10,executedQuantity:25,executionCount:1,orderStatus:'Partial',fixStatus:'Sent',orderExpiryTerm:'Day',expiryDate:null,executionTerm:'Regular',ib:'',orderTime:new Date(Date.now()-120_000).toISOString(),bloombergCode:'TEST EY',reutersId:null,sedol:null,isin:'EG0001',exchangeSymbol:'TEST',rejectReason:null};
+ await page.route(/\/api\/screens\/orders\?/,route=>{
+  const second=new URL(route.request().url()).searchParams.get('page')==='2';
+  return route.fulfill({json:{...envelope,data:second?[{...order,orderId:'904321'}]:[order],totalCount:101}});
+ });
+ await page.goto('/orders');
+ await expect(page.locator('.orders-id-button')).toHaveText('#101');
+ await page.locator('.orders-ledger .portal-table-search').fill('904321');
+ await expect(page.locator('.orders-id-button')).toHaveText('#904321');
+ await page.locator('.orders-export-menu summary').click();
+ await expect(page.getByText('Filtered Orders (1)',{exact:true})).toBeVisible();
+});
+test('Rejections search reaches rows after the compact preview',async({page})=>{
+ await mockIncidentWorkspace(page);
+ const data=Array.from({length:60},(_,i)=>({...apiRejections.data[0],dmaServiceMessageID:100+i,rejectionReason:i===0?'Unseen reject':'Other reject',orderDateTime:new Date(1760000000000+i*1000).toISOString()}));
+ await page.route('**/api/screens/monitoring/api-rejected-orders',route=>route.fulfill({json:{...apiRejections,data,totalCount:data.length}}));
+ await page.goto('/monitoring');
+ const card=page.getByRole('article',{name:'Rejected Orders API monitoring card'});
+ await expect(card.locator('tbody tr')).toHaveCount(8);
+ await card.locator('.portal-table-search').fill('Unseen reject');
+ await expect(card.locator('tbody')).toContainText('Unseen reject');
 });

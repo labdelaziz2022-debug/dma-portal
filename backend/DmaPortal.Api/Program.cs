@@ -66,6 +66,11 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddFixedWindowLimiter("admin-login",p=>{p.PermitLimit=20;p.Window=TimeSpan.FromMinutes(1);p.QueueLimit=0;});o.AddFixedWindowLimiter("ldap-login",p=>{p.PermitLimit=20;p.Window=TimeSpan.FromMinutes(1);p.QueueLimit=0;});});
 builder.Services.AddCors(o=>o.AddDefaultPolicy(p=>p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>()??["http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("X-Warnings")));
 var app=builder.Build();
+var activity=new PortalActivityLog(builder.Configuration["WindowsDeployment:DataDirectory"]);
+activity.Record("service","initializing");
+app.Lifetime.ApplicationStarted.Register(()=>activity.Record("service","started"));
+app.Lifetime.ApplicationStopped.Register(()=>activity.Record("service","stopped"));
+app.Use(activity.Track);
 // Read-only desktop preflight: validate settings and portal schema before starting child services.
 if(args.Contains("--check-local-setup",StringComparer.Ordinal)) {
     if(!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Portal"))) {
@@ -87,6 +92,7 @@ app.Use(async(context,next)=>{
     catch(Exception e) {
         if(context.Response.HasStarted)throw;
         var status=e is ApiException api?api.Status:e is System.Text.Json.JsonException or BadHttpRequestException?400:503;
+        context.Items["errorCategory"]=ResponseProtection.ErrorCategory(e);
         if(status>=500)app.Logger.LogError("API request failed: {Category} {TraceId}",ResponseProtection.ErrorCategory(e),context.TraceIdentifier);
         context.Response.Clear();context.Response.StatusCode=status;
         await context.Response.WriteAsJsonAsync(new {error=e is ApiException?e.Message:status==400?"Invalid request body.":"Service unavailable. Contact application support.",requestId=context.TraceIdentifier});
@@ -151,18 +157,25 @@ app.MapPost("/api/auth/portal-login",async(HttpContext context,PortalAccounts ac
     var body=await context.Request.ReadFromJsonAsync<AdminLogin>(context.RequestAborted)??throw new ApiException(400,"Credentials required.");
     if(body.Username is null||body.Password is null||body.Username.Length>200||body.Password.Length>256)throw new ApiException(400,"Invalid credentials.");
     body=body with {Username=body.Username.Trim()};
-    if(await accounts.IsAdministratorUsername(body.Username,context.RequestAborted))return Results.Ok(new{token=await accounts.Login(body,context.RequestAborted),user=PortalAccounts.SuperAdmin});
-    if(body.Username.StartsWith("portal:",StringComparison.OrdinalIgnoreCase)){
+    context.Items["loginName"]=body.Username;
+    if(await accounts.IsAdministratorUsername(body.Username,context.RequestAborted)){
+        var token=await accounts.Login(body,context.RequestAborted);
+        context.Items["signedInId"]=PortalAccounts.SuperAdmin.Id;
+        return Results.Ok(new{token,user=PortalAccounts.SuperAdmin});
+    }
+    if(body.Username.StartsWith("portal:",StringComparison.OrdinalIgnoreCase)||await accounts.HasPortalName(body.Username,context.RequestAborted)){
         var portal=await accounts.LoginPortal(body,context.RequestAborted);
+        context.Items["signedInId"]=portal.User.Id;
         return Results.Ok(new{token=portal.Token,user=portal.User});
     }
     if(!ldap)throw new ApiException(400,"Corporate credential sign-in is not configured for this profile. Use company single sign-on or the portal administrator account.");
     LdapSignIn.ValidateTransport(context.Request.IsHttps,context.Request.Headers.Origin,$"{context.Request.Scheme}://{context.Request.Host}","1");
-    var result=await directory.Login(new(body.Username,body.Password),context.RequestAborted);return Results.Ok(new{token=result.Token,user=result.User});
+    var result=await directory.Login(new(body.Username,body.Password),context.RequestAborted);context.Items["signedInId"]=result.User.Id;return Results.Ok(new{token=result.Token,user=result.User});
 }).RequireRateLimiting("ldap-login");
 app.MapPost("/api/auth/admin-login",async(HttpContext context,PortalAccounts accounts)=>{
     CredentialTransport.Validate(context.Request.IsHttps,builder.Environment.IsDevelopment(),context.Request.Headers.Origin.ToString(),$"{context.Request.Scheme}://{context.Request.Host}",context.Request.Headers["X-DMA-Admin-Login"].ToString());
     var body=await context.Request.ReadFromJsonAsync<AdminLogin>(context.RequestAborted)??throw new ApiException(400,"Credentials required.");
+    context.Items["loginName"]=body.Username?.Length<=200?body.Username:null;
     return Results.Ok(new{token=await accounts.Login(body,context.RequestAborted),user=PortalAccounts.SuperAdmin});
 }).RequireRateLimiting("admin-login");
 app.MapPost("/api/auth/admin-logout",async(HttpContext context,PortalAccounts accounts)=>{
@@ -240,5 +253,5 @@ app.MapMethods("/api/screens/{**path}",["GET","POST","PUT","DELETE"],async(HttpC
 app.MapMethods("/api/{**path}",["GET","POST","PUT","DELETE"],()=>Results.NotFound(new{error="API endpoint not found."}));
 if(builder.Configuration.GetValue<bool?>("Portal:ServeFrontend")??true){app.UseDefaultFiles();app.UseStaticFiles();app.MapFallbackToFile("index.html");}
 else app.MapFallback(()=>Results.NotFound());
-app.Run();
+try{app.Run();}catch(Exception error){activity.Record("service","startup-or-runtime-failure",category:error.GetType().Name);throw;}
 public partial class Program;

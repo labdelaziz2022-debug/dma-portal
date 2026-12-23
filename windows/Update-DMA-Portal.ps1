@@ -33,10 +33,20 @@ foreach ($file in @('DmaPortal.Api.deps.json','DmaPortal.Api.runtimeconfig.json'
     }
 }
 Copy-Item -LiteralPath $dll -Destination $oldDll
+$reports = @('db\dmaReferenceRepository.js','routes\router.js')
+$reportRoot = Join-Path $server 'reporting\dist'
+foreach ($item in $reports) {
+    $installed = Join-Path $reportRoot $item
+    if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $item) -PathType Leaf)) {throw "Missing update file $item"}
+    Copy-Item -LiteralPath $installed -Destination "$installed.backup.$suffix"
+}
 $wasRunning = $service.Status -eq 'Running'
 if ($service.Status -ne 'Stopped') { Stop-Service -Name DmaPortal }
 
 try {
+    foreach ($item in $reports) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $item) -Destination (Join-Path $reportRoot $item) -Force
+    }
     Copy-Item -LiteralPath $replacement -Destination $dll -Force
     Move-Item -LiteralPath $current -Destination $backup
     Move-Item -LiteralPath $staged -Destination $current
@@ -45,6 +55,10 @@ try {
     if ((Get-Service -Name DmaPortal).Status -ne 'Running') {throw 'Portal stopped during startup.'}
 } catch {
     if ((Get-Service -Name DmaPortal).Status -ne 'Stopped') {Stop-Service -Name DmaPortal}
+    foreach ($item in $reports) {
+        $installed = Join-Path $reportRoot $item
+        Copy-Item -LiteralPath "$installed.backup.$suffix" -Destination $installed -Force
+    }
     Copy-Item -LiteralPath $oldDll -Destination $dll -Force
     if (Test-Path -LiteralPath $backup -PathType Container) {
         if (Test-Path -LiteralPath $current -PathType Container) {

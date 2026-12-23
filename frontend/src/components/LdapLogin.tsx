@@ -15,7 +15,7 @@ export function LdapLogin(){
   return <form id="ldap-login" className="user-administration" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{
     await signInWithCredentials(username,password);setPassword('');
   }catch(ex){setError(ex instanceof Error?ex.message:'Sign-in failed.');}finally{setPassword('');setBusy(false);}}}>
-    <h2>Sign in to DMA Portal</h2><label>Username<input autoComplete="username" required maxLength={200} placeholder="DOMAIN\username or portal:username" value={username} onChange={e=>setUsername(e.target.value)}/></label>
+    <h2>Sign in to DMA Portal</h2><label>Username<input autoComplete="username" required maxLength={200} placeholder="Portal username or DOMAIN\username" value={username} onChange={e=>setUsername(e.target.value)}/></label>
     <label>Password<input type="password" autoComplete="current-password" required maxLength={256} value={password} onChange={e=>setPassword(e.target.value)}/></label>
     {error&&<p role="alert">{error}</p>}<button className="btn btn--primary" disabled={busy||authMode==='loading'}>{busy?'Signing in…':'Sign in'}</button>
     {(authMode==='oidc'||authMode==='windows')&&<button type="button" className="btn btn--secondary" disabled={busy} onClick={()=>void signIn()}>Continue with company sign-in</button>}
