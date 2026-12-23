@@ -32,6 +32,7 @@ interface DataTableProps<T> {
   remoteRows?: {key:unknown;load:(signal:AbortSignal)=>Promise<T[]>};
   globalSearch?: {text:string;column:string;change:(text:string,column:string)=>void};
   additionalSearch?: string;
+  emptyStatus?:string;
   getRowId: (row: T) => string;
   showBrokerParents?:boolean;
   onRowClick?: (row: T) => void;
@@ -61,7 +62,7 @@ type TableView = {name:string;hidden:string[];order:string[];density:'compact'|'
  * sticky headers, row selection and expandable detail. */
 export function DataTable<T>({
   columns,
-  rows,filterRows,remoteRows,globalSearch,additionalSearch,
+  rows,filterRows,remoteRows,globalSearch,additionalSearch,emptyStatus,
   getRowId,
   showBrokerParents=true,
   onRowClick,
@@ -380,7 +381,7 @@ export function DataTable<T>({
           {!filtersAboveHeaders && filterRow}
         </thead>
         <tbody>
-          {searchedRows.length===0&&!(remoteRows&&filtering&&!source)&&<tr><td colSpan={visibleColumns.length+(selectable?1:0)}><div className="portal-table-empty" role="status"><strong>No matching rows</strong><span>Adjust the search or clear a filter. Your controls remain available above.</span></div></td></tr>}
+          {searchedRows.length===0&&!(remoteRows&&filtering&&!source)&&<tr><td colSpan={visibleColumns.length+(selectable?1:0)}><div className="portal-table-empty" role="status"><strong>{emptyStatus??'No matching rows'}</strong>{!emptyStatus&&<span>Adjust the search or clear a filter. Your controls remain available above.</span>}</div></td></tr>}
           {paddingTop>0&&<tr aria-hidden="true" className="data-table__virtual-space"><td colSpan={visibleColumns.length+(selectable?1:0)} style={{height:paddingTop}}/></tr>}
           {renderedRows.map(({row:tableRow,virtual}) => {
             const row=tableRow.original;

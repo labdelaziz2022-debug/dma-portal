@@ -14,7 +14,7 @@ import { createContext, useContext, useCallback, useEffect, useMemo, useRef, use
 import "./OrdersPage.filters.css";
 import "./OrdersPage.detail.css";
 import { Link, useSearchParams } from "react-router-dom";
-import { isCancelledError, keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isCancelledError,  useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchAllOrderRows,
   fetchOrderExecutions,
@@ -652,13 +652,21 @@ export function OrdersPage() {
   );
 
   const [sorting, setSorting] = useState<{ key: string; direction: "asc" | "desc" }>({ key: "orderId", direction: "desc" });
-  const exportParams = useMemo(() => ({ ...toQueryParams(applied), sortKey: sorting.key, sortDirection: sorting.direction }), [applied, sorting]);
+  // Resolve a single selected code against the signed-in user's market scope.
+  // Preserve an existing advanced market constraint and intersect it locally.
+  const marketChoices=pageColumnFilters.market??[];
+  const marketMatches=marketChoices.length===1&&!applied.marketId
+    ? scope?.markets.filter(m=>m.code.trim().toUpperCase()===marketChoices[0].trim().toUpperCase()) : undefined;
+  const marketId=marketMatches?.length===1?String(marketMatches[0].marketId):undefined;
+  const exportParams = useMemo(() => ({ ...toQueryParams(applied),
+    ...(marketId?{marketId,marketMode:'in' as const}:{}),
+    sortKey: sorting.key, sortDirection: sorting.direction }), [applied, sorting,marketId]);
   const appliedParams = useMemo(
     () => ({ ...exportParams, page, pageSize: 100 }),
     [exportParams, page],
   );
   const [quick,setQuick]=useState({text:'',column:''});
-  const pageFiltersActive = !!quick.text.trim() || Object.keys(pageColumnFilters).length > 0 || Object.values(textFilters).some(filter => filter.query.trim());
+  const pageFiltersActive = !!quick.text.trim() || Object.keys(pageColumnFilters).some(key=>key!=="market"||!marketId) || Object.values(textFilters).some(filter => filter.query.trim());
   const allOrdersQuery = useQuery({
     queryKey: ['orders-full-result', columnUser?.id, orderViewerKey, exportParams],
     queryFn: ({signal}) => fetchAllOrderRows(exportParams, signal),
@@ -679,7 +687,7 @@ export function OrdersPage() {
   const listQuery = useQuery({
     queryKey: queryKeys.orders(appliedParams, columnUser?.id),
     queryFn: ({ signal }) => fetchOrders(appliedParams, signal),
-    placeholderData: keepPreviousData,
+    placeholderData: previous=>marketChoices.length?undefined:previous,
     staleTime: STALE_TIME.reporting,
   });
   listFetchingRef.current = listQuery.isFetching;
@@ -1040,12 +1048,12 @@ export function OrdersPage() {
     ...columns.map(column => column.key).filter(key => !PRIMARY_ORDER_COLUMNS.includes(key)),
   ], columnUser?.id, 'orders');
   const matchingOrders = useMemo(() => pageFiltersActive ? allOrdersQuery.data?.filter(row => (!quick.text.trim()||columns.some(c=>(!quick.column||quick.column===c.key)&&lookupValue(c,row).toLowerCase().includes(quick.text.trim().toLowerCase())))&&columns.every(column => {
-    const selected = pageColumnFilters[column.key];
+    const selected = column.key==="market"&&marketId?undefined:pageColumnFilters[column.key];
     const text = textFilters[column.key];
     if (!selected && !text?.query.trim()) return true;
     const value = lookupValue(column, row);
     return (!selected || selected.includes(value)) && (!text || columnTextMatches(value, text));
-  })) : undefined,[allOrdersQuery.data,columns,pageColumnFilters,pageFiltersActive,textFilters,quick]);
+  })) : undefined,[allOrdersQuery.data,columns,pageColumnFilters,pageFiltersActive,textFilters,quick,marketId]);
   const totalCount = pageFiltersActive ? matchingOrders?.length ?? 0 : lastPage?.totalCount ?? rows.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / 100));
   const firstVisible = totalCount === 0 ? 0 : (page - 1) * 100 + 1;
@@ -1053,16 +1061,17 @@ export function OrdersPage() {
   const visibleRows = pageFiltersActive ? matchingOrders?.slice((page - 1) * 100, page * 100) ?? [] : rows;
   const columnOptions = useMemo(() => Object.fromEntries(columns.map(column => [
     column.key, [...new Set([...(pageColumnFilters[column.key] ?? []),
+      ...(column.key==="market"?(scope?.markets??[]).map(m=>m.code.trim()):[]),
       ...(allOrdersQuery.data ?? rows).map(row => lookupValue(column,row))])]
       .sort((left,right)=>left.localeCompare(right,undefined,{numeric:true})),
-  ])), [allOrdersQuery.data,columns,pageColumnFilters,rows]);
+  ])), [allOrdersQuery.data,columns,pageColumnFilters,rows,scope]);
   const arrangedColumns = orderColumnView.visible.flatMap<ColumnDef<OrderRow>>(setting => {
     const column = columns.find(item => item.key === setting.key);
     if (!column) return [];
     const label = setting.label === setting.key ? column.label : setting.label;
     const values = pageColumnFilters[column.key] ?? [];
     return [{ ...column, label, filter: (
-      <OrderColumnLookup label={label} options={columnOptions[column.key]} values={values} inputType={column.align==='right'?'number':'text'} onOpen={()=>setLookupsOpened(true)}
+      <OrderColumnLookup label={label} options={columnOptions[column.key]} values={values} inputType={column.align==='right'?'number':'text'} onOpen={()=>{if(column.key!=="market"||!scope?.markets.length)setLookupsOpened(true);}}
         textFilter={textFilters[column.key] ?? { mode: 'contains', query: '' }}
         onTextFilter={filter => {setTextFilters(current=>({...current,[column.key]:filter}));setPage(1);}}
         onChange={next => {
@@ -1239,7 +1248,7 @@ export function OrdersPage() {
         {(applied.search||activeScope.length>0)&&<button type="button" className="orders-active-scope__clear" onClick={resetFilters}>Reset advanced filters</button>}
         {Object.entries(pageColumnFilters).map(([key, values]) =>
           <span key={key}>{columns.find(column => column.key === key)?.label}: {values.length} selected</span>)}
-        {!applied.search && activeScope.length === 0 && !pageFiltersActive && <span>All entitled order flow</span>}
+        {!applied.search && activeScope.length === 0 && !pageFiltersActive && !marketId && <span>All entitled order flow</span>}
       </div>
 
       <details className="orders-view-details">
@@ -1302,6 +1311,9 @@ export function OrdersPage() {
             onSortChange={(key, direction) => { setSorting({ key, direction }); setPage(1); setExpandedRowId(null); }}
             columns={arrangedColumns}
             rows={visibleRows}
+            emptyStatus={pageFiltersActive&&!matchingOrders
+              ? allOrdersQuery.isError?'Could not load all orders. Retry the search.':'Searching all order pages…'
+              : listQuery.isPending?'Loading orders…':listQuery.isError?'Could not load orders.':undefined}
             globalSearch={{...quick,change:(text,column)=>{setQuick({text,column});setPage(1);setExpandedRowId(null);}}}
             defaultDensity="compact"
             defaultFiltersVisible

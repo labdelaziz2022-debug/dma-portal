@@ -683,3 +683,30 @@ test('Rejections search reaches rows after the compact preview',async({page})=>{
  await card.locator('.portal-table-search').fill('Unseen reject');
  await expect(card.locator('tbody')).toContainText('Unseen reject');
 });
+
+test('Market EGX uses scoped market ID and stays searchable during slow pagination',async({page})=>{
+ await mockOrdersWorkspace(page);
+ const order={orderId:'101',marketId:1,securityId:1001,orderType:'Buy',hubName:'DMA',b2bBroker:'TEST-BROKER',localBrokerCode:'LOCAL',account:'MASKED',clientName:'',market:'EGX',stock:'TEST',quantity:100,price:10,executedQuantity:25,executionCount:1,orderStatus:'Partial',fixStatus:'Sent',orderExpiryTerm:'Day',expiryDate:null,executionTerm:'Regular',ib:'',orderTime:new Date(Date.now()-120_000).toISOString(),bloombergCode:'TEST EY',reutersId:null,sedol:null,isin:'EG0001',exchangeSymbol:'TEST',rejectReason:null};
+ await page.route('**/api/screens/orders/scope*',route=>route.fulfill({json:{...envelope,data:[{hubs:[],clientListGroups:[],markets:[{marketId:1,code:'EGX'},{marketId:2,code:'DFM'}],statuses:[],sides:[]}]}}));
+ let release!:()=>void;
+ const pause=new Promise<void>(resolve=>{release=resolve});
+ await page.route(/\/api\/screens\/orders\?/,async route=>{
+   const p=new URL(route.request().url()).searchParams;
+   const scoped=p.get('marketId')==='1';
+   if(scoped)await pause;
+   const egypt=scoped||p.get('page')==='2';
+   await route.fulfill({json:{...envelope,data:[egypt?order:{...order,orderId:'202',market:'DFM',marketId:2}],totalCount:scoped?1:101}});
+ });
+ await page.goto('/orders');
+ const orders=page.locator('.orders-id-button');
+ await expect(orders).toHaveText('#202');
+ await page.getByRole('button',{name:'Choose Market values',exact:true}).click();
+ const menu=page.getByRole('group',{name:'Market column filter',exact:true});
+ await menu.getByRole('checkbox',{name:'EGX'}).check();
+ await expect(page.getByText('Loading orders…',{exact:true})).toBeVisible();
+ await expect(page.getByText('No matching rows',{exact:true})).toHaveCount(0);
+ release();
+ await expect(orders).toHaveText('#101');
+ await menu.getByRole('checkbox',{name:'DFM'}).check();
+ await expect(orders).toHaveCount(2);
+});
