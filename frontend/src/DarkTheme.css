@@ -225,3 +225,26 @@ html[data-density=compact] {
   overflow:visible!important;
   flex-shrink:0;
 }
+@keyframes pendingCardPulse {
+  from {box-shadow:inset 0 0 0 1px #e05a62}
+  to {box-shadow:inset 0 0 0 3px #ffb363,0 0 8px #f56c5566}
+}
+html[data-density=compact] .card-wall>a {
+  animation:pendingCardPulse 1s ease-in-out infinite alternate;
+  overflow-wrap:anywhere;
+}
+.card-wall>a :is(small,div){grid-column:1/-1;line-height:1.35}
+.card-wall>a small {border-top:1px solid var(--border-strong);padding-top:5px}
+@media(prefers-reduced-motion:reduce){
+  html[data-density=compact] .card-wall>a {animation:none;border:2px solid #e05a62}
+}
+html[data-density=compact] .alert-bell__dropdown {
+  & .notification-inbox-header {flex-wrap:wrap;gap:5px}
+  & .notification-inbox-header .btn {padding:4px 7px;font-size:12px;min-height:26px}
+  & .alert-bell__rejection-list {gap:2px!important}
+  & .alert-bell__rejection-list article {padding:3px 6px!important;margin:0!important;display:block!important;min-height:0!important}
+  & .alert-bell__rejection-list .alert-bell__monitor-link {display:grid!important;grid-template-columns:1fr auto;gap:1px 6px!important;padding:1px!important;min-height:0!important;width:100%}
+  & .alert-bell__rejection-list :is(strong,span,small) {margin:0!important;line-height:1.25!important;font-size:12px!important;overflow-wrap:anywhere}
+  & .alert-bell__rejection-list small {grid-area:1/2;font-size:11px!important}
+  & .alert-bell__rejection-list span {grid-column:1/-1}
+}

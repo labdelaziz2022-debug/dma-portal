@@ -41,7 +41,7 @@ interface MonitoringAlertsContextValue {
   acknowledgeApiRejections: () => void;
   refreshApiRejections: () => Promise<void>;
   ringingEvents: MonitoringAlertEvent[];
-  acknowledgeRinging: () => Promise<number>;
+  acknowledgeRinging: (includeSilent?:boolean) => Promise<number>;
   acknowledge: (cardId: string, eventId?: string) => Promise<void>;
   mute: (cardId: string, scope: MonitoringMuteScope) => Promise<void>;
 }
@@ -242,16 +242,17 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
         events,
         pendingEvents,
         ringingEvents,
-        acknowledgeRinging: async () => {
+        acknowledgeRinging: async (includeSilent=false) => {
+          const snapshot=includeSilent?pendingEvents:ringingEvents;
           if(apiPendingRows.length) acknowledgeApiRejections();
           // Only acknowledge IDs in this snapshot. Later events stay pending.
           let failures=0;
-          for(let i=0;i<ringingEvents.length;i+=5){
-            const results=await Promise.allSettled(ringingEvents.slice(i,i+5).map(event=>
+          for(let i=0;i<snapshot.length;i+=5){
+            const results=await Promise.allSettled(snapshot.slice(i,i+5).map(event=>
               acknowledgeMonitoringCardRequest(event.cardId,event.id)));
             failures+=results.filter(result=>result.status==='rejected').length;
           }
-          if(ringingEvents.length)await invalidateMonitoring();
+          if(snapshot.length)await invalidateMonitoring();
           return failures;
         },
         isLoading: cardsQuery.isPending || eventsQuery.isPending,

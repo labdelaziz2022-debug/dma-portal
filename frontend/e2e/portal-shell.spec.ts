@@ -623,3 +623,39 @@ test('Portal account creation requires matching password and shows sign-in name'
  await page.getByText('Save user',{exact:true}).click();
  await expect.poll(()=>submitted).toBe(true);
 });
+
+test('Pending wall and Work inbox acknowledge all including silent events',async({page})=>{
+ await mockIncidentWorkspace(page);
+ const ids:string[]=[];
+ await page.route('**/api/screens/monitoring/events',route=>route.fulfill({json:{...envelope,data:[monitoringEvent,{...monitoringEvent,id:'silent',muted:true}].filter(event=>!ids.includes(event.id))}}));
+ await page.route('**/api/screens/monitoring/cards/tag58/acknowledge',route=>{
+  ids.push(route.request().postDataJSON().eventId);
+  return route.fulfill({json:envelope});
+ });
+ await page.goto('/all-cards');
+ const wall=page.locator('.card-wall');
+ await expect(wall.locator('a')).toHaveCount(2);
+ await expect(wall).toContainText('Latest API rejection');
+ await expect(wall).toContainText('Latest rejection');
+ await expect(wall.locator('a').first()).toHaveCSS('animation-name','pendingCardPulse');
+ await page.locator('.alert-bell__btn').click();
+ await page.locator('.notification-inbox-header').getByText('Acknowledge all',{exact:true}).click();
+ await expect(wall.locator('a')).toHaveCount(0);
+ expect(ids.sort()).toEqual(['event-1','silent']);
+});
+test('Auto copy respects text selection and excludes password fields',async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ await mockOrdersWorkspace(page);
+ await page.goto('/orders');
+ const search=page.locator('.portal-table-search').first();
+ await search.fill('COPY-123');
+ await search.press('Control+a');
+ await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe('COPY-123');
+ await page.evaluate(()=>{const p=document.createElement('input');p.type='password';p.id='sample-secret';document.body.prepend(p);});
+ const secret=page.locator('#sample-secret');
+ await secret.fill('test-secret');
+ await secret.press('Control+a');
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('COPY-123');
+ await page.locator('.orders-active-scope__label').dblclick();
+ await expect.poll(()=>page.evaluate(async()=>(await navigator.clipboard.readText()).trim().toLowerCase())).toMatch(/^(active|view)$/);
+});

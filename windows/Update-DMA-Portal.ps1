@@ -57,6 +57,9 @@ try {
 }
 
 Get-Service -Name DmaPortal
+if (Test-Path -LiteralPath (Join-Path $PSScriptRoot "Set-DailyPortalRestart.ps1")) {
+    & (Join-Path $PSScriptRoot "Set-DailyPortalRestart.ps1")
+}
 Write-Host 'Update installed. Refresh your browser with Ctrl+F5.'
 Write-Host "Previous service saved at $oldDll"
 Write-Host "Previous frontend saved at $backup"
