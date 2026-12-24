@@ -1,3 +1,4 @@
+import {canCancel} from '../lib/permissions';
 import { brokerReportingDay, cairoReportingDayRange } from '../lib/brokerAnalysisPeriod';
 import {useInstantFilters} from '../lib/useInstantFilters';
 import {orderJourneyPath} from '../lib/orderLifecycle';
@@ -54,7 +55,7 @@ import {
 } from "../lib/autoRefresh";
 import { useWorkspace } from "../context/WorkspaceContext";
 
-const PRIMARY_ORDER_COLUMNS = ['orderTime', 'orderId', 'broker', 'clientName', 'security', 'market', 'side', 'quantity', 'price', 'status'];
+const PRIMARY_ORDER_COLUMNS = ['orderTime', 'orderId', 'broker', 'clientName', 'security', 'market', 'side', 'quantity', 'price', 'status','orderExpiryTerm'];
 
 const ORDER_EXPORT_COLUMNS = [
   "orderId",
@@ -438,7 +439,7 @@ function OrderExecutionPanel({ order, source }: { order: OrderRow; source: Order
         <div className="order-execution-panel__statuses">
           <Badge tone={toneForStatus(order.orderStatus)}>{order.orderStatus}</Badge>
           <span className="order-fix-status">FIX {order.fixStatus}</span>
-          {source === "today" && order.executedQuantity < order.quantity && <Link className="btn btn--secondary order-force-cancel" to={`/force-cancel?orderId=${encodeURIComponent(orderId)}`} title="Review eligibility and cancellation destination for this order">Force cancel ↗</Link>}
+          {canCancel(user,order.marketId) && source === "today" && order.executedQuantity < order.quantity && <Link className="btn btn--secondary order-force-cancel" to={`/force-cancel?orderId=${encodeURIComponent(orderId)}`} title="Review eligibility and cancellation destination for this order">Force cancel ↗</Link>}
           <button type="button" className="btn btn--secondary" onClick={() => void navigator.clipboard.writeText(orderId)}>Copy ID</button>
           <Link className="btn btn--secondary" to={taskPath}>Create task</Link>
           <Link className="btn btn--secondary" to={orderJourneyPath(orderId,source,order.orderTime)}>Full journey ↗</Link>
@@ -559,14 +560,14 @@ function OrderAge({ timestamp }: { timestamp: string }) {
 }
 function lookupValue(column: ColumnDef<OrderRow>, row: OrderRow) {
   const value = column.key === 'orderId' ? row.orderId : column.key === 'orderTime'
-    ? formatCairoDateTime(row.orderTime) : column.sortAccessor?.(row);
+    ? row.orderTime.slice(0,19) : column.sortAccessor?.(row);
   return String(value ?? '').trim() || '—';
 }
 
 export function OrdersPage() {
   const queryClient = useQueryClient();
   const { user: columnUser } = useAuth();
-  const orderViewerKey = JSON.stringify([columnUser?.id,columnUser?.role,columnUser?.desks,columnUser?.canRevealNin]);
+  const orderViewerKey = JSON.stringify([columnUser?.id,columnUser?.role,columnUser?.access,columnUser?.desks,columnUser?.canRevealNin]);
   const [searchParams,setSearchParams] = useSearchParams();
   const filterStorageKey=`efg-et:orders:${columnUser?.id??'anonymous'}:filters`;
   const initialFilters = useMemo(() => {const fromUrl=filtersFromSearchParams(searchParams);if(searchParams.toString())return fromUrl;try{const saved=JSON.parse(sessionStorage.getItem(filterStorageKey)??'null') as OrdersFilters|null;return saved&&typeof saved==='object'?{...fromUrl,...saved}:fromUrl;}catch{return fromUrl;}}, [searchParams,filterStorageKey]);
@@ -599,7 +600,7 @@ export function OrdersPage() {
   },[filtersOpen]);
   const [pageColumnFilters, setPageColumnFilters] = useState<Record<string, string[]>>({});
   const [textFilters, setTextFilters] = useState<Record<string, ColumnTextFilter>>({});
-  const [lookupsOpened, setLookupsOpened] = useState(false);
+  const [lookupsOpened, setLookupsOpened] = useState('');
   const selectedRows = useRef(new Map<string, OrderRow>());
   const exportController = useRef<AbortController | null>(null);
   const [now, setNow] = useState(Date.now);
@@ -658,21 +659,16 @@ export function OrdersPage() {
   const marketMatches=marketChoices.length===1&&!applied.marketId
     ? scope?.markets.filter(m=>m.code.trim().toUpperCase()===marketChoices[0].trim().toUpperCase()) : undefined;
   const marketId=marketMatches?.length===1?String(marketMatches[0].marketId):undefined;
-  const exportParams = useMemo(() => ({ ...toQueryParams(applied),
+  const [quick,setQuick]=useState({text:'',column:''});
+  const hasGrid = !!quick.text.trim() || Object.keys(pageColumnFilters).some(key=>key!=="market"||!marketId) || Object.values(textFilters).some(filter => filter.query.trim());
+  const grid=hasGrid?JSON.stringify({quick,selected:pageColumnFilters,text:textFilters}):undefined;
+  const exportParams = useMemo(() => ({ ...toQueryParams(applied),grid,
     ...(marketId?{marketId,marketMode:'in' as const}:{}),
-    sortKey: sorting.key, sortDirection: sorting.direction }), [applied, sorting,marketId]);
+    sortKey: sorting.key, sortDirection: sorting.direction }), [applied, sorting,marketId,grid]);
   const appliedParams = useMemo(
     () => ({ ...exportParams, page, pageSize: 100 }),
     [exportParams, page],
   );
-  const [quick,setQuick]=useState({text:'',column:''});
-  const pageFiltersActive = !!quick.text.trim() || Object.keys(pageColumnFilters).some(key=>key!=="market"||!marketId) || Object.values(textFilters).some(filter => filter.query.trim());
-  const allOrdersQuery = useQuery({
-    queryKey: ['orders-full-result', columnUser?.id, orderViewerKey, exportParams],
-    queryFn: ({signal}) => fetchAllOrderRows(exportParams, signal),
-    enabled: lookupsOpened || pageFiltersActive,
-    staleTime: STALE_TIME.reporting,
-  });
   const today = brokerReportingDay();
   // Recompute when the reporting day changes, rather than on every age tick.
   const todayParams = useMemo(() => ({
@@ -687,7 +683,21 @@ export function OrdersPage() {
   const listQuery = useQuery({
     queryKey: queryKeys.orders(appliedParams, columnUser?.id),
     queryFn: ({ signal }) => fetchOrders(appliedParams, signal),
-    placeholderData: previous=>marketChoices.length?undefined:previous,
+    placeholderData: previous=>grid||marketChoices.length?undefined:previous,
+    staleTime: STALE_TIME.reporting,
+  });
+  const pageFiltersActive=hasGrid&&!!listQuery.data&&listQuery.data.appliedScope.dataSource!=='sqlserver';
+  const facetParams={...exportParams,grid:undefined,facet:lookupsOpened,page:1,pageSize:1};
+  const lookupQuery=useQuery({
+    queryKey:['orders-full-result',columnUser?.id,orderViewerKey,facetParams],
+    enabled:!!lookupsOpened&&listQuery.data?.appliedScope.dataSource==='sqlserver',
+    queryFn:({signal})=>fetchOrders(facetParams,signal),
+    staleTime:STALE_TIME.reporting,
+  });
+  const allOrdersQuery = useQuery({
+    queryKey: ['orders-full-result', columnUser?.id, orderViewerKey, {...exportParams,grid:undefined}],
+    queryFn: ({signal}) => fetchAllOrderRows({...exportParams,grid:undefined}, signal),
+    enabled: (!!lookupsOpened&&!!listQuery.data&&listQuery.data.appliedScope.dataSource!=='sqlserver') || pageFiltersActive,
     staleTime: STALE_TIME.reporting,
   });
   listFetchingRef.current = listQuery.isFetching;
@@ -1035,6 +1045,7 @@ export function OrdersPage() {
         ),
         sortAccessor: (row) => row.orderStatus,
       },
+      {key:"orderExpiryTerm",label:"Expire Term",render:row=>row.orderExpiryTerm||"—",sortAccessor:row=>row.orderExpiryTerm},
       {key:"fixStatus",label:"FIX status",filter:<OrderColumnFilter label="FIX status" mode={draft.fixStatusSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={mode=>setDraft(current=>({...current,fixStatusSearchMode:mode as OrderTextFilterMode}))}><input className="order-column-filter" aria-label="Filter by FIX status" value={draft.fixStatusSearch} onChange={event=>setDraft(current=>({...current,fixStatusSearch:event.target.value}))} placeholder="FIX status"/></OrderColumnFilter>,render:row=><Badge tone={toneForStatus(row.fixStatus)}>{row.fixStatus}</Badge>,sortAccessor:row=>row.fixStatus},
       {key:"rejectReason",label:"Rejection reason",filter:<OrderColumnFilter label="Rejection reason" mode={draft.rejectionReasonSearchMode} options={TEXT_FILTER_OPTIONS} onModeChange={mode=>setDraft(current=>({...current,rejectionReasonSearchMode:mode as OrderTextFilterMode}))}><input className="order-column-filter" aria-label="Filter by rejection reason" value={draft.rejectionReasonSearch} onChange={event=>setDraft(current=>({...current,rejectionReasonSearch:event.target.value}))} placeholder="Reason"/></OrderColumnFilter>,render:row=>row.rejectReason||"—",sortAccessor:row=>row.rejectReason??''},
       {key:"isin",label:"ISIN",render:row=>row.isin||"—",sortAccessor:row=>row.isin??'',monospace:true},
@@ -1062,16 +1073,17 @@ export function OrdersPage() {
   const columnOptions = useMemo(() => Object.fromEntries(columns.map(column => [
     column.key, [...new Set([...(pageColumnFilters[column.key] ?? []),
       ...(column.key==="market"?(scope?.markets??[]).map(m=>m.code.trim()):[]),
+      ...(column.key===lookupsOpened?lookupQuery.data?.values??[]:[]),
       ...(allOrdersQuery.data ?? rows).map(row => lookupValue(column,row))])]
       .sort((left,right)=>left.localeCompare(right,undefined,{numeric:true})),
-  ])), [allOrdersQuery.data,columns,pageColumnFilters,rows,scope]);
+  ])), [allOrdersQuery.data,columns,pageColumnFilters,rows,scope,lookupQuery.data,lookupsOpened]);
   const arrangedColumns = orderColumnView.visible.flatMap<ColumnDef<OrderRow>>(setting => {
     const column = columns.find(item => item.key === setting.key);
     if (!column) return [];
     const label = setting.label === setting.key ? column.label : setting.label;
     const values = pageColumnFilters[column.key] ?? [];
     return [{ ...column, label, filter: (
-      <OrderColumnLookup label={label} options={columnOptions[column.key]} values={values} inputType={column.align==='right'?'number':'text'} onOpen={()=>{if(column.key!=="market"||!scope?.markets.length)setLookupsOpened(true);}}
+      <OrderColumnLookup label={label} options={columnOptions[column.key]} values={values} inputType={column.align==='right'?'number':'text'} onOpen={()=>{if(column.key!=="market"||!scope?.markets.length)setLookupsOpened(column.key);}}
         textFilter={textFilters[column.key] ?? { mode: 'contains', query: '' }}
         onTextFilter={filter => {setTextFilters(current=>({...current,[column.key]:filter}));setPage(1);}}
         onChange={next => {
@@ -1142,7 +1154,7 @@ export function OrdersPage() {
         const row = selectedRows.current.get(id);
         return row ? [row] : [];
       }) : kind === 'today' ? await fetchAllOrderRows(todayParams,controller.signal)
-        : matchingOrders ?? allOrdersQuery.data ?? await fetchAllOrderRows(exportParams,controller.signal);
+        : matchingOrders ?? (grid?undefined:allOrdersQuery.data) ?? await fetchAllOrderRows(exportParams,controller.signal);
       if(!controller.signal.aborted)downloadCsv(`dma-orders-${kind}-${Date.now()}.csv`, ordersToCsv(data));
     } catch (error) {
       if(!controller.signal.aborted)setExportError(error instanceof Error ? error.message : 'Could not export orders.');
@@ -1286,7 +1298,7 @@ export function OrdersPage() {
         <div>
           <button type="button" className="btn btn--secondary" disabled={!visibleRows.length||visibleRows.every(row=>selectedOrderIds.has(String(row.orderId)))} onClick={()=>setSelectedOrderIds(current=>{const next=new Set(current);for(const row of visibleRows){if(next.size>=100)break;next.add(String(row.orderId));selectedRows.current.set(String(row.orderId),row);}return next;})}>Select this page</button>
           <button type="button" className="btn btn--ghost" disabled={!selectedOrderIds.size} onClick={()=>setSelectedOrderIds(new Set())}>Clear</button>
-          {applied.source === 'today' && <Link className="btn btn--primary" to={`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`}>Force cancel selected ↗</Link>}
+          {canCancel(columnUser)&&applied.source === 'today' && <Link className="btn btn--primary" to={`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`}>Force cancel selected ↗</Link>}
         </div>
       </div>}
 
@@ -1297,7 +1309,8 @@ export function OrdersPage() {
         />
       )}
       {listQuery.isPending && <LoadingSkeleton rows={10} />}
-      {allOrdersQuery.isFetching && <p role="status" className="orders-page-filter-status">Loading values across all order pages…</p>}
+      {(lookupQuery.isFetching||allOrdersQuery.isFetching) && <p role="status" className="orders-page-filter-status">Loading values across all order pages…</p>}
+      {lookupQuery.isError&&<ErrorBanner message="Could not load column values." onRetry={()=>void lookupQuery.refetch()}/>}
       {allOrdersQuery.isError && <ErrorBanner message="Could not load all matching orders." onRetry={()=>void allOrdersQuery.refetch()} />}
       {pageFiltersActive && matchingOrders && <p className="orders-page-filter-status" role="status">{totalCount} of {allOrdersQuery.data?.length} orders match the column filters.</p>}
       <div className="orders-ledger" onKeyDownCapture={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).closest(".orders-column-lookup__server input")){event.preventDefault();applyFilters();}}}>
@@ -1323,7 +1336,7 @@ export function OrdersPage() {
               <button type="button" className="btn btn--secondary" disabled={page>=totalPages||listQuery.isFetching} onClick={()=>setPage(page+1)}>Show more orders</button>
               <button type="button" className="btn btn--ghost orders-clear-filters" onClick={()=>{clearSearch();clearTableFilters();}}>Clear Filters</button>
               <button type="button" className="btn btn--ghost" disabled={!selectedOrderIds.size} onClick={()=>setSelectedOrderIds(new Set())}>Clear selection</button>
-              {selectedOrderIds.size>0&&applied.source==='today'&&<Link className="btn btn--primary" to={`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`}>Force cancel selected ({selectedOrderIds.size}) ↗</Link>}
+              {canCancel(columnUser)&&selectedOrderIds.size>0&&applied.source==='today'&&<Link className="btn btn--primary" to={`/force-cancel?orderIds=${encodeURIComponent([...selectedOrderIds].join(','))}`}>Force cancel selected ({selectedOrderIds.size}) ↗</Link>}
             </>}
             exportMenu={<details className="portal-table-export orders-export-menu">
               <summary className="btn btn--ghost">{isExporting ? 'Exporting…' : 'Export'}</summary>

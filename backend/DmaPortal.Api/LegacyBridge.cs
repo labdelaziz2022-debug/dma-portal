@@ -45,6 +45,10 @@ public sealed class LegacyBridge(IHttpClientFactory clients,IConfiguration confi
     }
     public async Task EnsureNativeScreen(PortalUser user,string screen,CancellationToken ct)
     {
+        if(user.Access is {} access){
+            if(!access.screens.Contains(screen))throw new ApiException(403,"Screen access denied.");
+            return;
+        }
         if(!Enabled || user.IsSuperAdmin)return;
         var destination=(config["Legacy:BaseUrl"]??"http://127.0.0.1:4001").TrimEnd('/');
         using var request=new HttpRequestMessage(HttpMethod.Get,destination+"/api/screens/access-control/role-matrix");
@@ -58,7 +62,7 @@ public sealed class LegacyBridge(IHttpClientFactory clients,IConfiguration confi
     private string GatewayToken(PortalUser user,string? reminderTarget) {
         var secret=config["Legacy:GatewaySecret"];
         if(secret is null || secret.Length<32)throw new ApiException(503,"Configure the compatibility gateway signing secret.");
-        var bytes=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new{aud="dma-legacy",reminderTarget,userId=user.Id,email=user.Email,displayName=user.DisplayName,role=user.Role,desks=user.Desks,canRevealNin=user.CanRevealNin,isSuperAdmin=user.IsSuperAdmin,issuedAtUtc=DateTimeOffset.UtcNow.ToString("O")});
+        var bytes=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new{aud="dma-legacy",access=user.Access,reminderTarget,userId=user.Id,email=user.Email,displayName=user.DisplayName,role=user.Role,desks=user.Desks,canRevealNin=user.CanRevealNin,isSuperAdmin=user.IsSuperAdmin,issuedAtUtc=DateTimeOffset.UtcNow.ToString("O")});
         var payload=Convert.ToBase64String(bytes).TrimEnd('=').Replace('+','-').Replace('/','_');
         return "gateway_"+payload+"."+Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(System.Text.Encoding.UTF8.GetBytes(secret),System.Text.Encoding.UTF8.GetBytes("gateway:"+payload))).ToLowerInvariant();
     }

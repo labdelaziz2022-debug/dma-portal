@@ -1,6 +1,7 @@
 import {LoadingSkeleton} from './LoadingSkeleton';
 import { LdapLogin } from "./LdapLogin";
 import type { ReactNode } from "react";
+import { ROUTE_DEFS } from "../routeConfig";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { canAccessScreen } from "../lib/permissions";
@@ -28,8 +29,9 @@ export function ProtectedRoute({ screen, children }: ProtectedRouteProps) {
     );
   }
 
-  if (!canAccessScreen(user.role, screen)) {
-    return <Navigate to="/" replace />;
+  if (!canAccessScreen(user, screen,location.pathname)) {
+    const first=ROUTE_DEFS.find(r=>canAccessScreen(user,r.screen,r.path));
+    return first?<Navigate to={first.path} replace />:<p>No pages assigned. Contact your portal administrator.</p>;
   }
 
   return <ScreenBoundary key={location.pathname}>{children}</ScreenBoundary>;

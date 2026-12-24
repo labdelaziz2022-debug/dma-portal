@@ -19,6 +19,10 @@ portalApisRouter.put('/portal-apis/:id',requireScreen('access-control'),async(re
 portalApisRouter.get('/orders/:orderId/fix-messages',requireScreen('orders'),async(req,res,next)=>{
  try{
   const user=requireAuthenticatedUser(req),orderId=forceCancelId(req.params.orderId);if(req.query.source!=='today')throw badRequest('OrderFIXMessages is available only for Today.');
+  if(user.access&&!user.access.allMarkets){
+    const row=await (await import('../db/ordersRepository')).findOrderAccess(orderId,'today');
+    if(!row||!user.access.markets.includes(row.marketId))throw notFound('Order unavailable.');
+  }
   const allowed=await findCurrentApiOrders([orderId],!canSeeSaudiIb12(user));if(!allowed.has(orderId))throw notFound('Current-day order was not found in your authorized DMA scope.');
   const config=getPortalReadApis().get('order-fix-messages');const snapshot=await cache.getOrSet(`api-order-fix:${config.revision}:${orderId}:${apiReportingDay()}`,5000,async()=>({rows:fixMessages(await requestPortalReadApi(config,orderId),orderId),at:new Date().toISOString()}));const rows=snapshot.rows;
   res.setHeader('Cache-Control','no-store');res.json({data:rows.map(row=>({...row,fixMessage:user.entitlements.canRevealNin?row.fixMessage:null,clOrdID:user.entitlements.canRevealNin?row.clOrdID:null})),rawFixAvailable:user.entitlements.canRevealNin,lastUpdatedUtc:snapshot.at});

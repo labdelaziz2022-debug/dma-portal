@@ -1,3 +1,4 @@
+import {loadNotifyPrefs,inQuietHours} from "../lib/alerts";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -37,7 +38,7 @@ function writeStorage(key: string, value: string) {
 export function AccountCodeAlertsProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const hasAccess = Boolean(user && canAccessScreen(user.role, "codes"));
+  const hasAccess = Boolean(user && canAccessScreen(user, "codes"));
   const [ackedFingerprint, setAckedFingerprint] = useState("");
   const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | "unsupported">(permission);
 
@@ -57,10 +58,10 @@ export function AccountCodeAlertsProvider({ children }: { children: ReactNode })
   const pending = Boolean(alert && alert.duplicateGroups > 0 && alert.fingerprint !== ackedFingerprint);
 
   useEffect(() => {
-    if (!user || !alert || !pending || desktopPermission !== "granted") return;
+    if (loadNotifyPrefs().desktop===false||inQuietHours(loadNotifyPrefs())||!user || !alert || !pending || desktopPermission !== "granted") return;
     const key = storageKey(user.id, "notified");
     if (readStorage(key) === alert.fingerprint) return;
-    const notification = new Notification("DMA account-code duplicate alert", {
+    const notification = new Notification("DMA account-code duplicate alert", {silent:true,
       body: `${alert.duplicateGroups.toLocaleString()} client / market / type slots contain ${alert.extraRows.toLocaleString()} extra rows.`,
       tag: `account-code-duplicates-${alert.fingerprint}`,
       requireInteraction: true,
@@ -74,7 +75,7 @@ export function AccountCodeAlertsProvider({ children }: { children: ReactNode })
   }, [alert, desktopPermission, pending, user, navigate]);
 
   const acknowledge = useCallback(() => {
-    if (!user || !alert) return;
+    if (loadNotifyPrefs().desktop===false||inQuietHours(loadNotifyPrefs())||!user || !alert) return;
     writeStorage(storageKey(user.id, "ack"), alert.fingerprint);
     setAckedFingerprint(alert.fingerprint);
   }, [alert, user]);

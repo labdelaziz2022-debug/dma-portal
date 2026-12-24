@@ -106,7 +106,8 @@ app.Use(async(context,next)=>{
         var screen=context.Request.Path.Value!.Split('/').ElementAtOrDefault(3)??"";
         if(screen=="account-codes")screen="codes";
         if(user.Role is not ("admin" or "et_member" or "brokerage_support"))throw new ApiException(403,"Unrecognized portal role.");
-        var allowed=user.Role switch {
+        if(!legacy&&user.Access is {allMarkets:false}&&screen=="orders")throw new ApiException(403,"Scoped orders require the reporting service.");
+        var allowed=user.Access?.screens.Contains(screen)??user.Role switch {
             "admin"=>true,"et_member"=>screen is not ("access-control" or "codes" or "b2broker"),
             "brokerage_support"=>screen is not ("access-control" or "codes" or "orders"),_=>false};
         // Existing role-matrix updates remain authoritative in compatibility mode.
@@ -238,13 +239,13 @@ app.MapPut("/api/screens/user-settings",async(HttpContext context,SettingsStore 
 }).RequireAuthorization();
 app.MapGet("/api/screens/orders",async(HttpContext context,OrdersService orders,LegacyBridge bridge)=>{
     var user=PortalUser.From(context.User);
-    if(bridge.Enabled&&(user.Role!="admin"||context.Request.Query.ContainsKey("clientListScope")||!builder.Configuration.GetValue<bool>("Migration:NativeOrders"))) {await bridge.Forward(context);return;}
+    if(bridge.Enabled&&(user.Role!="admin"||context.Request.Query.ContainsKey("facet")||context.Request.Query.ContainsKey("grid")||context.Request.Query.ContainsKey("clientListScope")||!builder.Configuration.GetValue<bool>("Migration:NativeOrders"))) {await bridge.Forward(context);return;}
     await bridge.EnsureNativeScreen(user,"orders",context.RequestAborted);
     await context.Response.WriteAsJsonAsync(await orders.Page(context.Request.Query,user,context.RequestAborted));
 }).RequireAuthorization();
 app.MapGet("/api/screens/orders/export.csv",async(HttpContext context,OrdersService orders,LegacyBridge bridge)=>{
     var user=PortalUser.From(context.User);
-    if(bridge.Enabled&&(user.Role!="admin"||context.Request.Query.ContainsKey("clientListScope")||!builder.Configuration.GetValue<bool>("Migration:NativeOrders"))) {await bridge.Forward(context);return;}
+    if(bridge.Enabled&&(user.Role!="admin"||context.Request.Query.ContainsKey("facet")||context.Request.Query.ContainsKey("grid")||context.Request.Query.ContainsKey("clientListScope")||!builder.Configuration.GetValue<bool>("Migration:NativeOrders"))) {await bridge.Forward(context);return;}
     await bridge.EnsureNativeScreen(user,"orders",context.RequestAborted);
     context.Response.ContentType="text/csv; charset=utf-8";context.Response.Headers["X-Warnings"]="Export is capped at 5000 rows.";
     await context.Response.WriteAsync(await orders.Export(context.Request.Query,user,context.RequestAborted),context.RequestAborted);

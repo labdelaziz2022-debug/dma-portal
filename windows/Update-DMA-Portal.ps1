@@ -33,7 +33,7 @@ foreach ($file in @('DmaPortal.Api.deps.json','DmaPortal.Api.runtimeconfig.json'
     }
 }
 Copy-Item -LiteralPath $dll -Destination $oldDll
-$reports = @('db\dmaReferenceRepository.js','routes\router.js')
+$reports = @('db\dmaReferenceRepository.js','routes\router.js','db\accountCodesRepository.js','db\forceCancelRepository.js','db\ordersRepository.js','lib\entitlements.js','middleware\auth.js','mockData\users.js','routes\accountCodes.js','routes\forceCancel.js','routes\orders.js','routes\portalApis.js')
 $reportRoot = Join-Path $server 'reporting\dist'
 foreach ($item in $reports) {
     $installed = Join-Path $reportRoot $item

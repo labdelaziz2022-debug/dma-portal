@@ -97,6 +97,7 @@ export function comparatorLabel(c: AlertComparator): string {
 // ---- Notification style preferences (how a breach is surfaced, not just displayed) ----
 
 export interface NotifyPrefs {
+  desktop?:boolean; volume?:number; audioUrl?:string; audioName?:string;
   /** The header bell icon flashes while any enabled alert is breached. */
   bellFlash: boolean;
   /** A pulsing colored border flashes around the whole screen while any enabled alert is breached. */
@@ -142,6 +143,15 @@ export function saveNotifyPrefs(prefs: NotifyPrefs): void {
  * no-ops if the Web Audio API is unavailable (e.g. some locked-down browser contexts). */
 export function playAlertBeep(priority: 'standard' | 'star' = 'standard'): void {
   try {
+    const prefs=loadNotifyPrefs();
+    const volume=Math.max(0,Math.min(100,prefs.volume??70))/100;
+    if(!volume)return;
+    if(prefs.audioUrl?.startsWith('data:audio/')){
+      const audio=new Audio(prefs.audioUrl);
+      audio.volume=volume;
+      void audio.play().catch(()=>window.alert('Unable to play the selected audio. Choose another file or restore the default sound.'));
+      return;
+    }
     const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
@@ -150,7 +160,7 @@ export function playAlertBeep(priority: 'standard' | 'star' = 'standard'): void 
     osc.type = priority === 'star' ? 'triangle' : 'sine';
     osc.frequency.value = priority === 'star' ? 330 : 880;
     gain.gain.setValueAtTime(0.001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.18*volume, ctx.currentTime + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (priority === 'star' ? 0.8 : 0.35));
     osc.connect(gain);
     gain.connect(ctx.destination);

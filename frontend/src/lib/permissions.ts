@@ -62,7 +62,16 @@ export const DEFAULT_SCREEN_ACCESS: Record<Role, ScreenKey[]> = {
   ],
 };
 
-export function canAccessScreen(role: Role | null, screen: ScreenKey): boolean {
+export function canAccessScreen(role: Role | import("../api/types").SessionUser | null, screen: ScreenKey,path?:string): boolean {
   if (!role) return false;
+  if(typeof role==='object'){
+    if(path==='/force-cancel'&&!canCancel(role))return false;
+    if(role.access)return role.access.screens.includes(screen);
+    role=role.role;
+  }
   return DEFAULT_SCREEN_ACCESS[role].includes(screen);
+}
+
+export function canCancel(user?:import('../api/types').SessionUser|null,market?:number){
+ return !!user&&(user.role==='admin'||!!(market==null?user.access?.cancelMarkets.length:user.access?.cancelMarkets.includes(market)));
 }

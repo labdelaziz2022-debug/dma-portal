@@ -53,7 +53,7 @@ export function verifyGatewayToken(token: string): User | null {
     const p=JSON.parse(Buffer.from(parts[0],'base64url').toString('utf8'));
     const age=Date.now()-Date.parse(p.issuedAtUtc);
     if((p.reminderTarget!=null && (typeof p.reminderTarget!=='string'||p.reminderTarget.length>128)) || p.aud!=='dma-legacy' || !Number.isFinite(age) || age < -5000 || age > 60000 || typeof p.userId!=='string' || p.userId.length>128 || typeof p.email!=='string' || typeof p.displayName!=='string' || !['admin','et_member','brokerage_support'].includes(p.role) || !Array.isArray(p.desks) || p.desks.length>3 || p.desks.some((d:unknown)=>!['egypt','saudi','gcc'].includes(String(d))) || typeof p.canRevealNin!=='boolean' || typeof p.isSuperAdmin!=='boolean' || (p.isSuperAdmin && (p.role!=='admin'||p.userId!=='local-superadmin')))return null;
-    return {managedIdentity:true,approvedReminderTarget:p.reminderTarget??undefined,userId:p.userId,email:p.email,displayName:p.displayName,role:p.role,isSuperAdmin:p.isSuperAdmin,entitlements:{desks:p.desks,canRevealNin:p.canRevealNin,scope:'full'}};
+    return {access:p.access,managedIdentity:true,approvedReminderTarget:p.reminderTarget??undefined,userId:p.userId,email:p.email,displayName:p.displayName,role:p.role,isSuperAdmin:p.isSuperAdmin,entitlements:{desks:p.desks,canRevealNin:p.canRevealNin,scope:'full'}};
   } catch {return null;}
 }
 export function attachUser(req: Request, _res: Response, next: NextFunction): void {

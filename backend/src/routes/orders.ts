@@ -41,6 +41,7 @@ const HISTORICAL_ORDERS_MAX_DAYS = 31;
 const EXPORT_CAP = 5_000;
 
 interface OrderFilters {
+  facet?:string; grid?:string;
   sortKey?: unknown;
   sortDirection?: unknown;
   source?: unknown;
@@ -235,8 +236,10 @@ function toSqlFilters(
       : undefined,
     brokerCodes: clientListGroup?.rawCodes,
     automaticBrokerId:automatic?Number(automatic[2]):undefined,automaticAdviserId:automatic?.[3]?Number(automatic[3]):undefined,
+    facet:query.facet, grid:query.grid, reveal:user.entitlements.canRevealNin,
     // Preserve the existing conservative Saudi scope independently of the
     // optional ET parent lookup; missing mappings must never widen access.
+    allowedMarkets:user.access&&!user.access.allMarkets?user.access.markets:undefined,
     excludeSaudiMarket: !canSeeSaudiIb12(user)
   };
 }
@@ -407,6 +410,7 @@ function databaseAwareError(error: unknown): unknown {
 ordersRouter.get('/orders', requireScreen('orders'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
+    if(user.access&&!user.access.allMarkets&&!ordersUseSqlServer())throw badRequest('Market restrictions require SQL reporting.');
     const query = req.query as OrderFilters;
     const pageSize = resolvePageSize(req.query.pageSize);
     const requestedPage = toIntOrUndefined(req.query.page);
@@ -415,7 +419,7 @@ ordersRouter.get('/orders', requireScreen('orders'), async (req, res, next) => {
     const forceRefresh = req.query.refresh !== undefined;
     const cacheQuery = { ...req.query };
     delete cacheQuery.refresh;
-    const cacheKey = `orders:${ordersUseSqlServer() ? 'sql' : 'mock'}:${user.role}:${user.entitlements.desks.join(',')}:${TtlCache.hashFilters(cacheQuery)}`;
+    const cacheKey = `orders:${ordersUseSqlServer() ? 'sql' : 'mock'}:${JSON.stringify([user.access,user.entitlements.canRevealNin])}:${user.role}:${user.entitlements.desks.join(',')}:${TtlCache.hashFilters(cacheQuery)}`;
 
     if (ordersUseSqlServer()) {
       const range = resolveOrdersRange(query);
@@ -440,7 +444,7 @@ ordersRouter.get('/orders', requireScreen('orders'), async (req, res, next) => {
             toUtc: range.toUtc.toISOString()
           }
         }),
-        summary: result.summary
+        values: result.values, summary: result.summary
       });
       return;
     }
@@ -489,18 +493,20 @@ ordersRouter.get('/orders', requireScreen('orders'), async (req, res, next) => {
 ordersRouter.get('/orders/scope', requireScreen('orders'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
+    if(user.access&&!user.access.allMarkets&&!ordersUseSqlServer())throw badRequest('Market restrictions require SQL reporting.');
     const query = req.query as OrderFilters;
     const range = resolveOrdersRange(query);
     const source = ordersSource(query);
     const forceRefresh = req.query.refresh !== undefined;
-    const scopeCacheKey = `orders:scope:${ordersUseSqlServer() ? 'sql' : 'mock'}:${source}:${user.role}:${user.entitlements.desks.join(',')}:${range.fromUtc.toISOString()}:${range.toUtc.toISOString()}`;
+    const scopeCacheKey = `orders:scope:${ordersUseSqlServer() ? 'sql' : 'mock'}:${source}:${JSON.stringify([user.access,user.entitlements.canRevealNin])}:${user.role}:${user.entitlements.desks.join(',')}:${range.fromUtc.toISOString()}:${range.toUtc.toISOString()}`;
     if (ordersUseSqlServer()) {
       const loadScope = () =>
         loadOrderScope({
           source,
           fromUtc: range.fromUtc,
           toUtc: range.toUtc,
-          excludeSaudiMarket: !canSeeSaudiIb12(user)
+          allowedMarkets:user.access&&!user.access.allMarkets?user.access.markets:undefined,
+    excludeSaudiMarket: !canSeeSaudiIb12(user)
         });
       const bundle = forceRefresh
         ? await loadScope()
@@ -597,12 +603,13 @@ ordersRouter.get('/orders/scope', requireScreen('orders'), async (req, res, next
 ordersRouter.get('/orders/:orderId/executions', requireScreen('orders'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
+    if(user.access&&!user.access.allMarkets&&!ordersUseSqlServer())throw badRequest('Market restrictions require SQL reporting.');
     const orderId = Number(req.params.orderId);
     const source = ordersSource(req.query as OrderFilters);
 
     if (ordersUseSqlServer()) {
       const order = await findOrderAccess(orderId, source);
-      if (!order || (!canSeeSaudiIb12(user) && order.marketId === 14)) {
+      if (!order || (user.access&&!user.access.allMarkets&&!user.access.markets.includes(order.marketId)) || (!canSeeSaudiIb12(user) && order.marketId === 14)) {
         throw notFound('Order was not found in your authorized DMA scope.');
       }
       const executions = await findOrderExecutions(orderId, source);
@@ -681,6 +688,7 @@ ordersRouter.get('/orders/:orderId/executions', requireScreen('orders'), async (
 ordersRouter.get('/orders/export.csv', requireScreen('orders'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
+    if(user.access&&!user.access.allMarkets&&!ordersUseSqlServer())throw badRequest('Market restrictions require SQL reporting.');
     const query = req.query as OrderFilters;
     let rows: SqlOrderRow[];
 

@@ -34,7 +34,7 @@ const eligibleFrom=`    FROM dma.Orders o
       GROUP BY sc.SecurityID HAVING COUNT(DISTINCT sc.SecurityCodeTypeID)=4
     ) codes`;
 function eligibleWhere(excludeSaudi:boolean,activeOnly:boolean){return `o.B2BBrokerID<>@ExcludedBroker ${activeOnly?"AND os.NameE=N'Active' AND ISNULL(ex.executedQuantity,0)<>o.Quantity":''} ${excludeSaudi?'AND s.MarketID<>14':''}`;}
-export async function forceCancelReference(excludeSaudi:boolean,activeOnly=true){
+export async function forceCancelReference(excludeSaudi:boolean,activeOnly=true,allowed?:number[]){
   requireSql();const pool=await getSqlPool(ordersDatabase());
   const result=await pool.request().input('ExcludedBroker',sql.Int,FORCE_CANCEL_EXCLUDED_BROKER_ID).query<{hubId:number|null;hub:string;brokerId:number;broker:string;marketId:number;securityId:string;bloomberg:string;orderCount:number}>(`
     SELECT TOP (50001) b.B2BHubID AS hubId,COALESCE(h.Name,N'Unassigned hub') AS hub,
@@ -46,7 +46,7 @@ export async function forceCancelReference(excludeSaudi:boolean,activeOnly=true)
     ORDER BY h.Name,b.Code,s.MarketID;
   `);
   if(result.recordset.length>50000)throw new AppError(422,'Too many available cancellation filter combinations. No partial options were returned.');
-  const availability=result.recordset.filter(row=>Number(row.brokerId)!==FORCE_CANCEL_EXCLUDED_BROKER_ID).map(row=>({...row,hubId:row.hubId==null?null:Number(row.hubId),brokerId:Number(row.brokerId),marketId:Number(row.marketId),orderCount:Number(row.orderCount)}));
+  const availability=result.recordset.filter(row=>(!allowed||allowed.includes(Number(row.marketId)))&&Number(row.brokerId)!==FORCE_CANCEL_EXCLUDED_BROKER_ID).map(row=>({...row,hubId:row.hubId==null?null:Number(row.hubId),brokerId:Number(row.brokerId),marketId:Number(row.marketId),orderCount:Number(row.orderCount)}));
   if(availability.some(row=>!Number.isSafeInteger(row.orderCount)||row.orderCount<1))throw new AppError(503,'Cancellation filter counts could not be represented safely.');
   return{availability,
     hubs:[...new Map(availability.filter(row=>row.hubId!==null).map(row=>[row.hubId,{id:row.hubId!,name:row.hub}])).values()],

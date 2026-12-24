@@ -34,17 +34,17 @@ export function AlertBell() {
  }
  const {pending:codePending,acknowledge:acknowledgeCodes,alert:codeAlert}=useAccountCodeAlerts();
  const [open,setOpen]=useState(false);const wrapper=useRef<HTMLDivElement>(null);
- const reminderQuery=useQuery({queryKey:['task-reminders',user?.id],queryFn:({signal})=>fetchTaskReminders(signal),enabled:!!user&&canAccessScreen(user.role,'tasks'),refetchInterval:10000,refetchIntervalInBackground:true});
+ const reminderQuery=useQuery({queryKey:['task-reminders',user?.id],queryFn:({signal})=>fetchTaskReminders(signal),enabled:!!user&&canAccessScreen(user,'tasks'),refetchInterval:10000,refetchIntervalInBackground:true});
  const reminders=useMemo(()=>reminderQuery.data?.data??[],[reminderQuery.data]);
  const reminderAck=useMutation({mutationFn:acknowledgeTaskReminder,onSuccess:()=>client.invalidateQueries({queryKey:['task-reminders']})});
  const seen=useRef(new Set<string>());
  useEffect(()=>{
-  if(desktopPermission!=='granted')return;
+  if(notifyPrefs.desktop===false||inQuietHours(notifyPrefs)||desktopPermission!=='granted')return;
   for(const reminder of reminders) {
    const key=`${user?.id}:${reminder.id}`;if(seen.current.has(key))continue;
-   const notification=new Notification('Task follow-up',{body:reminder.title,tag:reminder.id});
+   const notification=new Notification('Task follow-up',{silent:true,body:reminder.title,tag:reminder.id});
    notification.onclick=()=>{window.focus();window.location.assign(`/tasks?taskId=${encodeURIComponent(reminder.taskId)}`);notification.close();};
-   seen.current.add(key);if(!inQuietHours(notifyPrefs))playAlertBeep();
+   seen.current.add(key);if(notifyPrefs.sound)playAlertBeep();
   }
  },[reminders,desktopPermission,user?.id,notifyPrefs]);
  useEffect(()=>{const onClick=(event:MouseEvent)=>{if(wrapper.current&&!wrapper.current.contains(event.target as Node))setOpen(false);};if(open)document.addEventListener('mousedown',onClick);return()=>document.removeEventListener('mousedown',onClick);},[open]);
@@ -85,7 +85,24 @@ export function AlertBell() {
 
    {codePending&&codeAlert&&<article className="notification-inbox-item"><button type="button" className="alert-bell__monitor-link" onClick={()=>go('/codes?tab=coverage')}><strong>Client code coverage</strong><span>{codeAlert.duplicateGroups} duplicate groups</span></button><button type="button" className="btn btn--secondary" onClick={acknowledgeCodes}>Acknowledge</button></article>}
    {!!breaches.length&&<><h3>Performance alerts</h3>{breaches.map(item=><article key={item.alert.id} className="notification-inbox-item"><strong>{item.alert.label}</strong><span>{item.currentValue?.toLocaleString()??'—'}</span></article>)}</>}
-   <details><summary>Notification preferences</summary><p>Repeated issues are grouped. Visual alerts remain available during quiet hours.</p><div className="alert-bell__notify-prefs">{(['bellFlash','edgeFlash','sound'] as const).map(key=><label key={key}><input type="checkbox" checked={notifyPrefs[key]} onChange={e=>setNotifyPrefs({...notifyPrefs,[key]:e.target.checked})} />{key==='bellFlash'?'Flashing bell':key==='edgeFlash'?'Screen edges':'Sound'}</label>)}<label>Quiet from<input type="time" value={notifyPrefs.quietFrom} onChange={event=>setNotifyPrefs({...notifyPrefs,quietFrom:event.target.value})}/></label><label>Quiet to<input type="time" value={notifyPrefs.quietTo} onChange={event=>setNotifyPrefs({...notifyPrefs,quietTo:event.target.value})}/></label></div><button type="button" className="btn btn--ghost" onClick={()=>void requestDesktopPermission()}>{desktopPermission==='granted'?'Desktop notifications enabled':'Enable desktop notifications'}</button></details>
+   <details><summary>Notification preferences</summary><p>Repeated issues are grouped. Visual alerts remain available during quiet hours.</p><div className="alert-bell__notify-prefs">{(['bellFlash','edgeFlash','sound'] as const).map(key=><label key={key}><input type="checkbox" checked={notifyPrefs[key]} onChange={e=>setNotifyPrefs({...notifyPrefs,[key]:e.target.checked})} />{key==='bellFlash'?'Flashing bell':key==='edgeFlash'?'Screen edges':'Sound'}</label>)}<label>Volume {notifyPrefs.volume??70}%<input type="range" min="0" max="100" value={notifyPrefs.volume??70} onChange={e=>setNotifyPrefs({...notifyPrefs,volume:Number(e.target.value)})}/></label>
+    <label>Alert sound · {notifyPrefs.audioName||'Default'}<input type="file" accept="audio/*" onChange={e=>{
+      const file=e.target.files?.[0]; if(!file)return;
+      if(file.size>500000||!file.type.startsWith('audio/'))return window.alert('Choose an audio file under 500 KB.');
+      const reader=new FileReader();
+      reader.onload=()=>setNotifyPrefs({...notifyPrefs,sound:true,audioName:file.name,audioUrl:String(reader.result)});
+      reader.readAsDataURL(file);
+    }}/></label>
+    <button type="button" className="btn btn--ghost" onClick={()=>playAlertBeep()}>Test sound</button>
+    <button type="button" className="btn btn--ghost" onClick={()=>setNotifyPrefs({...notifyPrefs,audioUrl:undefined,audioName:undefined})}>Restore default sound</button>
+    <label><input type="checkbox" checked={desktopPermission==='granted'&&notifyPrefs.desktop!==false} onChange={e=>{
+      setNotifyPrefs({...notifyPrefs,desktop:e.target.checked});
+      if(e.target.checked&&desktopPermission!=='granted')void requestDesktopPermission();
+    }}/>Desktop notifications</label>
+    {desktopPermission==='denied'&&<small>Allow notifications in browser site settings.</small>}
+    {desktopPermission==='unsupported'&&<small>Desktop notifications require a supported browser and HTTPS.</small>}
+    {desktopPermission==='granted'&&notifyPrefs.desktop!==false&&<button type="button" className="btn btn--ghost" onClick={()=>new Notification('DMA Portal',{body:'Desktop alerts are enabled.',silent:true})}>Test desktop notification</button>}
+    <label>Quiet from<input type="time" value={notifyPrefs.quietFrom} onChange={event=>setNotifyPrefs({...notifyPrefs,quietFrom:event.target.value})}/></label><label>Quiet to<input type="time" value={notifyPrefs.quietTo} onChange={event=>setNotifyPrefs({...notifyPrefs,quietTo:event.target.value})}/></label></div></details>
   </div>}
  </div>;
 }

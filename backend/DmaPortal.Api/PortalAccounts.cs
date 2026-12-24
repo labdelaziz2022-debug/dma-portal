@@ -8,8 +8,8 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
 namespace DmaPortal.Api;
 
-public sealed record DirectoryAccount(string Id,string Username,string DisplayName,string Role,string[] Desks,bool CanRevealNin,bool Enabled,string? Issuer,string? Subject,string? PendingIssuer,string? PendingSubject,string? PendingName,string Revision);
-public sealed record AccountEdit(string Username,string DisplayName,string Role,string[] Desks,bool CanRevealNin,bool Enabled,string Revision,string? PortalPassword=null);
+public sealed record DirectoryAccount(string Id,string Username,string DisplayName,string Role,string[] Desks,bool CanRevealNin,bool Enabled,string? Issuer,string? Subject,string? PendingIssuer,string? PendingSubject,string? PendingName,string Revision,MarketAccess? Access=null);
+public sealed record AccountEdit(string Username,string DisplayName,string Role,string[] Desks,bool CanRevealNin,bool Enabled,string Revision,string? PortalPassword=null,MarketAccess? Access=null);
 public sealed record PortalDesk(string Id,string Name,string[] Scopes,string Revision);
 public sealed record DeskEdit(string Name,string[] Scopes,string Revision);
 public sealed record AdminLogin(string Username,string Password);
@@ -116,7 +116,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
             s.Credentials[u.Id]=new(credential.Hash);
             s.Sessions=s.Sessions.Where(x=>x.Expires>now&&x.UserId!=u.Id).Concat(s.Sessions.Where(x=>x.Expires>now&&x.UserId==u.Id).TakeLast(4)).ToList();
             s.Sessions.Add(new(Hash(token),now.AddHours(8),u.Id));
-            return new PortalUser(u.Id,u.Username,u.Role,EffectiveDesks(s,u.Desks),u.CanRevealNin,u.DisplayName);
+            return new PortalUser(u.Id,u.Username,u.Role,EffectiveDesks(s,u.Desks),u.CanRevealNin,u.DisplayName,false,u.Access);
         },"portal-user","accounts.portal-login",ct,login.Username);
         if(user is null)throw new ApiException(401,"Invalid credentials or temporarily locked account.");
         return(token,user);
@@ -128,7 +128,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
             if(session is null)return null;
             if(session.UserId==SuperAdmin.Id)return token.StartsWith("local_",StringComparison.Ordinal)?SuperAdmin:null;
             var u=s.Users.SingleOrDefault(u=>u.Id==session.UserId&&u.Enabled&&u.Subject is not null&&(token.StartsWith("local_",StringComparison.Ordinal)?u.Issuer==LocalIssuer&&s.Credentials.ContainsKey(u.Id):u.Issuer==WindowsSignIn.Issuer));
-            return u is null?null:new PortalUser(u.Id,u.Username,u.Role,EffectiveDesks(s,u.Desks),u.CanRevealNin,u.DisplayName);
+            return u is null?null:new PortalUser(u.Id,u.Username,u.Role,EffectiveDesks(s,u.Desks),u.CanRevealNin,u.DisplayName,false,u.Access);
         },"","",ct);
     }
     public Task<bool> Logout(string token,CancellationToken ct,string actor="local-superadmin")=>Access(true,s=>{s.Sessions.RemoveAll(x=>x.Hash==Hash(token));return true;},actor,"accounts.logout",ct);
@@ -153,7 +153,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
         },user.Id,"accounts.password-change",ct);
         if(!ok)throw new ApiException(400,"Current password invalid or account temporarily locked.");
     }
-    public Task<PortalUser[]> Team(CancellationToken ct)=>Access(false,s=>s.Users.Where(u=>u.Enabled&&u.Subject is not null).Select(u=>new PortalUser(u.Id,u.Username,u.Role,EffectiveDesks(s,u.Desks),u.CanRevealNin,u.DisplayName)).Prepend(SuperAdmin).ToArray(),"","",ct);
+    public Task<PortalUser[]> Team(CancellationToken ct)=>Access(false,s=>s.Users.Where(u=>u.Enabled&&u.Subject is not null).Select(u=>new PortalUser(u.Id,u.Username,u.Role,EffectiveDesks(s,u.Desks),u.CanRevealNin,u.DisplayName,false,u.Access)).Prepend(SuperAdmin).ToArray(),"","",ct);
     private static string[] EffectiveDesks(AccountState state,string[] ids)=>ids.SelectMany(id=>state.Desks.SingleOrDefault(d=>d.Id==id)?.Scopes??[]).Distinct().Order().ToArray();
     public Task<PortalDesk[]> ListDesks(PortalUser actor,CancellationToken ct){RequireSuper(actor);return Access(false,s=>s.Desks.ToArray(),"","",ct);}
     public Task<PortalDesk> SaveDesk(string? id,DeskEdit edit,PortalUser actor,CancellationToken ct){
@@ -179,7 +179,13 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
     public Task<DirectoryAccount[]> List(PortalUser actor,CancellationToken ct) {RequireSuper(actor);return Access(false,s=>s.Users.ToArray(),"","",ct);}
     public Task<DirectoryAccount> Save(string? id,AccountEdit edit,PortalUser actor,CancellationToken ct) {
         RequireSuper(actor);
-        if(string.IsNullOrWhiteSpace(edit.Username)||edit.Username.Length>200||edit.Username.Any(char.IsWhiteSpace)||string.IsNullOrWhiteSpace(edit.DisplayName)||edit.DisplayName.Length>200||edit.Role is not ("et_member" or "brokerage_support")||edit.Desks is null||edit.Desks.Length is <1 or >100||edit.Desks.Distinct().Count()!=edit.Desks.Length||edit.Revision is null||edit.Revision.Length>50)throw new ApiException(400,"Provide a name, exact AD username, role and valid desk access.");
+        if(edit.Access is {} a){
+            if(a.screens is null || a.markets is null || a.cancelMarkets is null || a.screens.Length>40 || a.markets.Length>200 || a.cancelMarkets.Length>200 ||
+                a.screens.Any(x=>string.IsNullOrWhiteSpace(x)||x.Length>50||x is "access-control" or "service-management"||(!a.allMarkets && x is not ("orders" or "codes" or "fix-parser" or "tasks"))) ||
+                a.markets.Any(x=>x<1)||a.cancelMarkets.Any(x=>x<1||!a.screens.Contains("orders")||(!a.allMarkets&&!a.markets.Contains(x))))throw new ApiException(400,"Invalid screen or market permissions.");
+            edit=edit with {Desks=[]};
+        }
+        if(string.IsNullOrWhiteSpace(edit.Username)||edit.Username.Length>200||edit.Username.Any(char.IsWhiteSpace)||string.IsNullOrWhiteSpace(edit.DisplayName)||edit.DisplayName.Length>200||edit.Role is not ("et_member" or "brokerage_support")||edit.Desks is null||(edit.Access is null&&edit.Desks.Length<1)||edit.Desks.Length>100||edit.Desks.Distinct().Count()!=edit.Desks.Length||edit.Revision is null||edit.Revision.Length>50)throw new ApiException(400,"Provide a name, exact AD username, role and valid desk access.");
         return Access(true,s=>{
             if(edit.Desks.Any(id=>!s.Desks.Any(d=>d.Id==id)))throw new ApiException(400,"Choose desks from the current desk list.");
             var old=id is null?null:s.Users.SingleOrDefault(u=>u.Id==id)??throw new ApiException(404,"User not found.");
@@ -198,6 +204,8 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
                 throw new ApiException(400,"Directory users cannot have portal passwords.");
             // Renaming is display metadata only after binding; disabling revokes access on the next request.
             var next=new DirectoryAccount(old?.Id??"ad-"+Guid.NewGuid(),edit.Username.Trim(),edit.DisplayName.Trim(),edit.Role,edit.Desks,edit.CanRevealNin,edit.Enabled,old?.Issuer,old?.Subject,old?.Username.Equals(edit.Username,StringComparison.OrdinalIgnoreCase)==true?old.PendingIssuer:null,old?.Username.Equals(edit.Username,StringComparison.OrdinalIgnoreCase)==true?old.PendingSubject:null,old?.Username.Equals(edit.Username,StringComparison.OrdinalIgnoreCase)==true?old.PendingName:null,Guid.NewGuid().ToString());
+            next=next with {Access=edit.Access};
+            if(edit.Access!=null||old?.Access!=null)s.Sessions.RemoveAll(x=>x.UserId==next.Id);
             if(local&&edit.PortalPassword is not null){
                 next=next with {Issuer=LocalIssuer,Subject=next.Id};
                 s.Credentials[next.Id]=new(hasher.HashPassword(next.Id,edit.PortalPassword));
@@ -226,7 +234,7 @@ public sealed class PortalAccounts(SqlDatabase db,IConfiguration config,IHostEnv
     private async Task<PortalUser> ResolveIdentity(string? issuer,string? subject,string? username,string? displayName,CancellationToken ct) {
         if(issuer==LocalIssuer||string.IsNullOrEmpty(issuer)||string.IsNullOrEmpty(subject)||issuer.Length>500||subject.Length>200)throw new ApiException(403,"Directory identity is incomplete.");
         var bound=await Access(false,s=>{var user=s.Users.SingleOrDefault(u=>u.Issuer==issuer&&u.Subject==subject);return user is null?null:user with {Desks=EffectiveDesks(s,user.Desks)};},"","",ct);
-        if(bound is not null){if(!bound.Enabled)throw new ApiException(403,"Portal access is disabled.");return new(bound.Id,bound.Username,bound.Role,bound.Desks,bound.CanRevealNin,bound.DisplayName);}
+        if(bound is not null){if(!bound.Enabled)throw new ApiException(403,"Portal access is disabled.");return new(bound.Id,bound.Username,bound.Role,bound.Desks,bound.CanRevealNin,bound.DisplayName,false,bound.Access);}
         if(!string.IsNullOrEmpty(username)&&username.Length<=200) {
             await Access(true,s=>{
                 var pending=s.Users.SingleOrDefault(u=>u.Enabled&&u.Subject is null&&u.Username.Equals(username,StringComparison.OrdinalIgnoreCase));

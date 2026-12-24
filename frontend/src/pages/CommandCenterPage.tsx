@@ -18,7 +18,7 @@ import {PortalSelect} from '../components/PortalSelect';
 export function CommandCenterPage() {
   const {user}=useAuth();
   const shortcutKey=`dma.ux.home-shortcuts:${user?.id??'anonymous'}`;
-  const allowed=useMemo(()=>ROUTE_DEFS.filter(route=>user&&canAccessScreen(user.role,route.screen)),[user]);
+  const allowed=useMemo(()=>ROUTE_DEFS.filter(route=>user&&canAccessScreen(user,route.screen,route.path)),[user]);
   const defaults=useMemo(()=>allowed.filter(route=>['/orders','/monitoring','/tasks','/investigation'].includes(route.path)).slice(0,4).map(route=>route.path),[allowed]);
   const [shortcutPaths,setShortcutPaths]=useState<string[]>(()=>{try{const value=JSON.parse(localStorage.getItem(shortcutKey)??'[]');return Array.isArray(value)&&value.length?value.slice(0,6):defaults;}catch{return defaults;}});
   const [shortcutDraft,setShortcutDraft]=useState('');

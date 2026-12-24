@@ -80,10 +80,11 @@ function parseCoverageFilters(raw: unknown): AccountCodeCoverageFilters {
   };
 }
 
+function scope(user:ReturnType<typeof requireAuthenticatedUser>){return user.access&&!user.access.allMarkets?user.access.markets:undefined}
 accountCodesRouter.get('/account-codes/reference', requireScreen('codes'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    const reference = await cache.getOrSet('account-codes:reference', REFERENCE_TTL_MS, loadAccountCodeReference);
+    const reference = await cache.getOrSet('account-codes:reference'+JSON.stringify(scope(user)), REFERENCE_TTL_MS, ()=>loadAccountCodeReference(scope(user)));
     res.json(buildEnvelope({ data: [reference], appliedScope: { ...describeScope(user), database: 'DMA', clientsSource: 'dma.AccountCodes.AccountID', access: 'read-only' } }));
   } catch (error) {
     next(asAccountCodesDatabaseError(error));
@@ -94,7 +95,7 @@ accountCodesRouter.post('/account-codes/coverage', requireScreen('codes'), async
   try {
     const user = requireAuthenticatedUser(req);
     const filters = parseCoverageFilters(req.body);
-    const result = await loadAccountCodeCoverage(filters);
+    const result = await loadAccountCodeCoverage(filters,scope(user));
     res.json({
       ...buildEnvelope({
         data: result.rows.map(row=>({...row,clientName:user.entitlements.canRevealNin?row.clientName:null})),
@@ -115,7 +116,7 @@ accountCodesRouter.post('/account-codes/coverage', requireScreen('codes'), async
 accountCodesRouter.get('/account-codes/duplicate-alert', requireScreen('codes'), async (req, res, next) => {
   try {
     const user = requireAuthenticatedUser(req);
-    const alert = await cache.getOrSet('account-codes:duplicate-alert', REPORTING_TTL_MS, loadAccountCodeDuplicateAlert);
+    const alert = await cache.getOrSet('account-codes:duplicate-alert'+JSON.stringify(scope(user)), REPORTING_TTL_MS, ()=>loadAccountCodeDuplicateAlert(scope(user)));
     res.json(buildEnvelope({ data: [alert], appliedScope: { ...describeScope(user), database: 'DMA', markets: 'DMA enabled only' } }));
   } catch (error) {
     next(asAccountCodesDatabaseError(error));
@@ -126,7 +127,7 @@ accountCodesRouter.post('/account-codes/search', requireScreen('codes'), async (
   try {
     const user = requireAuthenticatedUser(req);
     const filters = parseFilters(req.body);
-    const result = await searchAccountCodes(filters);
+    const result = await searchAccountCodes(filters,scope(user));
     res.json({
       ...buildEnvelope({
         data: result.rows.map(row=>({...row,clientName:user.entitlements.canRevealNin?row.clientName:null})),
@@ -147,7 +148,7 @@ accountCodesRouter.post('/account-codes/export', requireScreen('codes'), async (
   try {
     const user=requireAuthenticatedUser(req);
     const filters = parseFilters(req.body, true);
-    const result = await searchAccountCodes(filters);
+    const result = await searchAccountCodes(filters,scope(user));
     const columns = ['Requested value', 'Match status', 'Account code', 'Code type', 'Client ID', 'End client', 'Market', 'All matches', 'Rows in same market/type slot', 'Clients in same market/type slot', 'Also used in other markets', 'Also used under other types', 'Duplicate input'];
     const lines = result.rows.map((row) => [
       row.requestedValue,

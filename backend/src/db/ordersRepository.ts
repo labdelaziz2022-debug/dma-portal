@@ -13,7 +13,47 @@ export type OrderNumberFilterMode = 'equals' | 'in' | 'exclude' | 'gte' | 'lte';
 export type OrderSelectFilterMode = 'in' | 'exclude';
 export type OrderDateFilterMode = 'on' | 'before' | 'after';
 
+function marketRestriction(ids?:number[]){
+  return ids?'AND s.MarketID IN ('+(ids.filter(Number.isSafeInteger).join(',')||'NULL')+')':'';
+}
+export function gridSql(raw:string,reveal:boolean,bind:(value:string)=>string){
+  const invalid=()=>new AppError(400,'Invalid Orders column filter.');
+  if(typeof raw!=='string'||raw.length>6000)throw invalid();
+  let grid;
+  try{grid=JSON.parse(raw)}catch{throw invalid()}
+  if(!grid?.quick||!grid.selected||!grid.text)throw invalid();
+  const columns=gridColumns(reveal);
+  function value(key:string){
+    if(!columns.has(key))throw invalid();
+    return "LOWER(COALESCE(NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(4000),"+columns.get(key)+"))),N''),N'—'))";
+  }
+  const result:string[]=[];
+  function list(key:string,items:unknown,exclude=false){
+    if(!Array.isArray(items)||items.some(x=>typeof x!=='string')||items.length>500)throw invalid();
+    if(items.length)result.push(value(key)+(exclude?' NOT':'')+' IN (SELECT LOWER([value]) FROM OPENJSON('+bind(JSON.stringify(items))+'))');
+  }
+  for(const [key,items] of Object.entries(grid.selected))list(key,items);
+  for(const [key,f] of Object.entries(grid.text) as [string,ColumnQuery][]){
+    if(typeof f?.query!=='string')throw invalid();
+    const q=f.query.trim();
+    if(!q)continue;
+    if(f.mode==='contains')result.push('CHARINDEX(LOWER('+bind(q)+'),'+value(key)+')>0');
+    else if(f.mode==='exact')result.push((key==='orderTime'&&q.length===10?'LEFT('+value(key)+',10)':value(key))+'=LOWER('+bind(q)+')');
+    else if(f.mode==='in'||f.mode==='exclude')list(key,q.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean),f.mode==='exclude');
+    else throw invalid();
+  }
+  if(typeof grid.quick.text!=='string')throw invalid();
+  if(grid.quick.text.trim()){
+    const param=bind(grid.quick.text.trim());
+    const keys=grid.quick.column?[grid.quick.column]:Array.from(columns.keys());
+    result.push('('+keys.map(k=>'CHARINDEX(LOWER('+param+'),'+value(k)+')>0').join(' OR ')+')');
+  }
+  return result;
+}
+type ColumnQuery={query:string;mode:string};
+
 export interface OrdersSqlFilters {
+  facet?:string; grid?:string; reveal?:boolean;
   sortKey?: string;
   sortDirection?: string;
   source: OrdersSource;
@@ -61,6 +101,7 @@ export interface OrdersSqlFilters {
   executionState?: 'unexecuted' | 'partial' | 'completed';
   brokerCodes?: string[];
   automaticBrokerId?:number;automaticAdviserId?:number;
+  allowedMarkets?:number[];
   excludeSaudiMarket?: boolean;
 }
 
@@ -106,6 +147,7 @@ export interface SqlOrdersSummary {
 }
 
 export interface SqlOrdersPage {
+  values?:string[];
   rows: SqlOrderRow[];
   totalCount: number;
   summary: SqlOrdersSummary;
@@ -342,11 +384,23 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
     });
     predicates.push(`b.Code IN (${parameters.join(', ')})`);
   }
+  if(filters.allowedMarkets)predicates.push(marketRestriction(filters.allowedMarkets).slice(4));
+  if(filters.grid){
+    let index=0;
+    predicates.push(...gridSql(filters.grid,!!filters.reveal,v=>{
+      const name='Grid'+index++;
+      request.input(name,sql.NVarChar(sql.MAX),v);
+      return '@'+name;
+    }));
+  }
   if (filters.excludeSaudiMarket) {
     predicates.push('s.MarketID <> 14');
   }
 
+  const facet=filters.facet&&gridColumns(!!filters.reveal).get(filters.facet);
+  if(filters.facet&&!facet)throw new AppError(400,'Unknown Orders column.');
   const result = await request.query<UnknownRow>(`
+    ${facet?"SELECT DISTINCT COALESCE(NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(4000),"+facet+"))),N''),N'—') AS lookupValue":`
     SELECT
       COUNT_BIG(*) OVER () AS totalCount,
       SUM(CONVERT(bigint, ISNULL(o.Quantity, 0))) OVER () AS totalOrderedQuantity,
@@ -381,6 +435,7 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
       codes.isin AS isin,
       codes.exchangeSymbol AS exchangeSymbol,
       o.RejectReason AS rejectReason
+    `}
     FROM dma.Orders o
     INNER JOIN ${liveReferenceDb}.dma.Securities s ON s.SecurityID = o.SecurityID
     INNER JOIN ${liveReferenceDb}.dma.Markets enabledMarket
@@ -426,8 +481,8 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
     ${brokerIdentityApply('b.Code')}
     ${clientIdentityApply('o.RequestAccountCode','s.MarketID',liveReferenceDb)}
     WHERE ${predicates.join('\n      AND ')}
-    ORDER BY ${orderSortSql(filters.sortKey, filters.sortDirection)}
-    OFFSET @Offset ROWS FETCH NEXT @FetchLimit ROWS ONLY
+    ${facet?"ORDER BY lookupValue":`ORDER BY ${orderSortSql(filters.sortKey, filters.sortDirection)}
+    OFFSET @Offset ROWS FETCH NEXT @FetchLimit ROWS ONLY`}
     OPTION (RECOMPILE)
   `);
 
@@ -445,7 +500,8 @@ export async function findOrders(filters: OrdersSqlFilters): Promise<SqlOrdersPa
   } : { matchingOrders: 0, orderedQuantity: 0, executedQuantity: 0, executionCount: 0, completedOrders: 0 };
 
   return {
-    rows: result.recordset.map(mapOrder),
+    rows: facet?[]:result.recordset.map(mapOrder),
+    values:facet?result.recordset.map(row=>String(row.lookupValue)):undefined,
     totalCount: summary.matchingOrders,
     summary
   };
@@ -519,6 +575,7 @@ export async function loadOrderScope(filters: {
   source: OrdersSource;
   fromUtc: Date;
   toUtc: Date;
+  allowedMarkets?:number[];
   excludeSaudiMarket?: boolean;
 }): Promise<SqlOrderScope> {
   const pool = await getSqlPool(orderHistoryDatabase(filters.source));
@@ -527,7 +584,7 @@ export async function loadOrderScope(filters: {
     archiveRequest(pool.request(),filters.source)
       .input('FromUtc', sql.VarChar(33), filters.fromUtc.toISOString())
       .input('ToUtc', sql.VarChar(33), filters.toUtc.toISOString());
-  const saudiPredicate = filters.excludeSaudiMarket ? 'AND s.MarketID <> 14' : '';
+  const saudiPredicate = marketRestriction(filters.allowedMarkets)+(filters.excludeSaudiMarket ? ' AND s.MarketID <> 14' : '');
   const [hubResult, statusResult, sideResult, marketResult] = await Promise.all([
     scopeRequest().query<UnknownRow>(`
       SELECT DISTINCT
@@ -568,7 +625,7 @@ export async function loadOrderScope(filters: {
             ON availableMarket.MarketID = availableSecurity.MarketID AND availableMarket.IsDMAEnabled = 1
           WHERE availableOrder.OrderDateTime >= CONVERT(datetime2, @FromUtc, 127)
             AND availableOrder.OrderDateTime < CONVERT(datetime2, @ToUtc, 127)
-            ${filters.excludeSaudiMarket ? 'AND availableSecurity.MarketID <> 14' : ''}
+            ${saudiPredicate.replaceAll('s.MarketID','availableSecurity.MarketID')}
         )
       )
       SELECT ROW_NUMBER() OVER (ORDER BY name) AS orderStatusId, name
@@ -659,4 +716,16 @@ export function orderSortSql(key?: string, direction?: string): string {
   const column = key && Object.hasOwn(orderSortColumns, key) ? orderSortColumns[key] : 'orderId';
   const sortDirection=direction === 'asc' ? 'ASC' : 'DESC';
   return column==='orderId'?`o.OrderID ${sortDirection}`:`[${column}] ${sortDirection}, o.OrderID DESC`;
+}
+
+function gridColumns(reveal:boolean){
+  return new Map(Object.entries({
+    orderId:'o.OrderID',orderTime:'CONVERT(varchar(19),o.OrderDateTime,126)',broker:'b.Code',security:'codes.bloombergCode',
+    market:"CASE s.MarketID "+markets.map(m=>"WHEN "+m.marketId+" THEN '"+m.code+"'").join(' ')+" ELSE CONVERT(varchar(20),s.MarketID) END",
+    side:'oss.NameE',quantity:'o.Quantity',executedQuantity:'ISNULL(executions.executedQuantity,0)',price:'CONVERT(float,o.Price)',
+    account:'o.RequestAccountCode',localBroker:'localBroker.Code',internationalBrokerName:'etBroker.internationalBrokerName',adviserName:'etBroker.adviserName',
+    status:"CASE WHEN o.Quantity>0 AND ISNULL(executions.executedQuantity,0)>=o.Quantity THEN 'Completed' ELSE os.NameE END",
+    fixStatus:'f.NameE',orderExpiryTerm:'expiryTerm.NameE',rejectReason:'o.RejectReason',isin:'codes.isin',exchangeSymbol:'codes.exchangeSymbol',
+    clientName:reveal?'etClient.clientName':'NULL'
+  }));
 }

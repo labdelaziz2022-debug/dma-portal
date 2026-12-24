@@ -16,6 +16,7 @@ export interface EntitlementProfile {
 }
 
 export interface User {
+  access?:{screens:string[];allMarkets:boolean;markets:number[];cancelMarkets:number[]};
   isSuperAdmin?: boolean;
   managedIdentity?: boolean;
   approvedReminderTarget?: string;

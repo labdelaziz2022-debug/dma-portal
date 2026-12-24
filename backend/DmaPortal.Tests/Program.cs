@@ -91,11 +91,14 @@ await accounts.Delete(disabled.Id,disabled.Revision,PortalAccounts.SuperAdmin,ct
     var admin=PortalAccounts.SuperAdmin;
     var localEdit=new AccountEdit("portal:demo","Example","et_member",["egypt"],false,true,"","Test-only-long-passphrase!");
     await RejectAsync(async()=>await accounts.Save(null,localEdit with{PortalPassword="short"},admin,ct),400);
+    await RejectAsync(async()=>await accounts.Save(null,localEdit with{Access=new(["orders"],[1],[3])},admin,ct),400);
+    localEdit=localEdit with{Access=new(["orders","codes"],[1,3],[3]),Desks=[]};
     var created=await accounts.Save(null,localEdit,admin,ct);
     await RejectAsync(async()=>await accounts.LoginPortal(new(created.Username,"wrong"),ct),401);
     Check(await accounts.HasPortalName("demo",ct),"bare portal username resolved before LDAP");
     var bare=await accounts.LoginPortal(new("DEMO",localEdit.PortalPassword!),ct);
     Check((await accounts.Verify(bare.Token,ct))?.Id==created.Id,"bare portal login restores session");
+    Check(PortalUser.From(bare.User.Principal).Access?.cancelMarkets.SequenceEqual(new[]{3})==true,"market grants round trip");
     var signed=await accounts.LoginPortal(new(created.Username,localEdit.PortalPassword!),ct);
     Check((await accounts.Verify(signed.Token,ct))?.Role=="et_member"&&!signed.User.IsSuperAdmin,"portal account role");
     await RejectAsync(async()=>await accounts.Save(null,localEdit,signed.User,ct),403);

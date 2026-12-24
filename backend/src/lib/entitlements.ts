@@ -43,6 +43,7 @@ export function requireAuthenticatedUser(req: Request): User {
 
 // ---- 1. Screen permission ----
 export function hasScreenAccess(user: User, screen: ScreenKey): boolean {
+  if(user.access)return user.access.screens.includes(screen);
   return user.isSuperAdmin === true || roleMatrixState[user.role]?.[screen] === true;
 }
 
@@ -60,7 +61,7 @@ export function requireScreenAccess(user: User, screen: ScreenKey): void {
  * server-side — never merely hidden client-side.
  */
 export function canSeeSaudiIb12(user: User): boolean {
-  return user.entitlements.desks.includes('saudi');
+  return user.access ? user.access.allMarkets || user.access.markets.includes(14) : user.entitlements.desks.includes('saudi');
 }
 
 export function isSaudiIb12Row(accountsBrokerId: number | null | undefined, marketId: number | null | undefined): boolean {

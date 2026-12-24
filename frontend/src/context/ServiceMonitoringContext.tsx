@@ -1,3 +1,4 @@
+import {loadNotifyPrefs,inQuietHours,playAlertBeep} from "../lib/alerts";
 import { serviceAlertKind } from '../lib/serviceAlertPolicy';
 import { ApiError } from '../api/client';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -11,7 +12,7 @@ const Context=createContext<Value|null>(null);
 export function ServiceMonitoringProvider({children}:{children:ReactNode}){
   const {user}=useAuth(),navigate=useNavigate();
   const userId=user?.id;
-  const enabled=Boolean(user&&canAccessScreen(user.role,'service-monitoring'));
+  const enabled=Boolean(user&&canAccessScreen(user,'service-monitoring'));
   const query=useQuery({queryKey:['service-monitoring',user?.id],queryFn:({signal})=>fetchServices(signal),enabled,refetchInterval:5000,refetchIntervalInBackground:true,staleTime:2000});
   const [alertsEnabled,setAlertsEnabled]=useState(false),[alertMessage,setAlertMessage]=useState('');
   const receipts=useRef(new Map<string,number>()),previous=useRef(new Map<string,string>()),audio=useRef<AudioContext|null>(null),notifications=useRef(new Map<string,Notification>());
@@ -39,15 +40,15 @@ export function ServiceMonitoringProvider({children}:{children:ReactNode}){
       if(!alertsEnabled||!decision)continue;
       if(service.incidentId)receipts.current.set(service.incidentId,now);
       if(service.sound){sound=true;critical ||= service.status==='disconnected';}
-      if(service.notifications&&'Notification' in window&&Notification.permission==='granted'&&notified<5){
+      if(loadNotifyPrefs().desktop!==false&&!inQuietHours(loadNotifyPrefs())&&service.notifications&&'Notification' in window&&Notification.permission==='granted'&&notified<5){
         const key=service.id;notifications.current.get(key)?.close();
-        try { const note=new Notification(`${recovery?'Recovered':service.status==='disconnected'?'CRITICAL':statusLabel(service.status)} · ${service.name}`,{body:`${service.category} · ${recovery?'Connected':statusLabel(service.status)} · Select to open service monitoring.`,tag:`dma-service-${service.id}`,requireInteraction:service.status==='disconnected'});
+        try { const note=new Notification(`${recovery?'Recovered':service.status==='disconnected'?'CRITICAL':statusLabel(service.status)} · ${service.name}`,{silent:true,body:`${service.category} · ${recovery?'Connected':statusLabel(service.status)} · Select to open service monitoring.`,tag:`dma-service-${service.id}`,requireInteraction:service.status==='disconnected'});
         note.onclick=()=>{window.focus();navigate(`/service-monitoring?service=${encodeURIComponent(service.id)}`);note.close();};notifications.current.set(key,note);notified++; } catch { setAlertMessage('Browser notifications could not be shown. Visual alerts remain active.'); }
       }
     }
     if(receipts.current.size>300)receipts.current=new Map([...receipts.current].slice(-200));
-    if(sound&&audio.current?.state==='running'){
-      try{const ctx=audio.current,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=critical?'triangle':'sine';osc.frequency.value=critical?440:880;gain.gain.setValueAtTime(.001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.15,ctx.currentTime+.03);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.7);osc.connect(gain);gain.connect(ctx.destination);osc.onended=()=>{osc.disconnect();gain.disconnect();};osc.start();osc.stop(ctx.currentTime+.75);}catch{/* visual fallback */}
+    if(sound&&loadNotifyPrefs().sound&&!inQuietHours(loadNotifyPrefs())){
+      playAlertBeep(critical?'star':'standard');
     }
   },[query.data,query.isError,enabled,alertsEnabled,navigate]);
   const refresh=()=>{void query.refetch();};

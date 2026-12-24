@@ -14,7 +14,7 @@ interface V2SidebarProps {
 
 export function V2Sidebar({ collapsed, mobileOpen, onNavigate }: V2SidebarProps) {
   const { user } = useAuth();
-  const permitted = ROUTE_DEFS.filter((route) => canAccessScreen(user?.role ?? null, route.screen));
+  const permitted = ROUTE_DEFS.filter((route) => canAccessScreen(user,route.screen,route.path));
 
   return (
     <nav

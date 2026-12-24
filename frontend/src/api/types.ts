@@ -35,6 +35,7 @@ export type ScreenKey =
   | "access-control";
 
 export interface SessionUser {
+  access?:{screens:string[];markets:number[];cancelMarkets:number[];allMarkets:boolean};
   isSuperAdmin?: boolean;
   id: string;
   email: string;
@@ -180,6 +181,7 @@ export type OrderSelectFilterMode = "in" | "exclude";
 export type OrderDateFilterMode = "on" | "before" | "after";
 
 export interface OrdersQueryParams {
+  facet?:string; grid?:string;
   source?: "today" | "historical";
   fromUtc?: string;
   toUtc?: string;
@@ -241,6 +243,7 @@ export interface OrdersSummary {
 }
 
 export interface OrdersResponse extends ApiResponse<OrderRow> {
+  values?:string[];
   summary: OrdersSummary;
 }
 

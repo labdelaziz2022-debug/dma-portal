@@ -77,7 +77,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
   const { user } = useAuth();
   const { notifyPrefs } = useAlertsStore();
   const queryClient = useQueryClient();
-  const hasAccess = Boolean(user && canAccessScreen(user.role, "monitoring"));
+  const hasAccess = Boolean(user && canAccessScreen(user, "monitoring"));
   const receipts = useRef(new Map<string,NotificationReceipt>());
   const lastSound = useRef({at:0,critical:false});
   const seenEvents = useRef(loadSeenEvents());
@@ -162,7 +162,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     const pendingIds=new Set(groups.map(group=>`${user?.id}:${group.key}`));
     activeNotifications.current.forEach((notification,key)=>{if(key!=='api-rejected-orders'&&!pendingIds.has(key)){notification.close();activeNotifications.current.delete(key);}});
     for(const key of receipts.current.keys())if(key!=='api-rejected-orders'&&!pendingIds.has(key))receipts.current.delete(key);
-    if(desktopPermission!=="granted"||inQuietHours(notifyPrefs))return;
+    if(notifyPrefs.desktop===false||desktopPermission!=="granted"||inQuietHours(notifyPrefs))return;
     for(const group of groups){
       const key=`${user?.id}:${group.key}`;
       const unseen=group.events.filter(event=>!seenEvents.current.has(`${user?.id}:${event.id}`));
@@ -172,7 +172,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
       }
       try{
         const event=group.latest;
-        const notification=new Notification(`${group.critical?'CRITICAL':event.severity.toUpperCase()} · ${event.cardTitle}`,{body:`${monitoringRejectionLabel(event)} · ${group.rows} new rows across ${group.events.length} pending event(s)`,tag:`dma:${key}`,requireInteraction:group.critical});
+        const notification=new Notification(`${group.critical?'CRITICAL':event.severity.toUpperCase()} · ${event.cardTitle}`,{silent:true,body:`${monitoringRejectionLabel(event)} · ${group.rows} new rows across ${group.events.length} pending event(s)`,tag:`dma:${key}`,requireInteraction:group.critical});
         notification.onclick=(click)=>openNotificationRoute(click, `/monitoring/${encodeURIComponent(event.cardId)}?event=${encodeURIComponent(event.id)}`, navigate, ()=>notification.close());
         activeNotifications.current.get(key)?.close();activeNotifications.current.set(key,notification);
         receipts.current.set(key,{at:Date.now(),rows:group.rows,critical:group.critical});
@@ -184,11 +184,11 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
 
   useEffect(()=>{
     if(!apiPendingRows.length){activeNotifications.current.get('api-rejected-orders')?.close();activeNotifications.current.delete('api-rejected-orders');return;}
-    if(desktopPermission!=="granted"||inQuietHours(notifyPrefs))return;
+    if(notifyPrefs.desktop===false||desktopPermission!=="granted"||inQuietHours(notifyPrefs))return;
     const fingerprint=apiPendingRows.map(row=>row.dmaServiceMessageID).sort((a,b)=>a-b).join(',');
     const receipt=receipts.current.get('api-rejected-orders');
     if(receipt?.fingerprint===fingerprint)return;
-    try{const latest=apiPendingRows[0];const notification=new Notification('Rejected Orders API',{body:`${apiPendingRows.length} unacknowledged rejection${apiPendingRows.length===1?'':'s'}${latest?.rejectionReason?` · ${latest.rejectionReason}`:''}`,tag:'dma:api-rejected-orders',requireInteraction:true});notification.onclick=click=>openNotificationRoute(click,'/monitoring?apiRejectedOrders=1',navigate,()=>notification.close());activeNotifications.current.get('api-rejected-orders')?.close();activeNotifications.current.set('api-rejected-orders',notification);receipts.current.set('api-rejected-orders',{at:Date.now(),rows:apiPendingRows.length,critical:true,fingerprint});}catch{/* Bell and visual alert remain available. */}
+    try{const latest=apiPendingRows[0];const notification=new Notification('Rejected Orders API',{silent:true,body:`${apiPendingRows.length} unacknowledged rejection${apiPendingRows.length===1?'':'s'}${latest?.rejectionReason?` · ${latest.rejectionReason}`:''}`,tag:'dma:api-rejected-orders',requireInteraction:true});notification.onclick=click=>openNotificationRoute(click,'/monitoring?apiRejectedOrders=1',navigate,()=>notification.close());activeNotifications.current.get('api-rejected-orders')?.close();activeNotifications.current.set('api-rejected-orders',notification);receipts.current.set('api-rejected-orders',{at:Date.now(),rows:apiPendingRows.length,critical:true,fingerprint});}catch{/* Bell and visual alert remain available. */}
   },[apiPendingRows,desktopPermission,navigate,notifyPrefs]);
 
   const ringingEvents=useMemo(()=>pendingEvents.filter(event=>!event.muted&&event.alertMode==='sound'&&(!event.backgroundSound||event.acknowledgementMode==='individual')),[pendingEvents]);
@@ -214,7 +214,7 @@ export function MonitoringAlertsProvider({ children }: { children: ReactNode }) 
     }
     const permission = await Notification.requestPermission();
     setDesktopPermission(permission);
-    if (permission === "granted") playAlertBeep();
+    if (permission === "granted"&&notifyPrefs.sound&&!inQuietHours(notifyPrefs)) playAlertBeep();
   }, []);
 
   const invalidateMonitoring = useCallback(async () => {

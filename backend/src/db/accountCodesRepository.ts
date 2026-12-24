@@ -210,7 +210,10 @@ function mapRow(row: UnknownRow): AccountCodeResultRow {
   };
 }
 
-export async function searchAccountCodes(filters: AccountCodeSearchFilters): Promise<AccountCodeSearchPage> {
+function scopeSql(ids:number[]|undefined,column:string){
+ return ids?' AND '+column+' IN ('+(ids.filter(Number.isSafeInteger).join(',')||'NULL')+')':'';
+}
+export async function searchAccountCodes(filters: AccountCodeSearchFilters,ids?:number[]): Promise<AccountCodeSearchPage> {
   const pool = await getSqlPool(ordersDatabase());
   const clientSourceAvailable = true; // DMA Client ID searches require no client-directory access.
   const offset = (filters.page - 1) * filters.pageSize;
@@ -277,7 +280,7 @@ export async function searchAccountCodes(filters: AccountCodeSearchFilters): Pro
         )
         LEFT JOIN dma._AccountCodeTypes codeType ON codeType.AccountCodeTypeID = code.AccountCodeTypeID
         LEFT JOIN dma.Markets enabledMarket ON enabledMarket.MarketID = code.MarketID AND enabledMarket.IsDMAEnabled = 1
-        WHERE code.MarketID IS NULL OR enabledMarket.MarketID IS NOT NULL
+        WHERE (code.MarketID IS NULL OR enabledMarket.MarketID IS NOT NULL) ${scopeSql(ids,'code.MarketID')}
       ), MatchStats AS (
         SELECT
           inputOrder,
@@ -337,7 +340,7 @@ export async function searchAccountCodes(filters: AccountCodeSearchFilters): Pro
           code.MarketID AS marketId
         FROM ${dmaEtViewsEnabled?.() ? 'dbo.ET_vw_AccountCodeDetail code' : 'dma.AccountCodes code LEFT JOIN dma._AccountCodeTypes codeType ON codeType.AccountCodeTypeID = code.AccountCodeTypeID'}
         LEFT JOIN dma.Markets enabledMarket ON enabledMarket.MarketID = code.MarketID AND enabledMarket.IsDMAEnabled = 1
-        WHERE (code.MarketID IS NULL OR enabledMarket.MarketID IS NOT NULL)
+        WHERE (code.MarketID IS NULL OR enabledMarket.MarketID IS NOT NULL) ${scopeSql(ids,'code.MarketID')}
           AND (
             (@MatchMode = 'exact' AND CONVERT(nvarchar(30), code.AccountID) = @ClientQuery)
             OR (@MatchMode = 'contains' AND CONVERT(nvarchar(30), code.AccountID) LIKE '%' + @ClientQuery + '%')
@@ -354,7 +357,7 @@ export async function searchAccountCodes(filters: AccountCodeSearchFilters): Pro
         FROM (SELECT DISTINCT accountCodeValue FROM ClientCodes) relevant
         INNER JOIN dma.AccountCodes code ON code.Value = relevant.accountCodeValue
         LEFT JOIN dma.Markets enabledMarket ON enabledMarket.MarketID = code.MarketID AND enabledMarket.IsDMAEnabled = 1
-        WHERE code.MarketID IS NULL OR enabledMarket.MarketID IS NOT NULL
+        WHERE (code.MarketID IS NULL OR enabledMarket.MarketID IS NOT NULL) ${scopeSql(ids,'code.MarketID')}
         GROUP BY relevant.accountCodeValue
       ), SlotStats AS (
         SELECT
@@ -366,7 +369,7 @@ export async function searchAccountCodes(filters: AccountCodeSearchFilters): Pro
         FROM (SELECT DISTINCT accountCodeValue FROM ClientCodes) relevant
         INNER JOIN dma.AccountCodes code ON code.Value = relevant.accountCodeValue
         LEFT JOIN dma.Markets enabledMarket ON enabledMarket.MarketID = code.MarketID AND enabledMarket.IsDMAEnabled = 1
-        WHERE code.MarketID IS NULL OR enabledMarket.MarketID IS NOT NULL
+        WHERE (code.MarketID IS NULL OR enabledMarket.MarketID IS NOT NULL) ${scopeSql(ids,'code.MarketID')}
         GROUP BY relevant.accountCodeValue, code.MarketID, code.AccountCodeTypeID
       )
       INSERT #Results
@@ -454,11 +457,11 @@ export async function searchAccountCodes(filters: AccountCodeSearchFilters): Pro
   return { rows, summary, totalCount: summary.totalResultRows };
 }
 
-export async function loadAccountCodeReference(): Promise<AccountCodeReference> {
+export async function loadAccountCodeReference(ids?:number[]): Promise<AccountCodeReference> {
   const pool = await getSqlPool(ordersDatabase());
   const result = await pool.request().query<UnknownRow>(`
     SELECT AccountCodeTypeID AS id, Name AS name FROM dma._AccountCodeTypes ORDER BY Name;
-    SELECT MarketID AS id FROM dma.Markets WHERE IsDMAEnabled = 1 ORDER BY MarketID;
+    SELECT MarketID AS id FROM dma.Markets WHERE IsDMAEnabled = 1 ${scopeSql(ids,"MarketID")} ORDER BY MarketID;
     SELECT COUNT_BIG(*) AS accountCodeCount FROM dma.AccountCodes;
     SELECT B2BBrokerID AS id, Code AS code, IsSuspended AS suspended FROM dma.B2BBrokers ORDER BY Code;
   `);
@@ -514,7 +517,7 @@ const duplicateCodeGroupsSql = () => dmaEtViewsEnabled?.() ? `
           CASE WHEN LOWER(REPLACE(REPLACE(codeType.Name, ' ', ''), '_', '')) = 'marketcode' THEN '' ELSE code.Value END
  HAVING COUNT_BIG(*) > 1`;
 
-export async function loadAccountCodeCoverage(filters: AccountCodeCoverageFilters): Promise<AccountCodeCoveragePage> {
+export async function loadAccountCodeCoverage(filters: AccountCodeCoverageFilters,ids?:number[]): Promise<AccountCodeCoveragePage> {
   const pool = await getSqlPool(ordersDatabase());
   const result = await pool.request()
     .input('MarketID', sql.Int, filters.marketId ?? null)
@@ -523,7 +526,7 @@ export async function loadAccountCodeCoverage(filters: AccountCodeCoverageFilter
     .input('PageSize', sql.Int, filters.pageSize)
     .query<UnknownRow>(`
       SET NOCOUNT ON;
-      SELECT * INTO #Duplicates FROM (${duplicateCodeGroupsSql()}) groups;
+      SELECT * INTO #Duplicates FROM (${duplicateCodeGroupsSql()}) groups WHERE 1=1 ${scopeSql(ids,"marketId")};
       SELECT * INTO #Filtered FROM #Duplicates
       WHERE (@MarketID IS NULL OR marketId = @MarketID)
         AND (@ClientSearch = '' OR CONVERT(nvarchar(30), clientId) LIKE @ClientSearch);
@@ -535,7 +538,7 @@ export async function loadAccountCodeCoverage(filters: AccountCodeCoverageFilter
       SELECT market.MarketID AS marketId,
         (SELECT COUNT(DISTINCT AccountID) FROM dma.AccountCodes WHERE MarketID = market.MarketID) AS clientsWithCodes,
         (SELECT COUNT(*) FROM #Duplicates WHERE marketId = market.MarketID) AS duplicateGroups
-      FROM dma.Markets market WHERE market.IsDMAEnabled = 1 ORDER BY market.MarketID;
+      FROM dma.Markets market WHERE market.IsDMAEnabled = 1 ${scopeSql(ids,"market.MarketID")} ORDER BY market.MarketID;
       SELECT COUNT_BIG(*) AS totalCount FROM #Filtered;
       SELECT COUNT(DISTINCT AccountID) AS clientsEvaluated FROM dma.AccountCodes;
     `);
@@ -548,14 +551,14 @@ export async function loadAccountCodeCoverage(filters: AccountCodeCoverageFilter
   };
 }
 
-export async function loadAccountCodeDuplicateAlert(): Promise<AccountCodeDuplicateAlert> {
+export async function loadAccountCodeDuplicateAlert(ids?:number[]): Promise<AccountCodeDuplicateAlert> {
   const pool = await getSqlPool(ordersDatabase());
   const result = await pool.request().query<UnknownRow>(`
     SELECT
       COUNT_BIG(*) AS duplicateGroups,
       ISNULL(SUM(grouped.duplicateCount - 1), 0) AS extraRows,
       ISNULL(MAX(grouped.lastAccountCodeId), 0) AS lastAccountCodeId
-    FROM (${duplicateCodeGroupsSql()}) grouped
+    FROM (${duplicateCodeGroupsSql()}) grouped WHERE 1=1 ${scopeSql(ids,"marketId")}
     OPTION (MAXDOP 1);
   `);
   const row = result.recordset[0] ?? {};

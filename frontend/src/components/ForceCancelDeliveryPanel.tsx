@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiRequest, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { canAccessScreen } from '../lib/permissions';
+import { canCancel } from '../lib/permissions';
 import { forceCancelPayload, type ForceCancelMode } from '../lib/forceCancel';
 import { cancelActionOutcome, cancelActionResults, cancelOrderSummary, type CancelActionResult, type CancelOutcome } from '../lib/forceCancelResponse';
 import { DataTable, type ColumnDef } from './DataTable';
@@ -18,7 +18,7 @@ interface Posted {result:Delivery;request:Submission}
 function attemptId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');}
 export function ForceCancelDeliveryPanel({brokerId,marketId,hubId,securityId,orderScope='active',selectionMode='batch',orderId='',orderIDs,mode,ready,previewVersion,onBusyChange,responseHost}:{brokerId:string;marketId:string;hubId:string;securityId?:string;orderScope?:'active'|'all';selectionMode?:'batch'|'single'|'selected';orderId?:string;orderIDs:number[];mode:ForceCancelMode;ready:boolean;previewVersion:number;onBusyChange:(busy:boolean)=>void;responseHost?:HTMLDivElement|null}){
   const {user}=useAuth();
-  const allowed=!!user&&(user.role==='admin'||user.isSuperAdmin)&&canAccessScreen(user.role,'access-control');
+  const allowed=canCancel(user);
   const key=['force-cancel-delivery-status',user?.id];
   const query=useQuery({queryKey:key,queryFn:({signal})=>apiRequest<Configuration>('/api/screens/force-cancel/delivery-status',{signal}),enabled:allowed,refetchOnWindowFocus:false});
   const [posted,setPosted]=useState<Posted|null>(null),[consumed,setConsumed]=useState(0),[search,setSearch]=useState(''),[page,setPage]=useState(0),[outcomeFilter,setOutcomeFilter]=useState<'all'|CancelOutcome>('all');
